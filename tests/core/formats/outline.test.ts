@@ -113,3 +113,21 @@ describe('custom elements', () => {
     expect((await exportFile(d, 'docx') as any).length).toBeGreaterThan(1000)
   })
 })
+
+describe('title pages with an episode', () => {
+  const xml = (rows: string[]) => `<?xml version="1.0"?><FinalDraft DocumentType="Script" Version="5"><Content><Paragraph Type="Action"><Text>Rain.</Text></Paragraph></Content><TitlePage><Content>${rows.map(r => `<Paragraph Alignment="Center"><Text>${r}</Text></Paragraph>`).join('')}</Content></TitlePage></FinalDraft>`
+  it('come from .fdx line by line and go back out everywhere', async () => {
+    const d = parseFdx(xml(['', 'SALT LINE', 'Episode 101', 'Pilot', '', 'Written by', '', 'R. Vale', '', 'Directed by', 'T. Moss']))
+    expect(d.titlePage).toMatchObject({ title: 'SALT LINE', episode: 'Episode 101\nPilot', author: 'R. Vale', extra: 'Directed by\nT. Moss' })
+    expect(parseFdx(serializeFdx(d)).titlePage).toEqual(d.titlePage); expect(parseFountain(serializeFountain(d)).titlePage).toEqual(d.titlePage)
+    for (const out of [renderPrintHtml(d), Buffer.from(await exportFile(d, 'html') as any).toString(), Buffer.from(await exportFile(d, 'rtf') as any).toString()]) { expect(out).toContain('Episode 101'); expect(out).toContain('T. Moss') }
+    const { parseDocx } = await import('@core/formats/docx') as any
+    if (parseDocx) expect((await parseDocx(await exportFile(d, 'docx'))).titlePage).toMatchObject({ episode: 'Episode 101\nPilot', extra: 'Directed by\nT. Moss' })
+  })
+  it('keep a title in lines but call the script by one', () => {
+    const d = parseFdx(xml(['SALT', 'LINE', '', 'by R. Vale']))
+    expect([d.titlePage.title, d.title]).toEqual(['SALT\nLINE', 'SALT LINE'])
+    const old = JSON.parse(JSON.stringify(d)); delete old.titlePage.episode; delete old.titlePage.extra
+    expect(normalizeDocument(old).titlePage).toMatchObject({ episode: '', extra: '' })
+  })
+})

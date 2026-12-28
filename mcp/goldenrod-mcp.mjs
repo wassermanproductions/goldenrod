@@ -100970,6 +100970,7 @@ function uid(prefix = "") {
   counter = (counter + 1) % 46656;
   return prefix + Date.now().toString(36) + counter.toString(36).padStart(3, "0") + Math.floor(Math.random() * 46656).toString(36).padStart(3, "0");
 }
+var titleOf = (doc) => (doc.titlePage.title.trim() || doc.title).replace(/\s+/g, " ").trim();
 var styleOf = (doc, e) => (e.custom ? doc.customElements.find((c) => c.name === e.custom && c.type === e.type)?.style : void 0) ?? doc.styles[e.type];
 var printed = /* @__PURE__ */ new WeakMap();
 function printing(elements) {
@@ -101049,6 +101050,7 @@ function newDocument(partial = {}) {
     elements: [el("scene", "", { scene: {} })],
     titlePage: {
       title: "",
+      episode: "",
       credit: "Written by",
       author: "",
       basedOn: "",
@@ -101057,6 +101059,7 @@ function newDocument(partial = {}) {
       contact: "",
       copyright: "",
       notes: "",
+      extra: "",
       visible: false
     },
     styles: screenplayStyles(),
@@ -102908,15 +102911,18 @@ function blocksOf(elements) {
   }
   return out;
 }
-var CREDIT = /^(?:(?:an? )?(?:original )?(?:screen|tele)?play(?: and story)?|written|created|story|adapted|script|directed|book|words)?(?: (?:and|&) (?:directed|created|written))?(?: for (?:the )?(?:screen|television))?\s*by\b[\s:]*/i;
+var CREDIT = /^(?:(?:an? )?(?:original )?(?:screen|tele)?play(?: and story)?|written|created|story|adapted|script|book|words)?(?: (?:and|&) (?:directed|created|written))?(?: for (?:the )?(?:screen|television))?\s*by\b[\s:]*/i;
 var BASED = /^(?:based (?:up)?on|adapted from|from the (?:novel|play|book|story|short|memoir|podcast)|inspired by|story by|suggested by)\b/i;
 var COPYRIGHT = /\u00a9|\bcopyright\b|\(c\)\s*\d{4}|all rights reserved/i;
 var DATE = /^(?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?)?,? \d{4})$/i;
 var DRAFT = /\b(?:draft|revis(?:ed|ion)|rev\.|version|polish|outline|shooting script|production (?:script|white))\b/i;
+var OTHER_CREDIT = /^(?:(?:executive |co-?)?(?:directed|produced|edited|story edited)\b.*?\bby|a film by|(?:director|producer|executive producer|showrunner|story editor)\s*:)[\s:]*/i;
+var QUOTED = /^["\u201c].+["\u201d]$/;
+var EPISODE = /^(?:["\u201c]?pilot(?: episode| script)?["\u201d]?|(?:episode|ep\.?|season|series)\s*#?\s*(?:\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten)\b.*|s\d{1,2}\s*e\d{1,3}\b.*|\d{1,2}x\d{2}\b.*)$/i;
 function titleFromLines(lines) {
-  const tp = { title: "", credit: "", author: "", basedOn: "", draft: "", date: "", contact: "", copyright: "", notes: "", visible: false };
-  const add = (k, v, sep2 = "\n") => {
-    tp[k] = tp[k] ? tp[k] + sep2 + v : v;
+  const tp = { title: "", episode: "", credit: "", author: "", basedOn: "", draft: "", date: "", contact: "", copyright: "", notes: "", extra: "", visible: false };
+  const add = (k, v) => {
+    tp[k] = tp[k] ? tp[k] + "\n" + v : v;
   };
   if (lines.some((l) => l.field)) {
     for (const l of lines) if (l.field && l.field !== "visible") {
@@ -102925,6 +102931,7 @@ function titleFromLines(lines) {
     tp.visible = Object.values(tp).some((v) => typeof v === "string" && !!v.trim());
     return tp;
   }
+  lines = lines.flatMap((l) => l.text.split("\n").map((text) => ({ ...l, text })));
   const groups = [];
   let cur = null;
   for (const l of lines) {
@@ -102937,12 +102944,31 @@ function titleFromLines(lines) {
     cur.rows.push(t);
   }
   let stage = "title";
+  let named = true;
   groups.forEach((g) => {
     let into = null;
     for (const row of g.rows) {
       if (COPYRIGHT.test(row)) {
         add("copyright", row);
         into = null;
+        continue;
+      }
+      const other = row.match(OTHER_CREDIT);
+      if (other) {
+        add("extra", row);
+        named = other[0].length < row.length;
+        into = "extra";
+        continue;
+      }
+      if (!named) {
+        add("extra", row);
+        named = true;
+        into = "extra";
+        continue;
+      }
+      if (tp.title && g.align !== "left" && EPISODE.test(row)) {
+        add("episode", row);
+        into = "episode";
         continue;
       }
       if (stage !== "title" && BASED.test(row) && (tp.author || !/^story by/i.test(row))) {
@@ -102971,12 +102997,21 @@ function titleFromLines(lines) {
         into = "author";
         continue;
       }
+      if (stage === "title" && tp.title && g.align !== "left" && (QUOTED.test(row) || into === "episode" && !DRAFT.test(row) && !DATE.test(row))) {
+        add("episode", row);
+        into = "episode";
+        continue;
+      }
+      if (into === "extra" && /^(?:&|and\b)/i.test(row)) {
+        add("extra", row);
+        continue;
+      }
       if (DATE.test(row)) {
         tp.date ? add("notes", row) : tp.date = row;
         continue;
       }
       if (stage === "title" && (!tp.title || into === "title") && g.align !== "right") {
-        add("title", row, " ");
+        add("title", row);
         into = "title";
         continue;
       }
@@ -102991,7 +103026,7 @@ function titleFromLines(lines) {
   tp.visible = Object.values(tp).some((v) => typeof v === "string" && !!v.trim());
   return tp;
 }
-var titleHasContent = (tp) => [tp.title, tp.author, tp.basedOn, tp.draft, tp.date, tp.contact, tp.copyright, tp.notes].some((v) => v.trim());
+var titleHasContent = (tp) => [tp.title, tp.episode, tp.author, tp.basedOn, tp.extra, tp.draft, tp.date, tp.contact, tp.copyright, tp.notes].some((v) => v.trim());
 function titleToLines(tp) {
   if (!titleHasContent(tp)) return [];
   const out = [];
@@ -103004,10 +103039,12 @@ function titleToLines(tp) {
     return true;
   };
   gap(16);
-  if (put("title", "center")) gap(3);
+  if (put("title", "center")) gap(tp.episode ? 1 : 3);
+  if (put("episode", "center")) gap(3);
   if (put("credit", "center")) gap(1);
   if (put("author", "center")) gap(3);
   if (put("basedOn", "center")) gap(2);
+  if (put("extra", "center")) gap(2);
   if (put("notes", "center")) gap(2);
   const foot = ["draft", "date", "copyright", "contact"].filter((k) => tp[k]);
   const rows2 = foot.reduce((n, k) => n + tp[k].split("\n").length + 1, 0);
@@ -109897,7 +109934,7 @@ function parseDocx(bytes) {
     const head = paras2.slice(0, cut2);
     const words = head.map((p) => joinText(p.runs).trim()).filter(Boolean);
     if (words.length && words.length < 40 && (paras2[cut2].pageBreak || words.some((w) => /\bby\b/i.test(w))) && !words.some((w) => SCENE_RE.test(w))) {
-      const field = (s) => s.match(/^Title Page (title|credit|author|basedOn|draft|date|contact|copyright|notes)$/)?.[1];
+      const field = (s) => s.match(/^Title Page (title|episode|extra|credit|author|basedOn|draft|date|contact|copyright|notes)$/)?.[1];
       titlePage = titleFromLines(head.flatMap((p) => joinText(p.runs).split("\n").map((text) => ({
         text,
         align: p.align === "center" ? "center" : p.align === "right" ? "right" : "left",
@@ -110232,6 +110269,8 @@ function writeInline(runs, notes) {
 }
 var TITLE_KEYS = {
   "title": "title",
+  "episode": "episode",
+  "additional lines": "extra",
   "credit": "credit",
   "author": "author",
   "authors": "author",
@@ -110275,7 +110314,7 @@ function replaceSpans(text, open, close, fn) {
 }
 function parseFountain(source) {
   let text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/[\uE000-\uE002\u0000]/g, "");
-  const title2 = { title: "", credit: "", author: "", basedOn: "", draft: "", date: "", contact: "", copyright: "", notes: "", visible: false };
+  const title2 = { title: "", episode: "", credit: "", author: "", basedOn: "", draft: "", date: "", contact: "", copyright: "", notes: "", extra: "", visible: false };
   const top = text.replace(/^(?:[ \t]*\n)+/, "");
   const block = top.split(/\n[ \t]*\n/)[0];
   const first = block.split("\n")[0].match(KEY_LINE);
@@ -110576,9 +110615,11 @@ function parseFountain(source) {
 }
 var TITLE_OUT = [
   ["Title", "title"],
+  ["Episode", "episode"],
   ["Credit", "credit"],
   ["Author", "author"],
   ["Source", "basedOn"],
+  ["Additional lines", "extra"],
   ["Draft", "draft"],
   ["Draft date", "date"],
   ["Contact", "contact"],
@@ -110791,12 +110832,14 @@ function serializeHtml(doc) {
   const lines = (s) => htmlText(s).replace(/\n/g, "<br>");
   const cover = [
     tp.title && `<h1>${lines(tp.title)}</h1>`,
+    tp.episode && `<p>${lines(tp.episode)}</p>`,
     tp.credit && `<p>${lines(tp.credit)}</p>`,
     tp.author && `<p>${lines(tp.author)}</p>`,
     tp.basedOn && `<p>${lines(tp.basedOn)}</p>`,
+    tp.extra && `<p>${lines(tp.extra)}</p>`,
     ...[tp.draft, tp.date, tp.copyright, tp.contact].filter(Boolean).map((s) => `<p class="foot">${lines(s)}</p>`)
   ].filter(Boolean);
-  const hasCover = !!(tp.title || tp.author);
+  const hasCover = !!(tp.title || tp.author || tp.episode || tp.extra);
   const body = blocksOf(doc.elements).map((b3) => b3.kind === "single" ? element(b3.left[0]) : `<div class="dual"><div>${b3.left.map(element).join("\n")}</div><div>${b3.right.map(element).join("\n")}</div></div>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -111538,7 +111581,7 @@ function analyzeScenes(doc, layout = layoutScript(doc)) {
 }
 var col = (key, label, width = 1, align = "left") => ({ key, label, width, align });
 var num2 = (key, label, width = 0.7) => col(key, label, width, "right");
-var title = (doc) => doc.titlePage.title || doc.title;
+var title = titleOf;
 var sum = (a) => a.reduce((x2, y) => x2 + y, 0);
 var pct = (n, of) => of ? Math.round(n / of * 100) + "%" : "0%";
 var plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

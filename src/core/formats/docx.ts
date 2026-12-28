@@ -152,7 +152,7 @@ export function parseDocx(bytes: Uint8Array): ScriptDocument {
     const head = paras.slice(0, cut)
     const words = head.map(p => joinText(p.runs).trim()).filter(Boolean)
     if (words.length && words.length < 40 && (paras[cut].pageBreak || words.some(w => /\bby\b/i.test(w))) && !words.some(w => SCENE_RE.test(w))) {
-      const field = (s: string) => s.match(/^Title Page (title|credit|author|basedOn|draft|date|contact|copyright|notes)$/)?.[1] as TitleLine['field']
+      const field = (s: string) => s.match(/^Title Page (title|episode|extra|credit|author|basedOn|draft|date|contact|copyright|notes)$/)?.[1] as TitleLine['field']
       titlePage = titleFromLines(head.flatMap(p => joinText(p.runs).split('\n').map(text => ({
         text, align: p.align === 'center' ? 'center' as const : p.align === 'right' ? 'right' as const : 'left' as const, ...(field(p.style.name) ? { field: field(p.style.name) } : {}),
       }))))

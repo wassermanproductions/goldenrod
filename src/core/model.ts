@@ -200,6 +200,8 @@ export interface LockedPage {
 
 export interface TitlePageField {
   title: string
+  /** Episode number, name or both, one to a line. */
+  episode: string
   credit: string
   author: string
   basedOn: string
@@ -208,6 +210,8 @@ export interface TitlePageField {
   contact: string
   copyright: string
   notes: string
+  /** Any other credits, such as "Directed by", printed below the author. */
+  extra: string
   visible: boolean
 }
 
@@ -342,6 +346,8 @@ export function uid(prefix = ''): string {
     Math.floor(Math.random() * 46656).toString(36).padStart(3, '0')
 }
 
+/** What the script is called, on one line. */
+export const titleOf = (doc: Pick<ScriptDocument, 'title' | 'titlePage'>): string => (doc.titlePage.title.trim() || doc.title).replace(/\s+/g, ' ').trim()
 /** The look of a line: that of its custom element if it has one, else of its type. */
 export const styleOf = (doc: Pick<ScriptDocument, 'styles' | 'customElements'>, e: { type: ElementType; custom?: string | null }): ElementStyle =>
   (e.custom ? doc.customElements.find(c => c.name === e.custom && c.type === e.type)?.style : undefined) ?? doc.styles[e.type]
@@ -420,8 +426,8 @@ export function newDocument(partial: Partial<ScriptDocument> = {}): ScriptDocume
     createdAt: now,
     updatedAt: now,
     elements: [el('scene', '', { scene: {} })],
-    titlePage: { title: '', credit: 'Written by', author: '', basedOn: '', draft: '', date: '',
-      contact: '', copyright: '', notes: '', visible: false },
+    titlePage: { title: '', episode: '', credit: 'Written by', author: '', basedOn: '', draft: '', date: '',
+      contact: '', copyright: '', notes: '', extra: '', visible: false },
     styles: screenplayStyles(),
     customElements: [],
     page: { width: 8.5, height: 11, top: 1, bottom: 1, header: 0.5, footer: 0.5,

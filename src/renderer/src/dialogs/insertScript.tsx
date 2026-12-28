@@ -33,7 +33,7 @@ export function InsertScriptDialog({ arg: picked }: { arg?: unknown }) {
       <Check label="Start on a new page" checked={pageBreak} onChange={setBreak} />
       <Field label="Heading above it (optional)"><Input value={heading} maxLength={200} placeholder="Episode 2" onChange={e => setHeading(e.target.value)} /></Field>
       <p className="g-hint">Characters, tags, notes, beats and word lists come along and join yours. Anything you already have is not added twice.</p>
-      {plan.skipped.length > 0 && <p className="g-hint">Left behind: its {listed(plan.skipped)}. Your own stay as they are.</p>}
+      {plan.skipped.length > 0 && <p className="g-hint">Left behind: its {listed(plan.skipped)}. Nothing of yours changes.</p>}
     </div>
   </Dialog>
 }

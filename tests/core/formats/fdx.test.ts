@@ -98,7 +98,7 @@ describe('fdx round trip', () => {
         el('character', 'ORLA', { dual: 'left' }), el('dialogue', 'Now?', { dual: 'left' }), el('character', 'BECK', { dual: 'right' }), el('parenthetical', '(beat)', { dual: 'right' }), el('dialogue', 'Now.', { dual: 'right' }),
         omitted, el('character', 'Orla'), alt, el('general', 'Centered', { align: 'center' }), el('castlist', 'ORLA'), el('lyrics', 'Oh, the tide'), el('shot', 'ANGLE ON THE KEY'), last, el('act', 'END OF ACT ONE'),
       ],
-      titlePage: { title: 'Night Ferry', credit: 'Written by', author: 'R. Vale\n& Co.', basedOn: 'Based on a rumor', draft: 'Second draft', date: 'May 1, 2031', contact: 'r@example.test\n555-0100', copyright: '\u00a9 2031 R. Vale', notes: 'For readers', visible: true },
+      titlePage: { title: 'Night Ferry', episode: 'Episode 101\n“The Crossing”', credit: 'Written by', author: 'R. Vale\n& Co.', basedOn: 'Based on a rumor', draft: 'Second draft', date: 'May 1, 2031', contact: 'r@example.test\n555-0100', copyright: '\u00a9 2031 R. Vale', notes: 'For readers', extra: 'Directed by T. Moss', visible: true },
       styles: { ...screenplayStyles(), scene: { ...screenplayStyles().scene, bold: true, spaceBefore: 1.5 }, transition: { ...screenplayStyles().transition, left: 5.25 } },
       header: { left: '{title} & co', center: '{revision} ({date})', right: '{page}.', visible: true, onFirstPage: true },
       footer: { left: '', center: 'x < y', right: '{draft}', visible: true, onFirstPage: false },

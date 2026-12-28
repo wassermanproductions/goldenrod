@@ -1,5 +1,5 @@
 /** The paper behind the text: sheets, running heads, (MORE)/(CONT'D), revision marks. Plain DOM, one node per page. */
-import type { ScriptDocument } from '@core/model'
+import { titleOf, type ScriptDocument } from '@core/model'
 import type { LaidPage, Layout } from '@core/layout'
 import { revisionLabel, shortDate } from '@core/revisions'
 import type { Inset } from './outline'
@@ -15,7 +15,7 @@ const h = (cls: string, text = '', style = '') => {
 
 export function headTokens(doc: ScriptDocument, page: LaidPage, scene: string): Record<string, string> {
   return {
-    page: page.label, title: doc.titlePage.title || doc.title, revision: revisionLabel(doc, page.rev),
+    page: page.label, title: titleOf(doc), revision: revisionLabel(doc, page.rev),
     date: doc.titlePage.date || shortDate(new Date().toISOString()), scene, draft: doc.titlePage.draft,
   }
 }

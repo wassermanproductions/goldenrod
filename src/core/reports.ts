@@ -1,6 +1,6 @@
 /** Production and writing reports. Every report is a plain table the UI, print and CSV export share. */
 import { formatEighths as eighthsLabel, layoutScript, sceneLengths, type Layout } from './layout'
-import { printing, liveTextOf, type ScriptDocument, type ScriptElement } from './model'
+import { printing, titleOf, liveTextOf, type ScriptDocument, type ScriptElement } from './model'
 import { sceneEnd } from './numbering'
 import { characterName, parseHeading, type ParsedHeading } from './smart'
 
@@ -127,7 +127,7 @@ export function analyzeScenes(doc: ScriptDocument, layout: Layout = layoutScript
 
 const col = (key: string, label: string, width = 1, align: ReportColumn['align'] = 'left'): ReportColumn => ({ key, label, width, align })
 const num = (key: string, label: string, width = 0.7) => col(key, label, width, 'right')
-const title = (doc: ScriptDocument) => doc.titlePage.title || doc.title
+const title = titleOf
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const pct = (n: number, of: number) => of ? Math.round(n / of * 100) + '%' : '0%'
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`

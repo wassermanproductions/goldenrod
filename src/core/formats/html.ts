@@ -40,9 +40,9 @@ export function serializeHtml(doc: ScriptDocument): string {
     return css ? `.${t}{${css}}` : ''
   }).join('')
   const lines = (s: string) => htmlText(s).replace(/\n/g, '<br>')
-  const cover = [tp.title && `<h1>${lines(tp.title)}</h1>`, tp.credit && `<p>${lines(tp.credit)}</p>`, tp.author && `<p>${lines(tp.author)}</p>`, tp.basedOn && `<p>${lines(tp.basedOn)}</p>`,
+  const cover = [tp.title && `<h1>${lines(tp.title)}</h1>`, tp.episode && `<p>${lines(tp.episode)}</p>`, tp.credit && `<p>${lines(tp.credit)}</p>`, tp.author && `<p>${lines(tp.author)}</p>`, tp.basedOn && `<p>${lines(tp.basedOn)}</p>`, tp.extra && `<p>${lines(tp.extra)}</p>`,
     ...[tp.draft, tp.date, tp.copyright, tp.contact].filter(Boolean).map(s => `<p class="foot">${lines(s)}</p>`)].filter(Boolean)
-  const hasCover = !!(tp.title || tp.author)
+  const hasCover = !!(tp.title || tp.author || tp.episode || tp.extra)
   const body = blocksOf(doc.elements).map(b => b.kind === 'single' ? element(b.left[0])
     : `<div class="dual"><div>${b.left.map(element).join('\n')}</div><div>${b.right.map(element).join('\n')}</div></div>`).join('\n')
   return `<!doctype html>

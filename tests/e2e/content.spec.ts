@@ -178,3 +178,15 @@ test('another script goes in after the scene, and one undo takes all of it back'
   await menu('edit.redo'); await expect.poll(lines).toEqual(after); expect((await doc()).notes).toHaveLength(1)
   await menu('edit.undo'); await expect.poll(async () => (await doc()).notes).toEqual([]); expect((await lines()).length).toBe(4)
 })
+
+test('the title page has room for an episode and other credits', async () => {
+  await blank(); await write('int. pier - day')
+  await menu('ins.titlePage')
+  const put = (label: string, text: string) => dialog().getByRole('textbox', { name: label, exact: true }).fill(text)
+  await put('Title', 'SALT LINE'); await put('Episode', 'Episode 101\nPilot'); await dialog().getByRole('combobox', { name: 'Credit' }).fill('Written by'); await put('Author', 'R. Vale'); await put('Additional lines', 'Directed by T. Moss')
+  await page.waitForTimeout(300); await shot('title-page')
+  await dialog().getByRole('button', { name: 'Save title page' }).click()
+  await expect(page.locator('.gr-t-main > span')).toHaveText(['SALT LINE', 'Episode 101\nPilot', 'Written by', 'R. Vale', 'Directed by T. Moss'])
+  await page.evaluate(() => document.querySelector('.gr-root')!.scrollTo(0, 0)); await shot('title-on-page')
+  const d = await doc(); expect(d.titlePage).toMatchObject({ episode: 'Episode 101\nPilot', extra: 'Directed by T. Moss' }); expect(d.title).toBe('SALT LINE')
+})

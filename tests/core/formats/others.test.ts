@@ -64,7 +64,7 @@ describe('word documents', () => {
     }
   })
   it('keeps the title page, colors and highlights', () => {
-    const a = newDocument({ titlePage: { title: 'Night Ferry', credit: 'Written by', author: 'R. Vale', basedOn: '', draft: 'Second', date: '2031', contact: 'a\nb', copyright: '', notes: '', visible: true }, elements: [el('scene', 'INT. X'), el('action', '', { runs: [{ text: 'red', color: '#cc0000', s: true }, { text: 'lit', highlight: '#ffee00' }] })] })
+    const a = newDocument({ titlePage: { title: 'Night Ferry', episode: 'Episode 101\n“The Crossing”', credit: 'Written by', author: 'R. Vale', basedOn: '', draft: 'Second', date: '2031', contact: 'a\nb', copyright: '', notes: '', extra: 'Directed by T. Moss', visible: true }, elements: [el('scene', 'INT. X'), el('action', '', { runs: [{ text: 'red', color: '#cc0000', s: true }, { text: 'lit', highlight: '#ffee00' }] })] })
     const b = parseDocx(serializeDocx(a))
     expect(b.titlePage).toEqual(a.titlePage)
     expect(b.elements[1].runs).toEqual(a.elements[1].runs)
@@ -178,6 +178,13 @@ describe('title page reading', () => {
   it('sorts loose lines into fields', () => {
     expect(titleFromLines([...c('NIGHT FERRY', '', 'Screenplay by', '', 'R. Vale', '& T. Moss', '', 'Based on the novel', 'by I. Quill', '', ''), ...l('Second Draft', 'May 3, 2031', '\u00a9 2031 R. Vale', '', 'Vale House', 'r@example.test')])).toMatchObject({
       title: 'NIGHT FERRY', credit: 'Screenplay by', author: 'R. Vale\n& T. Moss', basedOn: 'Based on the novel\nby I. Quill', draft: 'Second Draft', date: 'May 3, 2031', copyright: '\u00a9 2031 R. Vale', contact: 'Vale House\nr@example.test' })
+  })
+  it('keeps title lines, the episode and other credits apart', () => {
+    expect(titleFromLines([...c('SALT LINE', 'A LOVE STORY', 'Episode 101', '"Pilot"', '', 'Written by', 'R. Vale', '', 'Directed by', '', 'T. Moss', '', 'Produced by I. Quill'), ...l('Vale House')])).toMatchObject({
+      title: 'SALT LINE\nA LOVE STORY', episode: 'Episode 101\n"Pilot"', credit: 'Written by', author: 'R. Vale', extra: 'Directed by\nT. Moss\nProduced by I. Quill', contact: 'Vale House' })
+    expect(titleFromLines(c('SALT LINE', '', 'Pilot', '', 'Written and Directed by', 'R. Vale'))).toMatchObject({ title: 'SALT LINE', episode: 'Pilot', credit: 'Written and Directed by', author: 'R. Vale', extra: '' })
+    expect(titleFromLines(c('SALT LINE', '', 'Directed by T. Moss', '', 'Written by R. Vale'))).toMatchObject({ extra: 'Directed by T. Moss', credit: 'Written by', author: 'R. Vale' })
+    expect(titleFromLines(c('PILOT', '', 'by R. Vale'))).toMatchObject({ title: 'PILOT', episode: '' })
   })
   it('splits a credit and name on one line', () => {
     expect(titleFromLines(c('DRIFT', '', 'by R. Vale'))).toMatchObject({ title: 'DRIFT', credit: 'by', author: 'R. Vale' })

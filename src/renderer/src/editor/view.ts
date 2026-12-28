@@ -195,7 +195,7 @@ export class ScriptView {
       return d
     }
     this.title.replaceChildren(
-      block('gr-t-main', [t.title || doc.title, t.credit && t.author ? t.credit : '', t.author, t.basedOn]),
+      block('gr-t-main', [t.title || doc.title, t.episode, t.credit && t.author ? t.credit : '', t.author, t.basedOn, t.extra]),
       block('gr-t-left', [t.contact, t.copyright]), block('gr-t-right', [t.draft, t.date, t.notes]),
     )
   }

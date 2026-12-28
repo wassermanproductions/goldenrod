@@ -108,7 +108,7 @@ export function writeInline(runs: Run[], notes?: (id: string) => string): string
 // ---- Reading ---------------------------------------------------------------
 
 const TITLE_KEYS: Record<string, Exclude<keyof TitlePageField, 'visible'>> = {
-  'title': 'title', 'credit': 'credit', 'author': 'author', 'authors': 'author', 'source': 'basedOn', 'based on': 'basedOn',
+  'title': 'title', 'episode': 'episode', 'additional lines': 'extra', 'credit': 'credit', 'author': 'author', 'authors': 'author', 'source': 'basedOn', 'based on': 'basedOn',
   'draft': 'draft', 'draft date': 'date', 'date': 'date', 'contact': 'contact', 'copyright': 'copyright', 'notes': 'notes', 'revision': 'draft',
 }
 const KEY_LINE = /^([A-Za-z][A-Za-z ]{0,30}):[ \t]*(.*)$/
@@ -140,7 +140,7 @@ function replaceSpans(text: string, open: string, close: string, fn: (body: stri
 
 export function parseFountain(source: string): ScriptDocument {
   let text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/[\uE000-\uE002\u0000]/g, '')
-  const title: TitlePageField = { title: '', credit: '', author: '', basedOn: '', draft: '', date: '', contact: '', copyright: '', notes: '', visible: false }
+  const title: TitlePageField = { title: '', episode: '', credit: '', author: '', basedOn: '', draft: '', date: '', contact: '', copyright: '', notes: '', extra: '', visible: false }
 
   // Title page: known keys at the very top, up to the first blank line.
   const top = text.replace(/^(?:[ \t]*\n)+/, '')
@@ -402,7 +402,7 @@ export function parseFountain(source: string): ScriptDocument {
 // ---- Writing ---------------------------------------------------------------
 
 const TITLE_OUT: [string, Exclude<keyof TitlePageField, 'visible'>][] = [
-  ['Title', 'title'], ['Credit', 'credit'], ['Author', 'author'], ['Source', 'basedOn'], ['Draft', 'draft'],
+  ['Title', 'title'], ['Episode', 'episode'], ['Credit', 'credit'], ['Author', 'author'], ['Source', 'basedOn'], ['Additional lines', 'extra'], ['Draft', 'draft'],
   ['Draft date', 'date'], ['Contact', 'contact'], ['Copyright', 'copyright'], ['Notes', 'notes'],
 ]
 
