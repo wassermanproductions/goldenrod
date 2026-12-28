@@ -21,6 +21,22 @@ export function capitalize(tr: Transaction, pos: number): void {
   if (tr.doc.content.size === $anchor.doc.content.size) tr.setSelection((sel.constructor as any).create(tr.doc, $anchor.pos, $head.pos))
 }
 
+/** Text as the writer typed it, by line, for lines that store capitals. */
+export const typedCase = new Map<string, string>()
+export function rememberCase(id: string, text: string): void {
+  if (typedCase.size > 500) typedCase.clear()
+  typedCase.set(id, text)
+}
+/** Put back the letters a line had before a capitals-only element took them, run by run. */
+function recase(tr: Transaction, pos: number, mixed: string): void {
+  const parts: { at: number; node: Node; next: string }[] = []
+  let i = 0
+  tr.doc.nodeAt(pos)!.forEach((n, off) => { const next = mixed.slice(i, i += n.nodeSize); if (n.isText && next !== n.text) parts.push({ at: pos + 1 + off, node: n, next }) })
+  const { anchor, head } = tr.selection, sel = tr.selection
+  for (const p of parts) tr.replaceWith(p.at, p.at + p.node.nodeSize, schema.text(p.next, p.node.marks))
+  if (parts.length) tr.setSelection((sel.constructor as any).create(tr.doc, anchor, head))
+}
+
 export function normalizePlugin(env: EditorEnv): Plugin {
   return new Plugin({
     appendTransaction(trs, old, state) {
@@ -31,7 +47,7 @@ export function normalizePlugin(env: EditorEnv): Plugin {
       const composing = env.composing()
 
       if (changed) {
-        const touched = new Set<number>()
+        const touched = new Set<number>(), retyped = new Set<number>()
         const ranges = changedRanges(trs as any)
         for (const r of ranges) {
           state.doc.nodesBetween(r.newFrom, Math.min(state.doc.content.size, Math.max(r.newTo, r.newFrom + 1)), (n, pos) => {
@@ -44,7 +60,7 @@ export function normalizePlugin(env: EditorEnv): Plugin {
           if (!(s instanceof AttrStep) || s.attr !== 'type') return
           let pos = t.mapping.slice(si + 1).map(s.pos)
           for (const later of trs.slice(ti + 1)) pos = later.mapping.map(pos)
-          touched.add(pos)
+          touched.add(pos); retyped.add(pos)
         }))
         const structural = touched.size !== 1 || old.doc.childCount !== state.doc.childCount
         if (structural) fixIds(tr, state)
@@ -57,7 +73,18 @@ export function normalizePlugin(env: EditorEnv): Plugin {
         }
         if (!composing && !external) for (const pos of [...touched].reverse()) {
           const n = tr.doc.nodeAt(pos)
-          if (n?.type === N.line && CAPS_STORED.includes(lineAttrs(n).type) && styles[lineAttrs(n).type].caps) capitalize(tr, pos)
+          if (n?.type !== N.line) continue
+          const { id, type } = lineAttrs(n), text = n.textContent
+          if (CAPS_STORED.includes(type) && styles[type].caps) {
+            if (retyped.has(pos) && text !== text.toUpperCase() && text.length === text.toUpperCase().length) {
+              rememberCase(id, text)
+            }
+            capitalize(tr, pos)
+          } else if (retyped.has(pos)) {
+            // Tab pressed once too often should not cost the writer their lower case.
+            const mixed = typedCase.get(id)
+            if (mixed && mixed.toUpperCase() === text) recase(tr, pos, mixed)
+          }
         }
       }
 

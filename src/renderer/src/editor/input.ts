@@ -2,6 +2,7 @@
 import type { EditorState, Transaction } from 'prosemirror-state'
 import { closeHistory } from 'prosemirror-history'
 import { M, schema } from './schema'
+import { rememberCase, typedCase } from './normalize'
 import { CAPS_STORED, here, retype, type EditorEnv, type Here } from './lines'
 
 type Dispatch = (tr: Transaction) => void
@@ -52,7 +53,13 @@ export function typeText(env: EditorEnv, getState: () => EditorState, dispatch: 
   if (text === '(' && l.type === 'parenthetical' && before === '(' && from === to) return true
 
   let out = text
-  if (CAPS_STORED.includes(l.type) && env.doc().styles[l.type].caps) out = text.toUpperCase()
+  if (CAPS_STORED.includes(l.type) && env.doc().styles[l.type].caps) {
+    out = text.toUpperCase()
+    // Kept in case this line turns out to be something else: "some words" typed on a heading, then made Action.
+    const known = typedCase.get(l.attrs.id) ?? ''
+    if (!after && known.toUpperCase().startsWith(before) && out.length === text.length)
+      rememberCase(l.attrs.id, known.slice(0, before.length) + (prefs.autoCapitalize && text.length === 1 && startsSentence(before) ? out : text))
+  }
   else if (prefs.autoCapitalize && PROSE.includes(l.type) && text.length === 1 && text !== text.toUpperCase() && startsSentence(before)) out = text.toUpperCase()
   if (prefs.smartQuotes && (text === '"' || text === "'")) out = smartQuote(text, before)
 

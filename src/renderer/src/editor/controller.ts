@@ -119,7 +119,12 @@ export class Controller {
     if (old.doc !== this.state.doc || !old.selection.eq(this.state.selection) || old.storedMarks !== this.state.storedMarks) this.selectionDue = true
     if (this.syncDue || this.selectionDue) this.schedule()
   }
-  exec(cmd: Command): boolean { return cmd(this.state, this.dispatch) }
+  exec(cmd: Command): boolean {
+    // A selection made an instant ago may not have been read from the page yet.
+    const v = this.active?.view
+    if (v && !v.composing && v.hasFocus()) (v as unknown as { domObserver: { flush(): void } }).domObserver.flush()
+    return cmd(this.state, this.dispatch)
+  }
 
   /* ── Store ─────────────────────────────────────────────────────────── */
 

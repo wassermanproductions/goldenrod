@@ -18,7 +18,7 @@ export function Navigator() {
   return <aside className="g-panel" data-side="left" style={{ width: `min(${width}px, max(218px, 23vw))` }} aria-label="Navigator">
     <Tabs label="Navigator" value={tab} options={TABS} onChange={navTab => setPrefs({ navTab })} />
     <ErrorBoundary name="navigator" resetKey={tab}><View /></ErrorBoundary>
-    <Resizer label="Navigator width" value={width} min={224} max={460} side={1} reset={280} style={{ right: -5 }}
+    <Resizer label="Navigator width" value={Math.min(width, Math.max(218, Math.round(innerWidth * 0.23)))} min={224} max={460} side={1} reset={280} style={{ right: -5 }}
       onChange={(navWidth, done) => done ? setPrefs({ navWidth }) : useApp.setState(s => ({ prefs: { ...s.prefs, navWidth } }))} />
   </aside>
 }

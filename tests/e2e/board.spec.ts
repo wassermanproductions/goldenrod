@@ -41,7 +41,7 @@ async function open(view: string, split: string | null = null) {
   await page.evaluate(([d, v, s]) => {
     const store = (window as any).__app
     store.getState().load(d, null)
-    store.getState().set({ view: v, split: s, dialog: null })
+    store.getState().set({ view: v, split: s, dialog: null, toasts: [] })
   }, [script(), view, split] as const)
 }
 const box = async (l: Locator) => (await l.boundingBox())!
@@ -64,6 +64,7 @@ test.beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'goldenrod-board-'))
     app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env as Record<string, string>, GOLDENROD_E2E: '1', GOLDENROD_USER_DATA: dir } })
     page = await app.firstWindow()
+    if (process.env.SMALL_WINDOW) await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1024, 700))
     await page.waitForLoadState('load')
     // The packaged page only exposes its store when asked to.
     await page.goto(`${page.url().split('?')[0]}?test`)

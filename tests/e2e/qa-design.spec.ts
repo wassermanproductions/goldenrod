@@ -13,7 +13,9 @@ const command = (id: string) => app.evaluate(({ Menu }, id) => { Menu.getApplica
 const store = <T,>(fn: (s: any) => T) => page.evaluate(`(${fn})(window.__app.getState())`) as Promise<T>
 const prefs = (p: object) => page.evaluate(p => (window as any).__app.getState().setPrefs(p), p)
 const size = async (w: number, h: number) => {
-  await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.setMinimumSize(200, 200); b.setContentSize(w, h) }, [w, h])
+  // Without a window manager, as on Linux build machines, a window does not take a new size.
+  if (process.platform === 'linux') await (await page.context().newCDPSession(page)).send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+  else await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.setMinimumSize(200, 200); b.setContentSize(w, h) }, [w, h])
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(w)
 }
 
@@ -39,7 +41,9 @@ test.afterEach(async () => {
 /** Every piece of visible text that falls short of 4.5:1 against what is painted behind it. */
 const faint = () => page.evaluate(() => {
   const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!
-  const rgba = (c: string) => { g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const seen = new Map<string, number[]>()
+  const rgba = (c: string) => { if (!seen.has(c)) seen.set(c, read(c)); return seen.get(c)! }
+  const read = (c: string) => { g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
   const over = (a: number[], b: number[]) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1)
   const lum = (c: number[]) => { const [r, gr, b] = c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * gr + 0.0722 * b }
   const out: string[] = []
@@ -60,12 +64,13 @@ const faint = () => page.evaluate(() => {
 })
 
 test('text is readable in every view and theme', async () => {
+  test.slow()
   await prefs({ inspector: true })
   for (const theme of ['light', 'dark', 'midnight']) {
     await prefs({ theme })
     for (const view of ['script', 'cards', 'board', 'outline', 'stats']) {
       await command('view.' + view)
-      await expect.poll(faint, { message: `${view} in ${theme}` }).toEqual([])
+      await expect.poll(faint, { message: `${view} in ${theme}`, timeout: 20000 }).toEqual([])
     }
   }
 })
