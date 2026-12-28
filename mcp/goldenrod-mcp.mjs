@@ -101235,6 +101235,8 @@ function normalizeDocument(input) {
   }
   doc.styles = base.styles;
   for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? rows(raw[k], shape2) : base[k];
+  if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter((x2) => typeof x2 === "string");
+  else delete doc.unsuggested;
   doc.snapshots = rows(raw.snapshots, { id: "", name: "", at: "" }).map((s) => ({ ...s, elements: normalizeElements(s.elements) }));
   doc.elements = normalizeElements(raw.elements);
   if (!doc.elements.length) doc.elements = [el("scene", "", { scene: {} })];

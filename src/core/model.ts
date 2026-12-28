@@ -311,6 +311,8 @@ export interface ScriptDocument {
   characters: CharacterProfile[]
   macros: Macro[]
   smart: SmartLists
+  /** Entries the writer never wants suggested, though the script uses them. */
+  unsuggested?: string[]
   goals: Goals
   sessions: DaySession[]
   watermark: Watermark
@@ -543,6 +545,7 @@ export function normalizeDocument(input: unknown): ScriptDocument {
   }
   doc.styles = base.styles
   for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? rows((raw as Raw)[k], shape) : (base as any)[k]
+  if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter(x => typeof x === 'string'); else delete doc.unsuggested
   doc.snapshots = rows<Snapshot>(raw.snapshots, { id: '', name: '', at: '' }).map(s => ({ ...s, elements: normalizeElements(s.elements) }))
   doc.elements = normalizeElements(raw.elements)
   if (!doc.elements.length) doc.elements = [el('scene', '', { scene: {} })]

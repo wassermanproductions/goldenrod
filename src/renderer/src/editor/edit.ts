@@ -50,6 +50,9 @@ export const enter = (env: EditorEnv, openPicker?: () => void): Command => (stat
 
   const [pf, pt] = l.type === 'parenthetical' ? parenInner(l.node) : [0, l.text.length]
   if (l.offset >= pt) {
+    // "INT. BARN - " with no time chosen: the dash was only waiting for one.
+    const dash = l.type === 'scene' ? l.text.match(/\s+[-\u2013\u2014]\s*$/) : null
+    if (dash) tr.delete(l.start + dash.index!, l.start + l.text.length)
     let type = l.type
     if (type === 'action' || type === 'general') {
       const found = detectType(l.text)

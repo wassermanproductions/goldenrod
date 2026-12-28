@@ -29,6 +29,11 @@ export interface Prefs {
   navTab: NavTab
   spellcheck: boolean
   autocomplete: boolean
+  /** Kinds of suggestion the writer has turned off. */
+  suggestOff: string[]
+  /** In a conversation, Return on an empty cue takes the other speaker. */
+  guessSpeaker: boolean
+  tabAfterName: 'parenthetical' | 'extension'
   smartQuotes: boolean
   autoCapitalize: boolean
   autosaveSeconds: number
@@ -47,7 +52,7 @@ export interface Prefs {
 }
 export const DEFAULT_PREFS: Prefs = {
   theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, navigator: true, inspector: false,
-  navTab: 'scenes', spellcheck: true, autocomplete: true, smartQuotes: false, autoCapitalize: true,
+  navTab: 'scenes', spellcheck: true, autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }

@@ -51,6 +51,11 @@ export function typeText(env: EditorEnv, getState: () => EditorState, dispatch: 
     return true
   }
   if (text === '(' && l.type === 'parenthetical' && before === '(' && from === to) return true
+  if (text === '(' && l.type === 'dialogue' && !l.text) {
+    const tr = retype(state.tr, l.pos, 'parenthetical')
+    dispatch(tr.setSelection((state.selection.constructor as any).create(tr.doc, l.pos + 2)).scrollIntoView())
+    return true
+  }
 
   let out = text
   if (CAPS_STORED.includes(l.type) && env.doc().styles[l.type].caps) {

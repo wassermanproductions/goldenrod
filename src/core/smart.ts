@@ -15,6 +15,8 @@ export interface Suggestion {
   insert: string
   replaceFrom: number
   kind: SuggestionKind
+  /** The likely answer before a letter is typed, so Return may take it. */
+  guess?: true
 }
 export interface CollectedSmart extends SmartLists {
   /** Speaking frequency by name. Names that are only listed or profiled have 0. */
@@ -197,24 +199,27 @@ export function collectSmart(doc: ScriptDocument): CollectedSmart {
 }
 
 const LIMIT = 12
+/** Letters without their accents, so "zoe" finds ZO\u00cb. */
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '')
 /** Prefix matches first, then matches at the start of a later word. Never the exact text typed. */
 function match(options: readonly string[], typed: string): string[] {
-  const q = typed.replace(/\s+/g, ' ').replace(/^ /, '').toUpperCase()
-  const exact = q.trim()
+  const whole = typed.replace(/\s+/g, ' ').replace(/^ /, '').toUpperCase()
+  const exact = whole.trim(), q = plain(whole)
   const starts: string[] = []
   const inside: string[] = []
   for (const o of options) {
     if (o === exact) continue
-    if (!exact || o.startsWith(q)) starts.push(o)
-    else if (o.includes(' ' + q) || o.includes('/' + q)) inside.push(o)
+    const p = plain(o)
+    if (!exact || p.startsWith(q)) starts.push(o)
+    else if (p.includes(' ' + q) || p.includes('/' + q)) inside.push(o)
   }
   return [...starts, ...inside].slice(0, LIMIT)
 }
 
 /** Names in the order most likely to speak next at `at`. */
-function likelySpeakers(doc: ScriptDocument, x: Index, at: number, skip: string): string[] {
+function likelySpeakers(doc: ScriptDocument, x: Index, at: number, skip: string): { names: string[]; exchange: boolean } {
   const all = nameList(doc, x, skip)
-  if (at < 0) return all
+  if (at < 0) return { names: all, exchange: false }
   const recent: string[] = []
   const mentioned: string[] = []
   const actions: string[] = []
@@ -233,7 +238,7 @@ function likelySpeakers(doc: ScriptDocument, x: Index, at: number, skip: string)
   }
   const silent = (heading?.scene?.silent ?? []).map(characterName)
   const [last, ...others] = recent
-  return [...new Set([...others, ...mentioned, ...silent, ...(last ? [last] : []), ...all])].filter(Boolean)
+  return { names: [...new Set([...others, ...mentioned, ...silent, ...(last ? [last] : []), ...all])].filter(Boolean), exchange: others.length > 0 }
 }
 
 /**
@@ -241,6 +246,11 @@ function likelySpeakers(doc: ScriptDocument, x: Index, at: number, skip: string)
  * half-typed text never counts as a known name or location.
  */
 export function suggest(doc: ScriptDocument, elementId: string | null, type: ElementType, textBeforeCursor: string): Suggestion[] {
+  const list = suggestAll(doc, elementId, type, textBeforeCursor)
+  const no = doc.unsuggested
+  return no?.length ? list.filter(s => !no.includes(s.label)) : list
+}
+function suggestAll(doc: ScriptDocument, elementId: string | null, type: ElementType, textBeforeCursor: string): Suggestion[] {
   if (type !== 'scene' && type !== 'character' && type !== 'transition') return []
   const x = indexOf(doc)
   const at = elementId ? x.position.get(elementId) ?? -1 : -1
@@ -262,7 +272,11 @@ export function suggest(doc: ScriptDocument, elementId: string | null, type: Ele
         !(own1.has(e) && x.exts.get(e)?.count === 1 && !doc.smart.extensions.some(l => upper(l) === e)))
       return match(options, text.slice(paren)).map(make('extension', paren))
     }
-    return match(likelySpeakers(doc, x, at, own?.name ?? ''), text).map(make('character', 0))
+    const { names, exchange } = likelySpeakers(doc, x, at, own?.name ?? '')
+    const found = match(names, text).map(make('character', 0))
+    // Two people talking: the other one is almost always next.
+    if (exchange && !text.trim() && found.length) found[0].guess = true
+    return found
   }
 
   const lead = text.length - text.trimStart().length
@@ -286,6 +300,7 @@ export function suggest(doc: ScriptDocument, elementId: string | null, type: Ele
   const base = upper(body.slice(0, cut).replace(/\s[-\u2013\u2014]+$/, '')).split(DASH).join(' - ')
   if (isTimeOfDay(base.split(' - ').pop()!, doc.smart.times) && base.includes(' - ')) return []
   const times = match(rank(doc.smart.times, x.times, own?.time), tail).map(make('time', start, '', prefix))
+  if (!tail.trim() && times.length) times[0].guess = true
   const subs = match([...new Set(locs.filter(l => l.startsWith(base + ' - ')).map(l => l.slice(base.length + 3)))], tail)
     .map(make('sublocation', start, '', prefix))
   return [...times, ...subs].slice(0, LIMIT + 4)

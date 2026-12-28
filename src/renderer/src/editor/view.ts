@@ -267,9 +267,9 @@ export class ScriptView {
     if (this.queued && plain && (e.key === 'Enter' || e.key === 'Tab')) { cancelAnimationFrame(this.queued); this.queued = 0; this.suggest() }
     if (this.popup.open && plain) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { this.popup.move(e.key === 'ArrowDown' ? 1 : -1); return true }
-      if (e.key === 'Escape') { this.dismissed = this.lineKey(); this.popup.close(); this.picking = false; return true }
+      if (e.key === 'Escape') { this.dismissed = this.picking ? '' : this.offering; this.popup.close(); this.picking = false; return true }
       if ((e.key === 'Enter' && !e.shiftKey) || (e.key === 'Tab' && !e.shiftKey)) {
-        const pick = this.popup.items[this.popup.active >= 0 ? this.popup.active : e.key === 'Tab' && !this.picking && here(ctl.state)?.text ? 0 : -1]
+        const pick = this.popup.items[this.popup.active >= 0 ? this.popup.active : e.key === 'Tab' && !this.picking && (here(ctl.state)?.text || here(ctl.state)?.type === 'character') ? 0 : -1]
         if (pick) { pick.run(e.key === 'Enter' ? 'enter' : 'tab'); return true }
         this.popup.close()
         if (this.picking) { this.picking = false; return true }
@@ -291,6 +291,12 @@ export class ScriptView {
     }
     if (plain && e.key === 'Tab') {
       if (this.letTabOut) { this.letTabOut = false; return false }
+      const l = here(ctl.state)
+      if (!e.shiftKey && l?.type === 'character' && l.text.trim() && !l.text.includes('(') && l.offset === l.text.length && ctl.state.selection.empty && app().prefs.tabAfterName === 'extension') {
+        this.dispatch(ctl.state.tr.insertText(l.text.endsWith(' ') ? '(' : ' (').scrollIntoView())
+        this.suggestSoon()
+        return true
+      }
       run(edit.tab(ctl.env, e.shiftKey ? -1 : 1))
       return true
     }
@@ -319,6 +325,8 @@ export class ScriptView {
 
   /* ── Suggestions ───────────────────────────────────────────────────── */
 
+  /** The line and the part of it the open list is about; Escape silences that part only. */
+  private offering = ''
   private lineKey() { const l = here(this.ctl.state); return l ? l.attrs.id + l.type : '' }
   private anchorRect() { return this.view.coordsAtPos(this.view.state.selection.head) }
   private queued = 0
@@ -329,17 +337,19 @@ export class ScriptView {
     const l = here(state)
     const eligible = l && state.selection.empty && (l.type === 'scene' || l.type === 'character' || l.type === 'transition')
     if (!eligible || !app().prefs.autocomplete || !this.view.hasFocus() || l.offset !== l.text.length) { this.popup.close(); this.dismissed = eligible ? this.dismissed : ''; return }
-    if (this.dismissed === this.lineKey()) { this.popup.close(); return }
     const typed = l.text.slice(0, l.offset)
     // Pagination may lag a frame behind; ranking only needs a document whose elements match the screen.
     this.ctl.flush()
-    const list = suggest(this.ctl.env.doc(), l.attrs.id, l.type, typed)
+    const off = app().prefs.suggestOff
+    const list = suggest(this.ctl.env.doc(), l.attrs.id, l.type, typed).filter(s => !off.includes(s.kind))
     const word = (s: Suggestion) => typed.slice(s.replaceFrom).trim()
     if (!list.length) { this.popup.close(); return }
+    this.offering = this.lineKey() + list[0].kind
+    if (this.dismissed === this.offering) { this.popup.close(); return }
     const known = list.some(s => word(s) && s.label === word(s).toUpperCase()) || this.complete(l.type, typed, list[0])
     const items: PopupItem[] = list.map(s => ({ label: s.label, run: how => this.accept(s, how) }))
     // Return is only claimed once something has been typed toward a suggestion and is not already a full entry.
-    this.popup.show(items, word(list[0]) && !known ? 0 : -1, this.anchorRect(), 'Suggestions')
+    this.popup.show(items, word(list[0]) ? (known ? -1 : 0) : list[0].guess && (list[0].kind !== 'character' || app().prefs.guessSpeaker) ? 0 : -1, this.anchorRect(), 'Suggestions')
   }
   /** Already a name, transition or heading in its own right. */
   private complete(type: ElementType, typed: string, first: Suggestion): boolean {

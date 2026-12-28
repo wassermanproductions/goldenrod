@@ -42,21 +42,24 @@ const LISTS: [keyof SmartLists, string, string][] = [
 export function SmartDialog() {
   const doc = useApp(s => s.doc!)
   const [lists, setLists] = useState<SmartLists>(doc.smart)
+  const [hidden, setHidden] = useState<string[]>(doc.unsuggested ?? [])
   const [key, setKey] = useState<keyof SmartLists>('characters')
   const [add, setAdd] = useState('')
   const found = useMemo(() => collectSmart(doc), [doc])
   const list = lists[key]
-  const learned = [...new Set(found[key])].filter(x => !list.includes(x))
+  const learned = [...new Set(found[key])].filter(x => !list.includes(x) && !hidden.includes(x))
+  const silenced = hidden.filter(x => found[key].includes(x) || list.includes(x))
   const put = (l: string[]) => setLists(s => ({ ...s, [key]: l }))
   const enter = () => { const v = add.trim().replace(/\s+/g, ' ').toUpperCase(); if (v && !list.includes(v)) put([...list, v]); setAdd('') }
   const [, name, hint] = LISTS.find(l => l[0] === key)!
-  return <Dialog title="Autocomplete lists" width={680} height={540} flush footer={<><span className="g-grow" /><Button onClick={closeDialog}>Cancel</Button><Button v="primary" onClick={() => { useApp.getState().update(d => ({ ...d, smart: lists })); closeDialog() }}>Save lists</Button></>}>
+  return <Dialog title="Autocomplete lists" width={680} height={540} flush footer={<><span className="g-grow" /><Button onClick={closeDialog}>Cancel</Button><Button v="primary" onClick={() => { useApp.getState().update(d => ({ ...d, smart: lists, unsuggested: hidden.length ? hidden : undefined })); closeDialog() }}>Save lists</Button></>}>
     <div className="g-side"><nav aria-label="Lists">{LISTS.map(([k, n]) => <button key={k} type="button" className="g-item" aria-current={k === key} onClick={() => setKey(k)}><span className="g-grow">{n}</span><span className="g-hint">{lists[k].length || ''}</span></button>)}</nav>
       <div className="g-stack">
         <div className="g-row"><Input data-autofocus aria-label={`Add to ${name}`} placeholder="Add an entry" value={add} onChange={e => setAdd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && add.trim()) { e.preventDefault(); enter() } }} /><Button onClick={enter} disabled={!add.trim()}>Add</Button><Button onClick={() => put([...list].sort((a, b) => a.localeCompare(b)))} disabled={list.length < 2}>Sort</Button></div>
         {hint && <p className="g-hint">{hint}</p>}
         {list.length ? <ul className="g-list">{list.map((x, i) => <li key={x} style={{ minHeight: 36, padding: '3px 6px 3px 14px' }}><span className="g-grow g-num">{x}</span><IconButton s="sm" icon="chevronUp" label={`Move ${x} up`} disabled={!i} onClick={() => { const l = [...list]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; put(l) }} /><IconButton s="sm" icon="close" label={`Remove ${x}`} onClick={() => put(list.filter(y => y !== x))} /></li>)}</ul> : <p className="g-muted">Nothing added yet.</p>}
-        {!!learned.length && <div className="g-field"><span className="g-label">Learned from the script</span><div className="g-chips">{learned.slice(0, 60).map(x => <button key={x} type="button" className="g-chip" data-tip="Keep in the list" onClick={() => put([...list, x])}><Icon name="plus" size={11} />{x}</button>)}</div></div>}
+        {!!learned.length && <div className="g-field"><span className="g-label">Learned from the script</span><ul className="g-list">{learned.slice(0, 200).map(x => <li key={x} style={{ minHeight: 32, padding: '2px 6px 2px 14px' }}><span className="g-grow g-num">{x}</span><Button s="sm" v="quiet" aria-label={`Keep ${x} in the list`} onClick={() => put([...list, x])}>Keep</Button><Button s="sm" v="quiet" aria-label={`Stop suggesting ${x}`} onClick={() => setHidden(h => [...h, x])}>Stop suggesting</Button></li>)}</ul></div>}
+        {!!silenced.length && <div className="g-field"><span className="g-label">Never suggested</span><div className="g-chips">{silenced.map(x => <button key={x} type="button" className="g-chip" data-tip="Suggest again" onClick={() => setHidden(h => h.filter(y => y !== x))}><Icon name="plus" size={11} />{x}</button>)}</div></div>}
       </div></div>
   </Dialog>
 }

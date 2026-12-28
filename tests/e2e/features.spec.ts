@@ -125,3 +125,42 @@ test('production: scene numbers, omitting, revisions, locked pages and tracked c
   await menu('prod.reviewChanges'); await expect(dialog()).toContainText('Tracked')
   await press('Escape')
 })
+
+test('Return and Tab take the likely answer, and Escape or a setting leaves it alone', async () => {
+  await write(SCENES)
+  // Adam, then Alice: Adam is next, and Return says so.
+  await press('Tab'); await expect.poll(offered).toEqual(['ADAM', 'ALICE'])
+  await press('Enter'); await write('And again.\n')
+  expect((await lines()).slice(-3)).toEqual(['character:ADAM', 'dialogue:And again.', 'action:'])
+  // Tab takes a listed name too.
+  await press('Tab'); await expect.poll(offered).toEqual(['ALICE', 'ADAM']); await press('Tab', 'Enter'); await write('Done.\n')
+  expect((await lines()).slice(-3)).toEqual(['character:ALICE', 'dialogue:Done.', 'action:'])
+  // Escape puts the guess away and Return carries on to action.
+  await press('Tab'); await expect.poll(offered).toEqual(['ADAM', 'ALICE']); await press('Escape', 'Enter')
+  expect((await lines()).at(-1)).toBe('action:')
+  await page.evaluate(() => (window as any).__app.getState().setPrefs({ guessSpeaker: false }))
+  await press('Tab'); await expect.poll(offered).toEqual(['ADAM', 'ALICE']); await press('Enter')
+  expect((await lines()).at(-1)).toBe('action:')
+})
+
+test('a heading takes its time from Return, drops an unused dash, and Escape hides one list only', async () => {
+  await write('int. lamp room - night\nQuiet.\next. la'); await press('Enter', 'Tab'); await expect.poll(async () => (await offered())[0]).toBe('NIGHT')
+  await press('Enter', 'Enter'); expect(await lines()).toContain('scene:EXT. LAMP ROOM - NIGHT')
+  await write('Wind.\nint. boat shed'); await press('Tab'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(3)
+  await press('Escape', 'Enter'); expect((await lines()).slice(-2)).toEqual(['scene:INT. BOAT SHED', 'action:'])
+  await write('Rope.\n'); await menu('el.scene'); await write('i'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(0)
+  await press('Escape'); await expect.poll(offered).toEqual([]); await write('nt. '); await expect.poll(offered).toContain('BOAT SHED')
+})
+
+test('accents, brackets, extensions after a name, and entries the writer does not want', async () => {
+  await write('int. lamp room - night\nQuiet.\n\tzoë\nHi.\n\tzoe'); await expect.poll(offered).toEqual(['ZOË'])
+  await press('Enter'); await write('(softly)'); await press('Enter'); await write('Hello.\n')
+  expect((await lines()).slice(-4)).toEqual(['character:ZOË', 'parenthetical:(softly)', 'dialogue:Hello.', 'action:'])
+  await page.evaluate(() => (window as any).__app.getState().setPrefs({ tabAfterName: 'extension' }))
+  await write('\tzo'); await press('Tab', 'Tab'); await expect.poll(offered).toContain('(O.S.)'); await write('o'); await press('Enter')
+  expect((await lines()).slice(-2)).toEqual(['character:ZOË (O.S.)', 'dialogue:'])
+  await menu('tools.smart'); await dialog().getByRole('button', { name: 'Stop suggesting ZOË' }).click(); await dialog().getByRole('button', { name: 'Save lists' }).click()
+  await script().locator('.gr-line').last().click(); await write('Bye.\n\tz'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
+  await page.evaluate(() => (window as any).__app.getState().setPrefs({ suggestOff: ['location', 'sublocation'] }))
+  await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
+})
