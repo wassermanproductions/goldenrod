@@ -240,7 +240,8 @@ test('settings and recent scripts reach every window; panels and zoom stay with 
   await menu('view.theme.light')
   await expect.poll(() => Promise.all([theme(page), theme(home)])).toEqual(['light', 'light'])
   await file('Tide.goldenrod'); await menu('file.save')
-  await expect(home.locator('.g-recent')).toContainText('Tide')
+  // Says more than "not found" when it goes wrong.
+  await expect.poll(async () => `${(await home.locator('.g-recent').allTextContents()).join()} | ${await state(page).textContent()} | ${JSON.stringify(await shown())}`).toMatch(/^[^|]*Tide/)
   await write(home, 'Another one.')
   await front('Tide')
   await expect(page.locator('.g-main > *')).toHaveCount(3 - 1)

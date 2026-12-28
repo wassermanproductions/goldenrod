@@ -185,11 +185,10 @@ async function loadRecents(): Promise<void> {
   share({ recents: true })
 }
 async function noteRecent(path: string): Promise<void> {
-  try {
-    await recents.add(path)
-    if (!E2E) app.addRecentDocument(path)
-    await loadRecents()
-  } catch (e) { console.error('Could not update recent files', e) }
+  // A list that could not be written, perhaps locked for a moment, is still right for as long as the app runs.
+  await recents.add(path).catch(e => console.error('Could not update recent files', e))
+  if (!E2E) app.addRecentDocument(path)
+  await loadRecents().catch(e => console.error(e))
 }
 async function clearRecents(): Promise<void> {
   await recents.clear()

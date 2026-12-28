@@ -11,10 +11,9 @@ let dir: string, app: ElectronApplication | null = null, page: Page
 const errors: string[] = []
 
 async function launch() {
-  app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env as Record<string, string>, GOLDENROD_E2E: '1', GOLDENROD_USER_DATA: join(dir, 'user data') } })
+  app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env as Record<string, string>, GOLDENROD_E2E: '1', GOLDENROD_E2E_QUERY: 'test', GOLDENROD_USER_DATA: join(dir, 'user data') } })
   page = await app.firstWindow()
   await page.waitForLoadState('load')
-  await page.goto(`${page.url().split('?')[0]}?test`)
   page.on('pageerror', e => errors.push(String(e.stack ?? e)))
   await page.waitForFunction(() => !!(window as any).__app)
   await page.waitForSelector('.g-home, .g-titlebar')
