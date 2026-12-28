@@ -78,8 +78,8 @@ test('launches an isolated page with the bridge and nothing else', async () => {
       frames: await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))), new Promise(r => setTimeout(() => r(false), 3000))]),
     }
   })
-  expect(r.keys).toEqual(['allowClose', 'backups', 'checkForUpdates', 'clearRecents', 'confirm', 'getPrefs', 'onCloseRequest', 'onCommand', 'onOpenPath', 'open', 'openExternal', 'pathForFile',
-    'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClear', 'recoveryList', 'recoverySave', 'revealPath', 'saveDialog', 'setMenuState', 'setPrefs', 'setWindow', 'toPdf', 'version', 'write'])
+  expect(r.keys).toEqual(['allowClose', 'backups', 'checkForUpdates', 'clearRecents', 'confirm', 'getPrefs', 'onCloseRequest', 'onCommand', 'onContext', 'onContextPick', 'onOpenPath', 'open', 'openExternal', 'pathForFile',
+    'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClear', 'recoveryList', 'recoverySave', 'revealPath', 'saveDialog', 'setMenuState', 'setPrefs', 'setWindow', 'spelling', 'toPdf', 'version', 'write'])
   expect(r.platform).toBe(process.platform)
   expect(r.version).toBe(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
   expect(r.node).toEqual(Array(5).fill('undefined'))

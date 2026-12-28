@@ -9,6 +9,7 @@ import type { ScriptDocument } from '@core/model'
 import { hyphenRuns, type LaidLine, type Layout } from '@core/layout'
 import type { Node } from 'prosemirror-model'
 import { characterName } from '@core/smart'
+import { quietWords, type Skips } from '@core/spelling'
 import { N, M, lineAttrs } from './schema'
 import { indexDoc, liveToNode, type Line } from './convert'
 import type { Metrics } from './metrics'
@@ -107,6 +108,13 @@ function wideIn(line: Node): [number, number][] {
   return hit
 }
 
+const quietCache = new WeakMap<Node, { quiet: Skips; hits: { from: number; to: number }[] }>()
+function quietIn(line: Node, quiet: Skips): { from: number; to: number }[] {
+  let hit = quietCache.get(line)
+  if (hit?.quiet !== quiet) quietCache.set(line, hit = { quiet, hits: quietWords(line.textContent, quiet) })
+  return hit.hits
+}
+
 const bottomRow = (lines: LaidLine[], side?: 'left' | 'right') => {
   let b = 0
   for (const l of lines) if (l.kind === 'text' && (!side || l.dual === side)) b = Math.max(b, l.row + (l.type?.lineSpacing || 1))
@@ -120,7 +128,7 @@ function breakHeight(layout: Layout, m: Metrics, page: number, id: string, space
   return Math.max(0, m.height + m.gap + (first.row - bottomRow(layout.pages[page - 1].lines, side) - space) * m.line)
 }
 
-export interface DecorationInput { doc: ScriptDocument; layout: Layout; metrics: Metrics; pages: boolean; adjust: number[]; act: ChipActions }
+export interface DecorationInput { doc: ScriptDocument; layout: Layout; metrics: Metrics; pages: boolean; adjust: number[]; act: ChipActions; /** Words that carry no spelling underline; null when nothing is underlined. */ quiet: Skips | null }
 
 export function buildDecorations(state: EditorState, x: DecorationInput): DecorationSet {
   const { doc, layout, metrics } = x
@@ -171,7 +179,11 @@ export function buildDecorations(state: EditorState, x: DecorationInput): Decora
       if (r.split) out.push(Decoration.inline(l.pos + 1 + r.from, l.pos + r.to, { class: 'gr-wj' }))
     }
     for (const [a, b] of wideIn(l.node)) out.push(Decoration.inline(l.pos + 1 + a, l.pos + 1 + b, { class: 'gr-wide' }))
-    if (attrs['data-contd']) out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, attrs))
+    if (x.quiet) {
+      if (a.type === 'character') attrs.spellcheck = 'false'
+      else for (const w of quietIn(l.node, x.quiet)) out.push(Decoration.inline(l.pos + 1 + w.from, l.pos + 1 + w.to, { spellcheck: 'false' }))
+    }
+    if (attrs['data-contd'] || attrs.spellcheck) out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, attrs))
     if (a.scene?.omitted) {
       out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, { contenteditable: 'false' }), Decoration.widget(l.pos + 1, () => {
         const s = document.createElement('span')

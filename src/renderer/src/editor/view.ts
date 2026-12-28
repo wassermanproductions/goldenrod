@@ -96,6 +96,7 @@ export class ScriptView {
         compositionend: () => { setTimeout(() => ctl.afterComposition(), 20); return false },
         copy: (_v, e) => this.copy(e, false),
         cut: (_v, e) => this.copy(e, true),
+        contextmenu: (v, e) => { ctl.active = this; ctl.clicked = v.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? null; return false },
       },
       handleClick: (v, pos) => {
         const $p = v.state.doc.resolve(pos)
@@ -234,6 +235,13 @@ export class ScriptView {
     const at = this.view.coordsAtPos(pos)
     const box = this.root.getBoundingClientRect()
     if (at.top < box.top + 60 || at.bottom > box.bottom - 60) this.root.scrollTop += at.top - box.top - box.height * 0.3
+  }
+  /** The same for a whole word, which a narrow pane may also cut off at the side. */
+  revealWord(from: number, to: number) {
+    this.reveal(from)
+    const box = this.root.getBoundingClientRect(), a = this.view.coordsAtPos(from).left, b = this.view.coordsAtPos(to, -1).right
+    if (a < box.left + 20) this.root.scrollLeft -= box.left + 20 - a
+    else if (b > box.right - 28) this.root.scrollLeft += b - box.right + 28
   }
   /** A pane opens where the cursor already is. In one too narrow for the page, the text comes before the margin. */
   arrive() {

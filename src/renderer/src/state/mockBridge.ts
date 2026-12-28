@@ -5,6 +5,7 @@ const KEY = 'goldenrod-mock:'
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(KEY + k) ?? '') as T } catch { return d } }
 const keep = (k: string, v: unknown) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)) } catch { /* full or blocked */ } }
 const enc = new TextEncoder()
+const SPELLING = { system: false, languages: ['en-US'], automatic: true, available: ['en-GB', 'en-US', 'fr'], status: { 'en-US': 'ready' as const } }
 
 export function installMockBridge() {
   const files = new Map<string, Uint8Array>(Object.entries(load<Record<string, string>>('files', {})).map(([p, t]) => [p, enc.encode(t)]))
@@ -53,6 +54,12 @@ export function installMockBridge() {
     openExternal: async url => { log.external.push(url) },
     revealPath: async () => undefined,
     checkForUpdates: async () => ({ current: '1.0.0', latest: '1.0.0', url: 'https://github.com/wassermanproductions/goldenrod/releases', available: false }),
+    spelling: {
+      check: words => words.map(w => !/^(recieve|teh|wierd)$/i.test(w)), suggest: w => ({ recieve: ['receive', 'relieve'], teh: ['the'], wierd: ['weird'] })[w.toLowerCase()] ?? [],
+      use: async () => SPELLING, state: async () => SPELLING, retry: async () => undefined, learn: async () => true, forget: async () => true, onChange: () => () => undefined,
+    },
+    onContext: () => () => undefined,
+    onContextPick: () => () => undefined,
     onCommand: fn => { commands.add(fn); return () => { commands.delete(fn) } },
     onOpenPath: () => () => undefined,
     onCloseRequest: () => () => undefined,

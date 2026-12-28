@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { GoldenrodBridge } from '../core/bridge'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
+import type { ContextPick, ContextWord, GoldenrodBridge, SpellingState } from '../core/bridge'
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string }
 /** Failures come back as data so the renderer sees a clean message without Electron's prefix. */
@@ -29,7 +29,16 @@ ipcRenderer.on('gr:close-request', () => {
   closing.emit()
 })
 
-const info = ipcRenderer.sendSync('gr:info') as { version: string; platform: GoldenrodBridge['platform'] }
+const spelling = listeners<[SpellingState]>()
+ipcRenderer.on('gr:spelling', (_e, s: SpellingState) => spelling.emit(s))
+const picked = listeners<[ContextPick, string]>()
+ipcRenderer.on('gr:context-pick', (_e, action: ContextPick, value: string) => picked.emit(action, value))
+let describe: (() => Promise<ContextWord | null>) | null = null
+ipcRenderer.on('gr:context', async (_e, id: number) => { tell('contextWord', id, await describe?.().catch(() => null) ?? null) })
+
+const info = ipcRenderer.sendSync('gr:info') as { version: string; platform: GoldenrodBridge['platform']; words: { wrong: Record<string, string[]>; offline?: boolean } | null }
+/** A made-up dictionary in tests, the system's or Chromium's otherwise. */
+const misspelled = (w: string) => (info.words ? !info.words.offline && (w === 'zqxvkjw' || Object.hasOwn(info.words.wrong, w)) : webFrame.isWordMisspelled(w))
 
 const bridge: GoldenrodBridge = {
   platform: info.platform,
@@ -61,6 +70,18 @@ const bridge: GoldenrodBridge = {
   openExternal: url => call('openExternal', url),
   revealPath: path => call('revealPath', path),
   checkForUpdates: () => call('checkForUpdates'),
+  spelling: {
+    check: words => words.map(w => !misspelled(w)),
+    suggest: word => (info.words ? info.words.wrong[word] ?? [] : webFrame.getWordSuggestions(word)),
+    use: on => call('spellingUse', on),
+    state: () => call('spellingState'),
+    retry: () => call('spellingRetry'),
+    learn: word => call('learnWord', word),
+    forget: word => call('forgetWord', word),
+    onChange: fn => spelling.on(fn),
+  },
+  onContext: fn => { describe = fn; return () => { if (describe === fn) describe = null } },
+  onContextPick: fn => picked.on(fn),
   onCommand: fn => command.on(fn),
   onOpenPath: fn => openPath.on(fn),
   onCloseRequest: fn => closing.on(fn),

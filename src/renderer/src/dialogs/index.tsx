@@ -7,6 +7,7 @@ import { CheckDialog, SmartDialog, MacrosDialog, RenameCharacterDialog, TagDialo
 import { ReportsDialog } from './reports'
 import { CompareDialog } from './compare'
 import { GoalsDialog } from './goals'
+import { NamesDialog } from './names'
 import { ReadAloudDialog } from './readAloud'
 import { SceneNumbersDialog, RevisionsDialog, ReviewChangesDialog } from './production'
 import { ShortcutsDialog, AboutDialog, SettingsDialog } from './app'
@@ -16,7 +17,7 @@ const DIALOGS: Record<DialogId, ComponentType<{ arg?: any }>> = {
   templates: TemplatesDialog, export: ExportDialog, history: HistoryDialog, goto: GotoDialog, palette: PaletteDialog, elements: ElementsDialog, headers: HeadersDialog,
   titlePage: TitlePageDialog, check: CheckDialog, smart: SmartDialog, macros: MacrosDialog, renameCharacter: RenameCharacterDialog, reports: ReportsDialog, compare: CompareDialog,
   goals: GoalsDialog, readAloud: ReadAloudDialog, sceneNumbers: SceneNumbersDialog, revisions: RevisionsDialog, reviewChanges: ReviewChangesDialog, shortcuts: ShortcutsDialog,
-  about: AboutDialog, settings: SettingsDialog, tag: TagDialog,
+  about: AboutDialog, settings: SettingsDialog, tag: TagDialog, names: NamesDialog,
 }
 const NO_DOC = new Set<DialogId>(['templates', 'palette', 'shortcuts', 'about', 'settings'])
 

@@ -11,7 +11,7 @@ export const tip = (label: string, command?: string) => ({
   'data-tip': label, 'data-keys': command ? keysFor(command) : undefined, 'aria-label': label,
 })
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'quiet' | 'danger'; s?: 'sm'; icon?: string }
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'quiet' | 'danger'; s?: 'sm'; icon?: string; ref?: React.Ref<HTMLButtonElement> }
 export function Button({ v, s, icon, children, className, ...rest }: BtnProps) {
   return <button type="button" className={cx('g-btn', className)} data-v={v} data-s={s} {...rest}>{icon && <Icon name={icon} />}{children}</button>
 }
@@ -114,7 +114,7 @@ export function Swatches({ value, onChange, colors = PALETTE, none, custom = tru
 export function Empty({ icon, title, children, action }: { icon?: string; title: string; children?: ReactNode; action?: ReactNode }) {
   return <div className="g-empty">{icon && <Icon name={icon} size={28} strokeWidth={1} />}<strong>{title}</strong>{children && <p>{children}</p>}{action}</div>
 }
-export function Search({ value, onChange, placeholder, ...p }: { value: string; onChange: (v: string) => void; placeholder: string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
+export function Search({ value, onChange, placeholder, ...p }: { value: string; onChange: (v: string) => void; placeholder: string; ref?: React.Ref<HTMLInputElement> } & Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
   return <span className="g-search"><Icon name="search" />
     <Input type="text" role="searchbox" aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)}
       onKeyDown={e => { if (e.key === 'Escape' && value) { e.stopPropagation(); onChange('') } }} {...p} /></span>

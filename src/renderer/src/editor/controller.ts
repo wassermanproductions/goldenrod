@@ -20,6 +20,8 @@ import { clearRevised, listChanges, markRevised, resolveChanges, trackTransactio
 import { normalizePlugin, capitalize } from './normalize'
 import { buildDecorations, focusPlugin, layoutKey, layoutPlugin, type ChipActions } from './decorations'
 import { clearFindTr, findKey, findPlugin, findTr, replaceTr, revealMatch, type Match } from './find'
+import { rangeOf, replaceWords, selectWord, spans, wordAt, wordKey, wordPlugin } from './words'
+import { skipsFor } from '@core/spelling'
 import { cssInputs, editorCss, metricsFor, PX, type Metrics } from './metrics'
 import type { ScriptView } from './view'
 
@@ -28,7 +30,7 @@ const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x
 
 /** Parts of the document that pagination or the paper depend on, besides the elements. */
 const paperInputs = (d: ScriptDocument) => [d.styles, d.page, d.mores, d.numbering, d.revisions, d.lockedPages, d.header, d.footer,
-  d.characters, d.notes, d.titlePage, d.title, d.watermark]
+  d.characters, d.notes, d.titlePage, d.title, d.watermark, d.ignoredWords]
 
 export class Controller {
   state: EditorState
@@ -37,6 +39,8 @@ export class Controller {
   metrics: Metrics
   adjust: number[] = []
   readonly env: EditorEnv
+  /** Where the last right-click landed. */
+  clicked: number | null = null
   /** Milliseconds, for the performance harness. */
   readonly stats = { layout: 0, decorate: 0, sync: 0, layouts: 0 }
   private pushed: ScriptElement[]
@@ -70,7 +74,7 @@ export class Controller {
     this.state = EditorState.create({
       doc: first, schema,
       selection: TextSelection.atStart(first),
-      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
+      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), wordPlugin(), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
     })
   }
 
@@ -121,9 +125,12 @@ export class Controller {
   }
   exec(cmd: Command): boolean {
     // A selection made an instant ago may not have been read from the page yet.
+    this.settle()
+    return cmd(this.state, this.dispatch)
+  }
+  private settle() {
     const v = this.active?.view
     if (v && !v.composing && v.hasFocus()) (v as unknown as { domObserver: { flush(): void } }).domObserver.flush()
-    return cmd(this.state, this.dispatch)
   }
 
   /* ── Store ─────────────────────────────────────────────────────────── */
@@ -177,6 +184,7 @@ export class Controller {
     }
     if (s.prefs !== p.prefs) {
       if (s.prefs.zoom !== p.prefs.zoom || s.prefs.mode !== p.prefs.mode) this.rescale()
+      if (s.prefs.spellcheck !== p.prefs.spellcheck) this.paint()
       for (const v of this.views) v.refresh()
     }
     if (s.focus !== p.focus) for (const v of this.views) { v.refresh(); v.view.setProps({}) }
@@ -258,7 +266,7 @@ export class Controller {
     const { doc, layout } = this.painted
     const t = performance.now()
     const pages = app().prefs.mode === 'pages'
-    const set = buildDecorations(this.state, { doc, layout, metrics: this.metrics, pages, adjust: this.adjust, act: this.chips })
+    const set = buildDecorations(this.state, { doc, layout, metrics: this.metrics, pages, adjust: this.adjust, act: this.chips, quiet: app().prefs.spellcheck ? skipsFor(doc) : null })
     this.dispatch(this.state.tr.setMeta(layoutKey, set).setMeta('addToHistory', false))
     for (const v of this.views) v.paint(doc, layout, force)
     this.stats.decorate = performance.now() - t
@@ -489,6 +497,24 @@ export class Controller {
     removeNote: id => this.unmark(M.note, id),
     addTag: id => this.anchor(M.tag, id),
     removeTag: id => this.unmark(M.tag, id),
+    wordAt: clicked => { this.settle(); return wordAt(this.state, clicked && this.clicked !== null ? Math.min(this.clicked, this.state.doc.content.size) : undefined) },
+    markWord: at => {
+      const mark = at && rangeOf(this.state, at.elementId, at.from, at.to)
+      if (!mark && !wordKey.getState(this.state)!.mark) return
+      this.dispatch(this.state.tr.setMeta(wordKey, { mark }).setMeta('addToHistory', false))
+      if (mark) this.active?.revealWord(mark.from, mark.to)
+    },
+    replaceWords: edits => {
+      const { tr, count } = replaceWords(this.state, edits)
+      if (count) { this.dispatch(tr); this.flush() }
+      return count
+    },
+    holdSelection: on => {
+      const { from, to, empty } = this.state.selection
+      this.dispatch(this.state.tr.setMeta(wordKey, { held: on && !empty ? { from, to } : null }).setMeta('addToHistory', false))
+    },
+    heldSelection: () => { const h = wordKey.getState(this.state)!.held; return h && spans(this.state, h.from, h.to) },
+    selectWord: (id, from, to) => { const tr = selectWord(this.state, id, from, to); if (tr) { this.dispatch(tr); this.flush() } },
     changes: () => listChanges(this.state.doc).map(({ from: _f, to: _t, ...c }) => c),
     resolveChange: (id, accept) => {
       const tr = resolveChanges(this.state, id, accept)
