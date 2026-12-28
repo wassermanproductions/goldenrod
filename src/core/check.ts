@@ -1,5 +1,5 @@
 /** Format check: likely slips in the script, most with a one-click fix. */
-import { ELEMENT_LABELS, liveTextOf, mergeRuns, type ElementType, type Run, type ScriptDocument, type ScriptElement } from './model'
+import { printing, ELEMENT_LABELS, liveTextOf, mergeRuns, type ElementType, type Run, type ScriptDocument, type ScriptElement } from './model'
 import { renumberScenes } from './numbering'
 import { characterName, parseHeading } from './smart'
 
@@ -104,7 +104,7 @@ export function checkFormat(doc: ScriptDocument): Issue[] {
   const issues: Issue[] = []
   const add = (rule: string, severity: Issue['severity'], elementId: string, message: string, fixLabel?: string, fix?: Issue['fix']) =>
     issues.push({ id: rule + ':' + elementId, rule, severity, elementId, message, ...(fix ? { fixLabel, fix } : {}) })
-  const els = doc.elements
+  const els = printing(doc.elements)
   const text = els.map(liveTextOf)
   const filled = (i: number, step: number) => { let j = i + step; while (j >= 0 && j < els.length && !text[j].trim()) j += step; return j }
   const names = new Map<string, { count: number; ids: string[] }>()

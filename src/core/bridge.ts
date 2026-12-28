@@ -9,6 +9,8 @@ export interface RecentFile { path: string; name: string; at: string; exists: bo
 export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
 /** `ok` is false while a chosen folder cannot be used; backups then go to the app's own folder. */
 export interface BackupFolder { path: string; chosen: boolean; ok: boolean }
+/** A template the writer saved. `json` is a script document. */
+export interface TemplateItem { id: string; name: string; at: string; json: string }
 export interface BackupItem { file: string; at: string; size: number }
 export interface PdfOptions { width: number; height: number; outline: boolean }
 /** A script handed to another window. With nothing given, the new window shows the Home screen. */
@@ -82,6 +84,9 @@ export interface GoldenrodBridge {
   recoveryClaim(id: string): Promise<RecoveryItem | null>
   /** Open one in a window of its own. */
   recoveryWindow(id: string): Promise<boolean>
+  templates(): Promise<TemplateItem[]>
+  saveTemplate(item: Omit<TemplateItem, 'at'>): Promise<void>
+  deleteTemplate(id: string): Promise<void>
   backups(docId: string): Promise<BackupItem[]>
   readBackup(docId: string, file: string): Promise<string>
   backupFolder(): Promise<BackupFolder>

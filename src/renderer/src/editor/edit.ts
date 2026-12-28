@@ -2,12 +2,13 @@
 import { TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { Fragment, type MarkType, type Node } from 'prosemirror-model'
 import { toggleMark } from 'prosemirror-commands'
-import type { ElementType, Run } from '@core/model'
+import { styleOf, type ElementType, type Run } from '@core/model'
 import { detectType } from '@core/smart'
-import { M, N, lineAttrs, schema } from './schema'
+import { M, N, lineAttrs, schema, type LineAttrs } from './schema'
+import { neighbor } from './outline'
 import { fragmentToRuns, indexDoc, runsToFragment, type Line } from './convert'
 import {
-  META, SPEECH, caret, dualAround, here, insertLineAt, isEmptyLine, lineAfter, lineAt, lineBefore, makeLine, ownStep,
+  META, SPEECH, caret, dualAround, here, insertLineAt, isEmptyLine, lineAfter, lineAt, makeLine, ownStep,
   parenInner, removeLine, restoreCaret, retype, unwrapDual, type EditorEnv,
 } from './lines'
 
@@ -20,7 +21,7 @@ const go = (dispatch: ((tr: Transaction) => void) | undefined, tr: Transaction) 
 /** Types given to the second half when Return splits a line in the middle. */
 const SPLIT: Record<ElementType, ElementType> = {
   general: 'general', scene: 'action', action: 'action', character: 'dialogue', parenthetical: 'dialogue', dialogue: 'dialogue',
-  transition: 'action', shot: 'action', act: 'general', castlist: 'castlist', lyrics: 'lyrics',
+  transition: 'action', shot: 'action', act: 'general', castlist: 'castlist', lyrics: 'lyrics', outline: 'outline',
 }
 
 /** Return. `openPicker` is called for an empty scene heading, where no single next type is obvious. */
@@ -29,7 +30,6 @@ export const enter = (env: EditorEnv, openPicker?: () => void): Command => (stat
   if (!state.selection.empty) tr.deleteSelection()
   const l = lineAt(tr.selection.$from)
   if (!l) return false
-  const styles = env.doc().styles
 
   if (isEmptyLine(l.node)) {
     if (l.dual) {
@@ -67,8 +67,9 @@ export const enter = (env: EditorEnv, openPicker?: () => void): Command => (stat
         return go(dispatch, insertLineAt(tr, dualPos + dual.nodeSize, makeLine('action')))
       }
     }
-    const next = l.dual && type === 'dialogue' ? 'dialogue' : styles[type].next
-    return go(dispatch, insertLineAt(tr, l.pos + tr.doc.nodeAt(l.pos)!.nodeSize, makeLine(next)))
+    const custom = type === l.type ? l.attrs.custom : null
+    const next = l.dual && type === 'dialogue' ? 'dialogue' : styleOf(env.doc(), { type, custom }).next
+    return go(dispatch, insertLineAt(tr, l.pos + tr.doc.nodeAt(l.pos)!.nodeSize, makeLine(next, undefined, next === type ? { custom } : {})))
   }
   if (l.offset <= pf) {
     // Push the line down; the caret stays with its text.
@@ -85,7 +86,7 @@ export const enter = (env: EditorEnv, openPicker?: () => void): Command => (stat
     trimStart(tr, at + 3)
     return go(dispatch, caret(tr, at + 3))
   }
-  tr.split(l.start + l.offset, 1, [{ type: N.line, attrs: { ...makeLine(type).attrs, align: type === l.type ? l.attrs.align : null } }])
+  tr.split(l.start + l.offset, 1, [{ type: N.line, attrs: { ...makeLine(type).attrs, ...(type === l.type ? { align: l.attrs.align, custom: l.attrs.custom } : {}) } }])
   const second = l.start + l.offset + 2
   // The space that separated the halves belongs to neither.
   trimStart(tr, second)
@@ -155,6 +156,12 @@ export const tab = (env: EditorEnv, dir: 1 | -1, afterHeadingDash?: () => void):
 /** Join `b` onto the end of `a`; `a` keeps its type and identity. */
 function merge(tr: Transaction, a: Line, b: Line): Transaction {
   const at = endOf(a)
+  if (b.index > a.index + 1) {
+    // Hidden outline text lies between the two; it stays, below the joined line.
+    tr.delete(b.pos, b.pos + b.node.nodeSize)
+    tr.insert(at, b.node.content)
+    return caret(tr, at)
+  }
   const tail = tr.doc.textBetween(at, a.pos + 1 + a.node.content.size)
   tr.delete(a.pos + 1 + a.node.content.size, b.pos + 1)
   if (tail) { tr.delete(at, at + tail.length); tr.insertText(tail, a.pos + 1 + tr.doc.nodeAt(a.pos)!.content.size) }
@@ -169,7 +176,7 @@ export const backspace: Command = (state, dispatch) => {
   const inner = l.type === 'parenthetical' ? parenInner(l.node)[0] : 0
   if (l.offset > inner) return false
   const tr = state.tr
-  const prev = lineBefore(state.doc, l)
+  const prev = neighbor(state, l.index, -1)
   const empty = isEmptyLine(l.node)
   if (l.type === 'parenthetical' && !empty) return go(dispatch, retype(tr, l.pos, 'dialogue'))
   const sameParent = !!prev && prev.dual === l.dual && dualAround(state.selection.$from) === dualAround(state.doc.resolve(prev.pos + 1))
@@ -200,8 +207,11 @@ export const backspace: Command = (state, dispatch) => {
   }
   if (empty) { removeLine(tr, l.pos); return go(dispatch, caret(tr, endOf(prev!))) }
   if (isEmptyLine(prev!.node)) { removeLine(tr, prev!.pos); return go(dispatch, tr) }
+  if (apart(prev!, l)) return go(dispatch, caret(tr, endOf(prev!)))
   return go(dispatch, merge(tr, prev!, l))
 }
+/** Outline text and script text never run together: one prints and the other does not. */
+const apart = (a: Line, b: Line) => (lineAttrs(a.node).type === 'outline') !== (lineAttrs(b.node).type === 'outline')
 const TextOrNothing = (tr: Transaction, pos: number) => tr.setSelection(TextSelection.near(tr.doc.resolve(pos)))
 
 export const deleteForward: Command = (state, dispatch) => {
@@ -210,7 +220,7 @@ export const deleteForward: Command = (state, dispatch) => {
   if (!l) return false
   const inner = l.type === 'parenthetical' ? parenInner(l.node) : [0, l.node.content.size]
   if (l.offset < inner[1]) return false
-  const next = lineAfter(state.doc, l)
+  const next = neighbor(state, l.index, 1)
   if (!next) return true
   if (next.dual !== l.dual || dualAround(state.selection.$from) !== dualAround(state.doc.resolve(next.pos + 1))) {
     if (isEmptyLine(l.node) && !l.dual) { const tr = state.tr; removeLine(tr, l.pos); return go(dispatch, TextOrNothing(tr, l.pos + 1)) }
@@ -219,8 +229,9 @@ export const deleteForward: Command = (state, dispatch) => {
   const tr = state.tr
   if (isEmptyLine(l.node)) { removeLine(tr, l.pos); return go(dispatch, caret(tr, l.pos + 1)) }
   if (isEmptyLine(next.node)) { removeLine(tr, next.pos); return go(dispatch, tr) }
+  if (apart(l, next)) return go(dispatch, caret(tr, next.pos + 1))
   if (lineAttrs(next.node).type === 'parenthetical') retype(tr, next.pos, 'dialogue')
-  const b = indexDoc(tr.doc).lines[l.index + 1]
+  const b = indexDoc(tr.doc).lines[next.index]
   return go(dispatch, merge(tr, { ...l, node: tr.doc.nodeAt(l.pos)! }, b))
 }
 
@@ -255,6 +266,12 @@ export const deleteRange: Command = (state, dispatch) => {
     tr.delete(a.pos, b.pos)
     if ($to.parentOffset) tr.delete(a.pos + 1, a.pos + 1 + $to.parentOffset)
     caret(tr, a.pos + 1)
+  } else if (a && b && apart(a, b)) {
+    tr.delete(a.pos + 1 + a.node.content.size, b.pos)
+    const second = tr.mapping.map(b.pos + 1)
+    if (to > b.pos + 1) tr.delete(second, second + to - b.pos - 1)
+    if (from < a.pos + 1 + a.node.content.size) tr.delete(from, a.pos + 1 + a.node.content.size)
+    caret(tr, from)
   } else tr.deleteSelection()
   dispatch(tr.scrollIntoView())
   return true
@@ -273,12 +290,13 @@ export function selectedLines(state: EditorState): Line[] {
   return empty || lines.length < 2 ? lines.slice(0, 1) : lines.filter(l => l.pos + 1 < to || l.node.content.size === 0)
 }
 
-export const setType = (type: ElementType): Command => (state, dispatch) => {
-  const lines = selectedLines(state)
+export const setType = (type: ElementType, kind: Partial<Pick<LineAttrs, 'outline' | 'custom'>> = {}): Command => (state, dispatch) => {
+  // Side by side speeches hold only what is spoken.
+  const lines = selectedLines(state).filter(l => type !== 'outline' || !l.dual)
   if (!lines.length) return false
   const tr = state.tr.setMeta(META.noTrack, true)
   const ids = lines.map(l => lineAttrs(l.node).id)
-  for (const id of ids) retype(tr, indexDoc(tr.doc).byId.get(id)!.pos, type)
+  for (const id of ids) retype(tr, indexDoc(tr.doc).byId.get(id)!.pos, type, kind)
   if (type === 'parenthetical' && lines.length === 1 && isEmptyLine(tr.doc.nodeAt(lines[0].pos)!)) caret(tr, lines[0].pos + 2)
   return go(dispatch, ownStep(tr))
 }
@@ -287,14 +305,17 @@ export const setAlign = (env: EditorEnv, align: 'left' | 'center' | 'right'): Co
   const lines = selectedLines(state)
   if (!lines.length) return false
   const tr = state.tr
-  for (const l of lines) tr.setNodeAttribute(l.pos, 'align', env.doc().styles[lineAttrs(l.node).type].align === align ? null : align)
+  for (const l of lines) tr.setNodeAttribute(l.pos, 'align', styleOf(env.doc(), lineAttrs(l.node)).align === align ? null : align)
   return go(dispatch, tr)
 }
 
 export const togglePageBreak: Command = (state, dispatch) => {
   const l = here(state)
   if (!l) return false
-  const top = l.dual ? indexDoc(state.doc).lines.find(x => x.pos === dualAround(state.selection.$from) + 2)! : l
+  const { lines } = indexDoc(state.doc)
+  // A break above outline text belongs to the next line that prints.
+  const top: Line | undefined = l.dual ? lines.find(x => x.pos === dualAround(state.selection.$from) + 2) : lines.slice(l.index).find(x => lineAttrs(x.node).type !== 'outline')
+  if (!top) return false
   return go(dispatch, state.tr.setNodeAttribute(top.pos, 'pageBreak', !lineAttrs(top.node).pageBreak))
 }
 

@@ -10,7 +10,7 @@ import { PrintPreview } from './PrintPreview'
 
 const PREVIEW: Record<ElementType, string> = {
   scene: 'Int. lighthouse kitchen - night', action: 'Rain on the glass. MARGIT sets two cups on the table, then puts one of them back.', character: 'Margit', parenthetical: '(to the window)',
-  dialogue: 'You said an hour. I have buried men who were quicker than you.', transition: 'Cut to:', shot: 'Close on the lamp', act: 'Act one', castlist: '(Margit, Tobias)', lyrics: 'Hold the light, hold the light for me', general: 'A line of general text.',
+  dialogue: 'You said an hour. I have buried men who were quicker than you.', transition: 'Cut to:', shot: 'Close on the lamp', act: 'Act one', castlist: '(Margit, Tobias)', lyrics: 'Hold the light, hold the light for me', general: 'A line of general text.', outline: '',
 }
 const PREVIEW_ORDER: ElementType[] = ['act', 'scene', 'castlist', 'action', 'character', 'parenthetical', 'dialogue', 'lyrics', 'shot', 'general', 'transition']
 const paperStyle = (page: PageLayout, scale: number): CSSProperties => ({ width: page.width * scale, height: page.height * scale, background: '#fffefa', color: '#1b1914', position: 'relative', fontFamily: 'var(--font-script)', fontSize: scale / 6, lineHeight: `${scale / page.linesPerInch}px`, boxShadow: 'var(--shadow-sm)', borderRadius: 2, overflow: 'hidden', flex: 'none' })
@@ -18,7 +18,7 @@ const paperStyle = (page: PageLayout, scale: number): CSSProperties => ({ width:
 export function ElementsDialog() {
   const doc = useApp(s => s.doc!)
   const [page, setPage] = useState(doc.page), [styles, setStyles] = useState(doc.styles), [mores, setMores] = useState(doc.mores)
-  const [type, setType] = useState<ElementType>(useApp.getState().selection.type ?? 'action')
+  const [type, setType] = useState<ElementType>(ELEMENT_ORDER.find(t => t === useApp.getState().selection.type) ?? 'action')
   const [tab, setTab] = useState<'elements' | 'page' | 'breaks'>('elements')
   const st = styles[type], put = (p: Partial<ElementStyle>) => setStyles(s => ({ ...s, [type]: { ...s[type], ...p } }))
   const size = Math.abs(page.width - 8.5) < 0.02 && Math.abs(page.height - 11) < 0.02 ? 'letter' : Math.abs(page.width - 8.27) < 0.02 && Math.abs(page.height - 11.69) < 0.02 ? 'a4' : 'custom'
@@ -108,8 +108,10 @@ export function TitlePageDialog() {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 28 }}>
       <div className="g-stack">
         <Field label="Title"><Textarea data-autofocus rows={2} style={{ minHeight: 44 }} value={t.title} onChange={put('title')} /></Field>
+        <Field label="Episode"><Textarea rows={2} style={{ minHeight: 44 }} value={t.episode} placeholder="Episode 101, Pilot" onChange={put('episode')} /></Field>
         <div className="g-grid2"><Field label="Credit"><Input list="g-credits" value={t.credit} onChange={put('credit')} /><datalist id="g-credits">{['Written by', 'Screenplay by', 'Teleplay by', 'Story by', 'Created by'].map(c => <option key={c} value={c} />)}</datalist></Field><Field label="Author"><Input value={t.author} onChange={put('author')} /></Field></div>
         <Field label="Based on"><Input value={t.basedOn} placeholder="Based on the novel by…" onChange={put('basedOn')} /></Field>
+        <Field label="Additional lines"><Textarea rows={2} style={{ minHeight: 44 }} value={t.extra} placeholder="Directed by…" onChange={put('extra')} /></Field>
         <div className="g-grid2"><Field label="Draft"><Input value={t.draft} placeholder="Second draft" onChange={put('draft')} /></Field><Field label="Date"><Input value={t.date} placeholder={new Date().toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })} onChange={put('date')} /></Field></div>
         <div className="g-grid2"><Field label="Contact"><Textarea rows={3} value={t.contact} onChange={put('contact')} /></Field><Field label="Copyright"><Textarea rows={3} value={t.copyright} onChange={put('copyright')} /></Field></div>
         <Field label="Other notes"><Textarea rows={2} style={{ minHeight: 44 }} value={t.notes} onChange={put('notes')} /></Field>

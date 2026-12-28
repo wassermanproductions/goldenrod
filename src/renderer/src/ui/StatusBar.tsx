@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ELEMENT_LABELS } from '@core/model'
 import { runtimeLabel } from '@core/reports'
 import { useApp } from '../state/store'
 import { useDerived, wordsIn } from '../state/derived'
@@ -54,7 +53,7 @@ export function Ring({ ratio, size = 15, width = 2.5 }: { ratio: number; size?: 
 export function StatusBar() {
   const doc = useApp(s => s.doc!)
   const page = useApp(s => s.selection.page)
-  const type = useApp(s => s.selection.type)
+  const type = useApp(s => s.selection.label)
   const sceneId = useApp(s => s.selection.sceneId)
   const zoom = useApp(s => s.prefs.zoom)
   const d = useDerived()
@@ -65,7 +64,7 @@ export function StatusBar() {
     <button type="button" data-tip="Go to scene or page" onClick={() => runCommand('edit.goto')}>Page {page} of {d.layout?.pages[pages - 1]?.label ?? pages}</button>
     <span className="g-status-scene">{scene ? <><span className="g-ellipsis">Scene {scene.number}{scene.heading && `, ${scene.heading}`}</span></> : plural(d.scenes.length, 'scene')}</span>
     <span className="g-grow" />
-    {type && <span className="g-hide-sm">{ELEMENT_LABELS[type]}</span>}
+    {type && <span className="g-hide-sm">{type}</span>}
     <span>{plural(d.words, 'word')}</span>
     <span className="g-hide-sm" data-tip="Estimated running time, one minute a page">{runtimeLabel((d.layout?.eighths ?? 0) / 8)}</span>
     <Sprint />

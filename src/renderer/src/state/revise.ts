@@ -21,7 +21,7 @@ export function markStructure(doc: ScriptDocument, next: ScriptDocument): Script
   const { mode, active, sets } = doc.revisions
   if (!mode || next.elements === doc.elements || next.revisions !== doc.revisions || !sets.some(s => s.id === active)) return next
   const old = new Map(doc.elements.map((e, i) => [e.id, i]))
-  const printed = (e: ScriptElement) => liveTextOf(e).trim() !== ''
+  const printed = (e: ScriptElement) => e.type !== 'outline' && liveTextOf(e).trim() !== ''
   const fresh = (e: ScriptElement) => e.runs.every(r => r.rev === active || r.change?.kind === 'del')
 
   // Lines an omitted scene hides or gives back are spoken for by its heading.
@@ -49,10 +49,11 @@ export function markStructure(doc: ScriptDocument, next: ScriptDocument): Script
   const alive = new Set(next.elements.map(e => e.id)), gaps = new Set<string>()
   let open = false
   for (const e of doc.elements) {
+    if (e.type === 'outline') continue
     if (alive.has(e.id) && !moved.has(e.id)) { if (open) gaps.add(e.id); open = false }
     else if (!hidden.has(e.id) && printed(e) && !(fresh(e) && !moved.has(e.id))) open = true
   }
-  const last = next.elements[next.elements.length - 1]
+  const last = next.elements.findLast(e => e.type !== 'outline')
   if (open && last) gaps.add(last.id)
   if (!stamp.size && !gaps.size) return next
   return { ...next, elements: next.elements.map(e => {

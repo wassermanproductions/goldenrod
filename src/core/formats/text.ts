@@ -1,4 +1,5 @@
 /** Plain-text screenplays: read by indentation or by shape, written in standard columns. */
+import { PRINTED_TYPES, styleOf } from '../model'
 import type { ScriptDocument, ScriptElement, ElementStyle } from '../model'
 import { classifyFlat, classifyLines, type SourceLine } from './classify'
 import { looksLikeFountain, parseFountain } from './fountain'
@@ -102,23 +103,23 @@ function layoutElement(e: ScriptElement, st: ElementStyle, from: number): string
 export function serializeText(doc: ScriptDocument): string {
   const out: string[] = []
   const numbered = doc.numbering.enabled && doc.elements.some(e => e.scene?.number)
-  const from = Math.max(0, Math.round(Math.min(...Object.values(doc.styles).map(s => s.left)) * 10)) - (numbered ? 8 : 0)
+  const from = Math.max(0, Math.round(Math.min(...PRINTED_TYPES.map(t => doc.styles[t].left)) * 10)) - (numbered ? 8 : 0)
   const title = titleToLines(doc.titlePage)
   if (title.length) {
     for (const l of title) out.push(setLine(l.text, 0, 60, l.align).trimEnd())
     out.push('\f')
   }
-  const styleGap = (e: ScriptElement) => Math.round(doc.styles[e.type].spaceBefore)
+  const styleGap = (e: ScriptElement) => Math.round(styleOf(doc, e).spaceBefore)
   let first = true
   const space = (e: ScriptElement) => {
     if (first) { first = false; return }
-    if (e.pageBreak || doc.styles[e.type].startsPage) { out.push('\f'); return }
+    if (e.pageBreak || styleOf(doc, e).startsPage) { out.push('\f'); return }
     for (let i = 0; i < styleGap(e); i++) out.push('')
   }
   for (const b of blocksOf(doc.elements)) {
     if (b.kind === 'single' || !b.left.length || !b.right.length) {
       for (const e of [...b.left, ...b.right]) {
-        const rows = layoutElement(e, doc.styles[e.type], from)
+        const rows = layoutElement(e, styleOf(doc, e), from)
         space(e)
         const n = e.type === 'scene' && numbered ? e.scene?.number : ''
         if (n && rows.length) {
@@ -134,7 +135,7 @@ export function serializeText(doc: ScriptDocument): string {
     const start = Math.round(doc.styles.action.left * 10) - from
     const column = (list: ScriptElement[]) => list.flatMap(e => {
       const inset = e.type === 'character' ? 9 : e.type === 'parenthetical' ? 4 : 0
-      return wrap(liveRuns(e), 28 - inset).map(r => ' '.repeat(inset) + caps(joinText(r), doc.styles[e.type]).trimEnd())
+      return wrap(liveRuns(e), 28 - inset).map(r => ' '.repeat(inset) + caps(joinText(r), styleOf(doc, e)).trimEnd())
     })
     const l = column(b.left), r = column(b.right)
     for (let i = 0; i < Math.max(l.length, r.length); i++) out.push((' '.repeat(start) + (l[i] ?? '').padEnd(32) + (r[i] ?? '')).trimEnd())

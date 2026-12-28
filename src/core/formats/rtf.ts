@@ -1,5 +1,5 @@
 /** Rich Text export with a paragraph style per element. */
-import { ELEMENT_LABELS, ELEMENT_TYPES, type ElementStyle, type Run, type ScriptDocument, type ScriptElement } from '../model'
+import { ELEMENT_LABELS, PRINTED_TYPES, styleOf, type ElementStyle, type Run, type ScriptDocument, type ScriptElement } from '../model'
 import { liveRuns, stripIllegal, titleToLines } from './shared'
 
 /** Escape text; everything outside ASCII becomes a signed 16-bit unicode escape per UTF-16 unit. */
@@ -41,7 +41,7 @@ export function serializeRtf(doc: ScriptDocument): string {
     const f = `${r.b ? '\\b' : ''}${r.i ? '\\i' : ''}${r.u ? '\\ul' : ''}${r.s ? '\\strike' : ''}${c ? `\\cf${c}` : ''}${h ? `\\chshdng0\\chcbpat${h}\\cb${h}` : ''}`
     return f ? `{${f} ${rtfText(r.text)}}` : rtfText(r.text)
   }
-  const index = (t: string) => ELEMENT_TYPES.indexOf(t as never) + 1
+  const index = (t: string) => PRINTED_TYPES.indexOf(t as never) + 1
   const body: string[] = []
   const title = titleToLines(doc.titlePage)
   title.forEach(l => body.push(`{\\pard\\plain\\q${l.align === 'center' ? 'c' : l.align === 'right' ? 'r' : 'l'}${exact()}\\f0\\fs24 ${rtfText(l.text)}\\par}`))
@@ -49,7 +49,7 @@ export function serializeRtf(doc: ScriptDocument): string {
   // The title page is a section of its own, so the script after it starts at page 1.
   if (title.length) body.push('\\sect\\sectd\\pgnrestart\\pgnstarts1\\titlepg')
   const element = (e: ScriptElement, cell?: { left: number; right: number }) => {
-    const s = doc.styles[e.type]
+    const s = styleOf(doc, e)
     const place = cell ? `\\ql\\intbl\\li${twips(cell.left)}\\ri${twips(cell.right)}\\sb${e.type === 'character' ? 240 : 0}${exact()}` : paragraph(s, e.align)
     const keep = e.type === 'scene' || e.type === 'character' || e.type === 'parenthetical' ? '\\keepn' : ''
     const n = !cell && e.type === 'scene' && doc.numbering.enabled ? e.scene?.number ?? '' : ''
@@ -68,7 +68,7 @@ export function serializeRtf(doc: ScriptDocument): string {
       body.push(`{\\trowd\\trgaph0\\trleft0\\cellx${twips(3)}\\cellx${twips(6)}\n${cell(left)}\n${cell(right)}\\row}`)
     } else { body.push(`{${element(e)}\\par}`); i++ }
   }
-  const sheet = ELEMENT_TYPES.map(t => `{\\s${index(t)}${paragraph(doc.styles[t])}\\f0\\fs24${character(doc.styles[t])}\\snext${index(doc.styles[t].next)} ${rtfText(ELEMENT_LABELS[t])};}`).join('\n')
+  const sheet = PRINTED_TYPES.map(t => `{\\s${index(t)}${paragraph(doc.styles[t])}\\f0\\fs24${character(doc.styles[t])}\\snext${index(doc.styles[t].next)} ${rtfText(ELEMENT_LABELS[t])};}`).join('\n')
   const table = colors.map(c => `\\red${parseInt(c.slice(0, 2), 16)}\\green${parseInt(c.slice(2, 4), 16)}\\blue${parseInt(c.slice(4, 6), 16)};`).join('')
   return `{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1
 {\\fonttbl{\\f0\\fmodern\\fcharset0 Courier New{\\*\\falt Courier Prime};}}

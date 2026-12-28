@@ -1,5 +1,6 @@
 /** Everything the shell shows that is computed from the script. Recomputed shortly after typing pauses. */
 import { create } from 'zustand'
+import { printing } from '@core/model'
 import type { ScriptDocument } from '@core/model'
 import { liveTextOf } from '@core/model'
 import { layoutScript, type Layout } from '@core/layout'
@@ -12,7 +13,7 @@ export const useDerived = create<Derived>(() => ({ layout: null, scenes: [], cha
 const wordCache = new WeakMap<object, number>()
 export function wordsIn(doc: ScriptDocument): number {
   let n = 0
-  for (const e of doc.elements) {
+  for (const e of printing(doc.elements)) {
     let w = wordCache.get(e)
     if (w === undefined) wordCache.set(e, (w = countWords(liveTextOf(e))))
     n += w

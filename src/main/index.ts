@@ -8,7 +8,7 @@ import { forgetWord, learnWord, retrySpelling, setSpelling, spellStub, spellingS
 import { NO_STATE, buildMenu, isCheckable, isChecked } from './menu'
 import { printPages, renderPdf } from './pdf'
 import { APP_URL, registerScheme, serveRenderer } from './protocol'
-import { Backups, JsonFile, Links, PrefsStore, Recents, Recovery, atomicWrite, digest, digestOf, isRecord, sameFile, settled, type FileLink, type StoredRecovery } from './storage'
+import { Backups, JsonFile, Links, PrefsStore, Recents, Recovery, Templates, atomicWrite, digest, digestOf, isRecord, sameFile, settled, type FileLink, type StoredRecovery } from './storage'
 import { checkForUpdates } from './updates'
 import { KIND_FILTERS, MIN_SIZE, TITLEBAR_HEIGHT, cascade, extOf, externalUrl, fileError, filesFromArgv, fitBounds, isKind, isOpenable, isScriptPath, safeFileName, scriptId, shellTheme, windowLabels, withExtension, type Rect } from './util'
 import { ScriptWindow } from './window'
@@ -43,6 +43,7 @@ const recents = new Recents(userData)
 const backups = new Backups(join(userData, 'backups'))
 const links = new Links(userData)
 const recovery = new Recovery(join(userData, 'recovery'))
+const templates = new Templates(join(userData, 'templates'))
 interface WindowState { bounds?: Partial<Rect>; maximized?: boolean; fullscreen?: boolean }
 const windowState = new JsonFile<WindowState>(join(userData, 'window.json'), () => ({}), v => (isRecord(v) ? (v as WindowState) : null))
 
@@ -549,6 +550,12 @@ const handlers: Record<string, (w: ScriptWindow, ...a: unknown[]) => unknown> = 
   async recoveryList() {
     return (await recovery.list()).filter(i => !recoveryInUse(i.key)).map(({ key, id: _id, ...i }): RecoveryItem => ({ id: key, ...i }))
   },
+  templates: () => templates.list(),
+  saveTemplate(_w, item) {
+    const o = record(item, 'template')
+    return templates.save({ id: nonEmpty(o.id, 'template id'), name: nonEmpty(o.name, 'template name', 200), json: text(o.json, 'template', MAX_FILE) })
+  },
+  deleteTemplate: (_w, id) => templates.remove(nonEmpty(id, 'template id')),
   recoveryClaim: (w, id) => inLine(async () => {
     const item = await takeRecovery(id)
     if (!item) return null

@@ -1,5 +1,5 @@
 /** One door in, one door out: every file format the app can open or save. */
-import { normalizeDocument, liveTextOf, uid, type ScriptDocument } from '../model'
+import { printing, normalizeDocument, liveTextOf, uid, type ScriptDocument } from '../model'
 import { characterName, collectSmart } from '../smart'
 import { exportCorkBoard, isCorkBoard, parseCorkBoard } from './corkboard'
 import { parseDocx, serializeDocx } from './docx'
@@ -26,10 +26,12 @@ export const EXPORTS: { id: ExportFormat; label: string; ext: string; blurb: str
   { id: 'csv-dialogue', label: 'Dialogue spreadsheet', ext: 'csv', blurb: 'Every line of dialogue by scene and character, for dubbing or casting sides.' },
 ]
 
-export function exportFile(doc: ScriptDocument, format: ExportFormat): string | Uint8Array {
+export function exportFile(full: ScriptDocument, format: ExportFormat): string | Uint8Array {
+  // Only the two script formats have a place for outline text. Anywhere else it would read as part of the script.
+  const doc = { ...full, elements: printing(full.elements) }
   switch (format) {
-    case 'fdx': return serializeFdx(doc)
-    case 'fountain': return serializeFountain(doc)
+    case 'fdx': return serializeFdx(full)
+    case 'fountain': return serializeFountain(full)
     case 'txt': return serializeText(doc)
     case 'docx': return serializeDocx(doc)
     case 'rtf': return serializeRtf(doc)

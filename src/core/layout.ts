@@ -8,6 +8,7 @@
  * Nothing here touches the DOM. Line breaks reproduce Chromium's for `white-space: pre-wrap;
  * overflow-wrap: break-word`, so the editor, the page count and the PDF always agree.
  */
+import { printing, styleOf } from './model'
 import type { ScriptDocument, ScriptElement, ElementStyle, LockedPage, Run } from './model'
 
 /** One printed line. `from`/`to` are character offsets into the element's live text. */
@@ -479,22 +480,25 @@ function rangeLabel(a: string, b: string): string {
 /** Find where each frozen page now starts. Pages whose anchor is gone fold into the page before. */
 function resolveLocks(doc: ScriptDocument, elements: ScriptElement[]): { groups: Group[]; at: Map<number, { offset: number; group: number }[]> } {
   const index = new Map(elements.map((e, i) => [e.id, i]))
+  // Outline text prints nowhere, so a page anchored to it opens with the next printed line.
+  const beside = new Map<string, number>()
+  if (elements !== doc.elements) for (let n = 0, k = 0; k < doc.elements.length; k++) if (doc.elements[k].type === 'outline') beside.set(doc.elements[k].id, n); else n++
   const inside = (i: number) => {
     const e = elements[i], p = elements[i - 1]
     return !!e.dual && !!p?.dual && !(p.dual === 'right' && e.dual === 'left')
   }
   let last = { i: -1, offset: 0 }
   const pos = doc.lockedPages.map(l => {
-    let i = index.get(l.elementId) ?? -1
-    if (i < 0) return null
-    let offset = Math.max(0, l.offset || 0)
+    let i = index.get(l.elementId) ?? beside.get(l.elementId) ?? -1
+    if (i < 0 || i >= elements.length) return null
+    let offset = beside.has(l.elementId) ? 0 : Math.max(0, l.offset || 0)
     const text = liveOf(elements[i]).text
     // A page may open with the empty line after a final newline; that is still inside the element.
     if (offset > text.length || (offset > 0 && offset === text.length && !text.endsWith('\n'))) { i++; offset = 0 }
     if (i >= elements.length || (i === 0 && offset === 0) || inside(i) || (offset > 0 && elements[i].dual)) return null
     if (offset) {
       // Untouched text keeps its exact break, even inside a word too long for the line.
-      const e = elements[i], style = doc.styles[e.type]
+      const e = elements[i], style = styleOf(doc, e)
       const from = last.i === i ? last.offset : 0
       const lines = wrapped(e, columnsFor(style), !!style.caps, from, text.length, '')
       if (!lines.some(x => x.from === offset)) offset = wordStart(text, offset)
@@ -542,7 +546,7 @@ const EPS = 1e-6
 
 export function layoutScript(doc: ScriptDocument, opts: LayoutOptions = {}): Layout {
   const { page, styles, mores } = doc
-  const elements = doc.elements
+  const elements = printing(doc.elements)
   const cap = Math.max(1, Math.floor((page.height - page.top - page.bottom) * (page.linesPerInch || 6) + EPS))
   const locks = !opts.ignoreLocks && doc.lockedPages.length ? resolveLocks(doc, elements) : null
   const autoContd = new Set<string>()
@@ -554,7 +558,7 @@ export function layoutScript(doc: ScriptDocument, opts: LayoutOptions = {}): Lay
   let cue: ScriptElement | null = null
   let lastSpeaker = ''
   const pieceOf = (e: ScriptElement, i: number, side?: 'left' | 'right', speaker = lastSpeaker): Piece => {
-    const style = styles[e.type]
+    const style = styleOf(doc, e)
     const box = side ? dualColumns(doc, e.type, side) : null
     let suffix = ''
     let text = liveOf(e).text
@@ -577,7 +581,7 @@ export function layoutScript(doc: ScriptDocument, opts: LayoutOptions = {}): Lay
   for (let i = 0; i < elements.length;) {
     const e = elements[i]
     const anchors = locks?.at.get(i) ?? []
-    const forced = i > 0 && !!(e.pageBreak || styles[e.type].startsPage)
+    const forced = i > 0 && !!(e.pageBreak || styleOf(doc, e).startsPage)
     if (e.dual) {
       const sides: [Piece[], Piece[]] = [[], []]
       const start = i, speaker = lastSpeaker
@@ -925,6 +929,11 @@ export function layoutScript(doc: ScriptDocument, opts: LayoutOptions = {}): Lay
     })
   } else for (const p of pages) p.label = String(p.index + 1)
   for (const b of breaks) b.label = pages[b.pageIndex].label
+  if (elements !== doc.elements) {
+    // Outline text is on no page, but belongs beside the line it leads into.
+    let near = pages.length - 1
+    for (const e of [...doc.elements].reverse()) if (e.type === 'outline') pageIndexOf.set(e.id, near); else near = pageIndexOf.get(e.id) ?? near
+  }
   const pageOf = new Map<string, string>()
   for (const [id, i] of pageIndexOf) pageOf.set(id, pages[i].label)
 
@@ -954,7 +963,7 @@ function maxRev(e: ScriptElement): number {
 /** Freeze the current pages. Store the result in `doc.lockedPages`. Existing A pages keep their labels. */
 export function lockPages(doc: ScriptDocument): LockedPage[] {
   const layout = layoutScript(doc)
-  const first = doc.elements[0]
+  const first = printing(doc.elements)[0]
   if (!first) return []
   return [{ label: layout.pages[0].label, elementId: first.id, offset: 0 },
     ...layout.breaks.map(b => ({ label: b.label, elementId: b.elementId, offset: b.offset }))]

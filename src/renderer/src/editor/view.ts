@@ -3,7 +3,7 @@ import { EditorView } from 'prosemirror-view'
 import { TextSelection, type EditorState } from 'prosemirror-state'
 import { DOMSerializer, type Slice } from 'prosemirror-model'
 import { COMMANDS } from '@core/commands'
-import { ELEMENT_LABELS, type ElementType, type ScriptDocument } from '@core/model'
+import { elementLabel, type ElementType, type OutlineKind, type ScriptDocument } from '@core/model'
 import type { Layout } from '@core/layout'
 import { isTimeOfDay, parseHeading, suggest, type Suggestion } from '@core/smart'
 import { useApp } from '../state/store'
@@ -16,6 +16,7 @@ import { expandMacro, typeText } from './input'
 import { MIME, adopt, classify, cleanMarks, freshIds, htmlToLines, pasteElements, pasteSlice, plainText, readSlice, textToElements } from './clipboard'
 import { Popup, type PopupItem } from './popup'
 import { Sheets } from './sheets'
+import type { OutlineRoom } from './outline'
 import { COL, PX } from './metrics'
 import type { Controller } from './controller'
 
@@ -38,9 +39,10 @@ export function commandForKey(e: KeyboardEvent): string | null {
   return null
 }
 
-const PICKS: { type: ElementType; key: string }[] = [
+const PICKS: { type: ElementType; key: string; outline?: OutlineKind }[] = [
   { type: 'scene', key: 'S' }, { type: 'action', key: 'A' }, { type: 'character', key: 'C' }, { type: 'dialogue', key: 'D' }, { type: 'parenthetical', key: 'P' },
   { type: 'transition', key: 'T' }, { type: 'shot', key: 'H' }, { type: 'act', key: 'B' }, { type: 'lyrics', key: 'L' }, { type: 'general', key: 'G' },
+  { type: 'outline', key: '1', outline: 1 }, { type: 'outline', key: '2', outline: 2 }, { type: 'outline', key: '3', outline: 3 }, { type: 'outline', key: 'O' },
 ]
 
 export class ScriptView {
@@ -145,6 +147,7 @@ export class ScriptView {
     d.mode = prefs.mode
     d.focus = String(focus)
     d.theme = prefs.theme
+    d.outline = String(prefs.outlineText)
     d.whitepaper = String(prefs.paperInDark && prefs.theme !== 'light')
     d.typewriter = String(prefs.typewriter)
     const doc = this.ctl.env.doc()
@@ -159,13 +162,13 @@ export class ScriptView {
 
   /* ── Paper ─────────────────────────────────────────────────────────── */
 
-  paint(doc: ScriptDocument, layout: Layout, _force: boolean) {
+  paint(doc: ScriptDocument, layout: Layout, room: OutlineRoom) {
     this.refresh()
     const m = this.ctl.metrics
     const pages = app().prefs.mode === 'pages'
     const pm = this.view.dom
     if (pages) {
-      this.sheets.pages(doc, layout, m, this.ctl.adjust)
+      this.sheets.pages(doc, layout, m, this.ctl.adjust, room.pages)
       const first = layout.pages[0]?.lines.find(l => l.kind === 'text')
       const top = `${m.top + (first?.row ?? 0) * m.line}px`
       if (pm.style.paddingTop !== top) pm.style.paddingTop = top
@@ -199,7 +202,7 @@ export class ScriptView {
       return d
     }
     this.title.replaceChildren(
-      block('gr-t-main', [t.title || doc.title, t.credit && t.author ? t.credit : '', t.author, t.basedOn]),
+      block('gr-t-main', [t.title || doc.title, t.episode, t.credit && t.author ? t.credit : '', t.author, t.basedOn, t.extra]),
       block('gr-t-left', [t.contact, t.copyright]), block('gr-t-right', [t.draft, t.date, t.notes]),
     )
   }
@@ -291,7 +294,7 @@ export class ScriptView {
       if (this.picking && e.key.length === 1) {
         const p = PICKS.find(x => x.key === e.key.toUpperCase())
         this.popup.close(); this.picking = false
-        if (p) { run(edit.setType(p.type)); return true }
+        if (p) { run(edit.setType(p.type, { outline: p.outline })); return true }
       }
     }
     if (plain && e.key === 'Enter') {
@@ -406,9 +409,9 @@ export class ScriptView {
       // Already typing: a list opening now would take the next letters for its own shortcuts.
       if (this.ctl.state.doc !== doc) return
       this.picking = true
-      this.popup.show(PICKS.map(p => ({ label: ELEMENT_LABELS[p.type], hint: p.key, run: () => {
+      this.popup.show(PICKS.map(p => ({ label: elementLabel(p), hint: p.key, run: () => {
         this.picking = false; this.popup.close()
-        edit.setType(p.type)(this.ctl.state, tr => this.dispatch(tr))
+        edit.setType(p.type, { outline: p.outline })(this.ctl.state, tr => this.dispatch(tr))
         this.view.focus()
       } })), Math.max(0, PICKS.findIndex(p => p.type === (type === 'scene' ? 'action' : 'scene'))), this.anchorRect(), 'Change element')
     })

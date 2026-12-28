@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand'
 import type { LinkedFile } from '@core/bridge'
-import type { DaySession, ScriptDocument, ScriptElement, ElementType } from '@core/model'
+import type { DaySession, ScriptDocument, ScriptElement, ElementType, OutlineKind } from '@core/model'
 import { newDocument } from '@core/model'
 import type { Layout } from '@core/layout'
 import { markStructure } from './revise'
@@ -17,7 +17,7 @@ export type NavTab = 'scenes' | 'characters' | 'notes' | 'tags' | 'marks'
 export type DialogId =
   | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage'
   | 'smart' | 'macros' | 'renameCharacter' | 'reports' | 'compare' | 'goals' | 'readAloud' | 'sceneNumbers'
-  | 'revisions' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'names'
+  | 'revisions' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'names' | 'saveTemplate' | 'insertScript'
 /** Panels that work beside the script instead of over it. */
 export type ToolId = 'spelling' | 'thesaurus'
 
@@ -29,6 +29,8 @@ export interface Prefs {
   typewriter: boolean
   /** Leave script note marks out of the page. The notes themselves stay in the navigator. */
   hideNotes: boolean
+  /** Show outline text among the lines of the script. It never prints either way. */
+  outlineText: boolean
   navigator: boolean
   inspector: boolean
   navTab: NavTab
@@ -49,6 +51,8 @@ export interface Prefs {
   paperInDark: boolean
   seenWelcome: boolean
   defaultPaper: 'letter' | 'a4'
+  /** Saved template that New Script starts from. Empty for the standard screenplay. */
+  defaultTemplate: string
   navWidth: number
   inspectorWidth: number
   /** Share of the width given to the first pane in split view. */
@@ -58,9 +62,9 @@ export interface Prefs {
   activity: DaySession[]
 }
 export const DEFAULT_PREFS: Prefs = {
-  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, hideNotes: false, navigator: true, inspector: false,
+  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, hideNotes: false, outlineText: true, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, spellLanguages: [], autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
-  autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
+  autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter', defaultTemplate: '',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
 
@@ -70,6 +74,9 @@ export const WINDOW_PREFS: ReadonlySet<keyof Prefs> = new Set(['zoom', 'mode', '
 export interface Selection {
   elementId: string | null
   type: ElementType | null
+  /** What the writer calls this element, such as Dialogue or Outline 1. */
+  label: string
+  outline: OutlineKind | null
   /** Scene heading that contains the cursor. */
   sceneId: string | null
   text: string
@@ -122,7 +129,7 @@ export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolea
 export interface FindResult { count: number; index: number; error?: string }
 
 /** One undoable change: the document fields it touched, before and after. */
-export interface HistoryStep { before: Partial<ScriptDocument>; after: Partial<ScriptDocument> }
+export interface HistoryStep { before: Partial<ScriptDocument>; after: Partial<ScriptDocument>; /** Text and lists changed as one: undoing the text in the editor takes the rest back too. */ whole?: boolean }
 
 export interface AppState {
   /** null shows the Home screen. */
@@ -163,7 +170,7 @@ export interface AppState {
   syncFromEditor(elements: ScriptElement[]): void
   setLayout(layout: Layout): void
   /** Everything else → store. Return the changed document (never mutate). Coalesces undo steps that share `key` within 1s. */
-  update(fn: (doc: ScriptDocument) => ScriptDocument, opts?: { undo?: boolean; key?: string }): void
+  update(fn: (doc: ScriptDocument) => ScriptDocument, opts?: { undo?: boolean; key?: string; whole?: boolean }): void
   /**
    * Undo/redo for board, outline, cards and dialogs. The script view uses the editor's own history.
    * Only the fields a step changed go back, and a step is passed over once something newer has changed
@@ -171,13 +178,15 @@ export interface AppState {
    */
   undoDoc(): void
   redoDoc(): void
+  /** Undo or redo in the script editor, along with whatever else belonged to that same change. */
+  travelWith(back: boolean, run: () => void): void
   set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'review' | 'tool' | 'selection' | 'editor' | 'sprint'>>): void
   setPrefs(patch: Partial<Prefs>): void
   toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }): void
   dismissToast(id: number): void
 }
 
-const EMPTY_SELECTION: Selection = { elementId: null, type: null, sceneId: null, text: '', empty: true,
+const EMPTY_SELECTION: Selection = { elementId: null, type: null, label: '', outline: null, sceneId: null, text: '', empty: true,
   marks: { b: false, i: false, u: false, s: false }, page: '1', noteId: null }
 /** Kept by the app rather than the writer, so never part of a step. */
 const BOOKKEEPING = new Set(['updatedAt', 'sessions'])
@@ -229,7 +238,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (changed === before) return
     const after = markStructure(before, changed)
     const now = Date.now()
-    const step = stepBetween(before, after)
+    const step: HistoryStep = { ...stepBetween(before, after), ...(opts.whole ? { whole: true } : {}) }
     const top = get().undoStack.at(-1)
     const coalesce = !!opts.key && opts.key === lastKey && now - lastAt < 1000 && opts.undo !== false && !!top &&
       Object.keys(step.before).every(k => !(k in top.after) || (top.after as Fields)[k] === (step.before as Fields)[k])
@@ -259,6 +268,20 @@ export const useApp = create<AppState>((set, get) => ({
       if (!t) return s
       lastKey = ''
       return { doc: t.doc, dirty: true, redoStack: t.from, undoStack: t.to, externalRev: s.externalRev + 1 }
+    })
+  },
+  travelWith: (back, run) => {
+    get().editor?.flush()
+    const s = get(), step = (back ? s.undoStack : s.redoStack).at(-1)
+    const ready = !!step?.whole && !!s.doc && untouched(s.doc, back ? step.after : step.before)
+    run()
+    get().editor?.flush()
+    if (!ready) return
+    set(now => {
+      const { elements, ...rest } = back ? step.before : step.after
+      if (!now.doc || !elements || !sameElements(now.doc.elements, elements)) return now
+      const from = (back ? now.undoStack : now.redoStack).slice(0, -1), to = [...(back ? now.redoStack : now.undoStack), step]
+      return { doc: { ...now.doc, ...rest }, dirty: true, undoStack: back ? from : to, redoStack: back ? to : from }
     })
   },
   set: patch => set(patch),

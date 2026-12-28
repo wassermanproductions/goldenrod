@@ -169,6 +169,8 @@ export function resolveChanges(state: EditorState, id: string | 'all', accept: b
 
 /* ── Revision marks ────────────────────────────────────────────────────── */
 
+/** Outline text prints nowhere, so there is nothing to mark. */
+const silent = (n: Node | null) => n?.type === N.line && lineAttrs(n).type === 'outline'
 /** Mark what `trs` touched with revision set `id`. Returns null when nothing needs marking. */
 export function revisionMarks(trs: readonly Transaction[], old: Node, state: EditorState, id: number): Transaction | null {
   const ranges = changedRanges(trs as any)
@@ -179,29 +181,29 @@ export function revisionMarks(trs: readonly Transaction[], old: Node, state: Edi
   const accepting = trs.some(t => t.getMeta(META.accept))
   for (const r of ranges) {
     if (r.newTo > r.newFrom) {
-      state.doc.nodesBetween(r.newFrom, r.newTo, (n, pos) => {
-        if (n.isText && !isDeleted(n) && !mark.isInSet(n.marks)) tr.addMark(Math.max(pos, r.newFrom), Math.min(pos + n.nodeSize, r.newTo), mark)
+      state.doc.nodesBetween(r.newFrom, r.newTo, (n, pos, parent) => {
+        if (n.isText && !silent(parent) && !isDeleted(n) && !mark.isInSet(n.marks)) tr.addMark(Math.max(pos, r.newFrom), Math.min(pos + n.nodeSize, r.newTo), mark)
       })
     }
     if (r.to <= r.from) continue
     // Erasing text that was itself typed in this revision leaves nothing to report.
     let real = false
-    old.nodesBetween(r.from, r.to, n => { if (n.isText && !mark.isInSet(n.marks) && isDeleted(n) === accepting) real = true })
+    old.nodesBetween(r.from, r.to, (n, _p, parent) => { if (n.isText && !silent(parent) && !mark.isInSet(n.marks) && isDeleted(n) === accepting) real = true })
     if (!real) continue
     let whole = false
     old.nodesBetween(r.from, r.to, n => {
-      if (n.type === N.line && n.content.size && !byId.has(lineAttrs(n).id)) whole = true
+      if (n.type === N.line && !silent(n) && n.content.size && !byId.has(lineAttrs(n).id)) whole = true
       return n.type !== N.line
     })
     const $p = state.doc.resolve(Math.min(r.newTo, state.doc.content.size))
-    if ($p.parent.type === N.line && $p.parent.content.size) {
+    if ($p.parent.type === N.line && !silent($p.parent) && $p.parent.content.size) {
       if (r.newTo === r.newFrom) {
         const near = $p.parentOffset > 0 ? $p.pos - 1 : $p.pos
         tr.addMark(near, near + 1, mark)
       }
       if (!whole) continue
     }
-    const { lines } = indexDoc(state.doc)
+    const lines = indexDoc(state.doc).lines.filter(l => !silent(l.node))
     const next = lines.find(l => l.pos + l.node.nodeSize > $p.pos) ?? lines[lines.length - 1]
     if (next && lineAttrs(next.node).revDeleted !== id) tr.setNodeAttribute(next.pos, 'revDeleted', id)
   }

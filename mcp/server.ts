@@ -59,7 +59,7 @@ const target = (p: string, ext?: string) => {
 }
 const view = (doc: ScriptDocument, i: number) => {
   const e = doc.elements[i]
-  return { id: e.id, type: e.type, text: liveTextOf(e), ...(e.scene?.number ? { number: e.scene.number } : {}), ...(e.dual ? { dual: e.dual } : {}) }
+  return { id: e.id, type: e.type, ...(typeof e.outline === 'number' ? { level: e.outline } : {}), ...(e.custom ? { name: e.custom } : {}), text: liveTextOf(e), ...(e.scene?.number ? { number: e.scene.number } : {}), ...(e.dual ? { dual: e.dual } : {}) }
 }
 const at = (doc: ScriptDocument, id: string) => {
   const i = doc.elements.findIndex(e => e.id === id)
@@ -73,12 +73,14 @@ const sceneOf = (doc: ScriptDocument, id: string) => {
   return s
 }
 const CAPS = new Set<ElementType>(['scene', 'character', 'transition', 'shot', 'act'])
-const make = (x: { type: ElementType; text: string }) => {
+const make = (x: { type: ElementType; text: string; level?: number }) => {
   if (!ELEMENT_TYPES.includes(x?.type) || typeof x.text !== 'string') throw new Error(`Each element needs a type (${ELEMENT_TYPES.join(', ')}) and text.`)
-  return el(x.type, CAPS.has(x.type) ? x.text.toUpperCase() : x.text, x.type === 'scene' ? { scene: {} } : {})
+  const level = x.type === 'outline' && [1, 2, 3].includes(x.level!) ? { outline: x.level as 1 | 2 | 3 } : {}
+  return el(x.type, CAPS.has(x.type) ? x.text.toUpperCase() : x.text, x.type === 'scene' ? { scene: {} } : level)
 }
+const LEVEL = { type: 'integer', minimum: 1, maximum: 3, description: 'Heading level, for outline elements only. Outline text is written among the lines of the script and never prints.' }
 const ELEMENTS = { type: 'array', description: 'Elements in reading order.', items: { type: 'object', required: ['type', 'text'],
-  properties: { type: { type: 'string', enum: ELEMENT_TYPES }, text: { type: 'string' } } } }
+  properties: { type: { type: 'string', enum: ELEMENT_TYPES }, text: { type: 'string' }, level: LEVEL } } }
 const REPORTS: Record<string, (d: ScriptDocument, l: ReturnType<typeof layoutScript>) => unknown> = {
   scene: reports.sceneReport, location: reports.locationReport, character: reports.characterReport, cast: reports.castReport,
   notes: reports.notesReport, tags: reports.tagsReport, script: reports.scriptReport, statistics: reports.statistics,
@@ -118,8 +120,8 @@ export const TOOLS: Tool[] = [
     run: a => { const d = load(a); const q = String(a.query).toLowerCase(); return d.elements.map((_, i) => view(d, i)).filter(e => e.text.toLowerCase().includes(q)).slice(0, 200) } },
   { name: 'insert_elements', description: 'Insert elements after a given element, or at the end.', props: { ...SCRIPT, after: str('Element id; omit to append'), elements: ELEMENTS }, required: ['elements'],
     run: a => edit(a, d => { const fresh = (a.elements as any[]).map(make); const i = a.after ? at(d, a.after) + 1 : d.elements.length; return { doc: { ...d, elements: [...d.elements.slice(0, i), ...fresh, ...d.elements.slice(i)] }, result: { ids: fresh.map(e => e.id) } } }) },
-  { name: 'update_element', description: 'Replace the text and/or type of one element. Inline formatting on it is reset when the text changes.', props: { ...SCRIPT, id: str('Element id'), text: str('New text'), type: { type: 'string', enum: ELEMENT_TYPES } }, required: ['id'],
-    run: a => edit(a, d => { const i = at(d, a.id); const old = d.elements[i]; const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old) }); const e = { ...old, type: m.type, runs: a.text === undefined ? old.runs : m.runs, ...(a.text !== undefined && old.alts ? { alts: old.alts.map((x, j) => (j === (old.altIndex ?? 0) ? m.runs : x)) } : {}), ...(m.type === 'scene' ? { scene: old.scene ?? {} } : {}) }; return { doc: { ...d, elements: d.elements.map((x, j) => (j === i ? e : x)) }, result: { id: e.id } } }) },
+  { name: 'update_element', description: 'Replace the text and/or type of one element. Inline formatting on it is reset when the text changes.', props: { ...SCRIPT, id: str('Element id'), text: str('New text'), type: { type: 'string', enum: ELEMENT_TYPES }, level: LEVEL }, required: ['id'],
+    run: a => edit(a, d => { const i = at(d, a.id); const old = d.elements[i]; const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old), level: a.level ?? (a.type && a.type !== old.type ? undefined : old.outline as number) }); const e = { ...old, type: m.type, outline: m.outline ?? (m.type === old.type && a.level === undefined ? old.outline : undefined), custom: m.type === old.type ? old.custom : undefined, runs: a.text === undefined ? old.runs : m.runs, ...(a.text !== undefined && old.alts ? { alts: old.alts.map((x, j) => (j === (old.altIndex ?? 0) ? m.runs : x)) } : {}), ...(m.type === 'scene' ? { scene: old.scene ?? {} } : {}) }; return { doc: { ...d, elements: d.elements.map((x, j) => (j === i ? e : x)) }, result: { id: e.id } } }) },
   { name: 'delete_elements', description: 'Delete elements by id.', props: { ...SCRIPT, ids: { type: 'array', items: { type: 'string' } } }, required: ['ids'],
     run: a => edit(a, d => { const ids = new Set<string>(a.ids); for (const id of ids) at(d, id); const elements = d.elements.filter(e => !ids.has(e.id)); return { doc: { ...d, elements: elements.length ? elements : [el('scene', '', { scene: {} })] }, result: { deleted: ids.size } } }) },
   { name: 'set_scene_card', description: "Set a scene's title, summary or color.", props: { ...SCRIPT, scene: str('Scene id or number'), title: str('Card title'), summary: str('Summary'), color: str('CSS hex color') }, required: ['scene'],

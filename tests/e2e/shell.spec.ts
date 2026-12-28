@@ -78,8 +78,8 @@ test('launches an isolated page with the bridge and nothing else', async () => {
       frames: await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))), new Promise(r => setTimeout(() => r(false), 3000))]),
     }
   })
-  expect(r.keys).toEqual(['addActivity', 'allowClose', 'backupFolder', 'backups', 'checkForUpdates', 'chooseBackupFolder', 'clearRecents', 'confirm', 'exportBack', 'first', 'getPrefs', 'linkFile', 'linkedFile', 'newWindow', 'onCloseRequest', 'onCommand', 'onContext', 'onContextPick', 'onOpenPath', 'onShared',
-    'open', 'openBackupFolder', 'openExternal', 'pathForFile', 'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClaim', 'recoveryClear', 'recoveryList', 'recoverySave', 'recoveryWindow', 'resetBackupFolder', 'revealPath', 'saveDialog', 'setMenuState', 'setPrefs', 'setWindow', 'showIfOpen', 'showWindow', 'spelling', 'toPdf', 'version', 'windows', 'write'])
+  expect(r.keys).toEqual(['addActivity', 'allowClose', 'backupFolder', 'backups', 'checkForUpdates', 'chooseBackupFolder', 'clearRecents', 'confirm', 'deleteTemplate', 'exportBack', 'first', 'getPrefs', 'linkFile', 'linkedFile', 'newWindow', 'onCloseRequest', 'onCommand', 'onContext', 'onContextPick', 'onOpenPath', 'onShared', 'open', 'openBackupFolder', 'openExternal',
+    'pathForFile', 'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClaim', 'recoveryClear', 'recoveryList', 'recoverySave', 'recoveryWindow', 'resetBackupFolder', 'revealPath', 'saveDialog', 'saveTemplate', 'setMenuState', 'setPrefs', 'setWindow', 'showIfOpen', 'showWindow', 'spelling', 'templates', 'toPdf', 'version', 'windows', 'write'])
   expect(r.platform).toBe(process.platform)
   expect(r.version).toBe(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
   expect(r.node).toEqual(Array(5).fill('undefined'))

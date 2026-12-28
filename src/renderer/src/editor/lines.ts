@@ -72,9 +72,10 @@ export function insertLineAt(tr: Transaction, pos: number, node: Node, select = 
 }
 
 /** Change a line's type, adding or removing the parentheses that belong to the type. Text positions keep their place. */
-export function retype(tr: Transaction, pos: number, type: ElementType): Transaction {
+export function retype(tr: Transaction, pos: number, type: ElementType, kind: Partial<Pick<LineAttrs, 'outline' | 'custom'>> = {}): Transaction {
   const node = tr.doc.nodeAt(pos)!
   const a = lineAttrs(node)
+  for (const k of ['outline', 'custom'] as const) if (a[k] !== (kind[k] ?? null)) tr.setNodeAttribute(pos, k, kind[k] ?? null)
   if (a.type === type) return tr
   const text = node.textContent
   if (a.type === 'parenthetical') {

@@ -7,18 +7,25 @@ export const SCHEMA_VERSION = 1
 
 export type ElementType =
   | 'scene' | 'action' | 'character' | 'parenthetical' | 'dialogue'
-  | 'transition' | 'shot' | 'general' | 'act' | 'castlist' | 'lyrics'
+  | 'transition' | 'shot' | 'general' | 'act' | 'castlist' | 'lyrics' | 'outline'
 
 export const ELEMENT_TYPES: ElementType[] = [
   'general', 'scene', 'action', 'character', 'parenthetical', 'dialogue',
-  'transition', 'shot', 'act', 'castlist', 'lyrics',
+  'transition', 'shot', 'act', 'castlist', 'lyrics', 'outline',
 ]
+/** Elements that take up room on paper. Outline text is only for the writer. */
+export const PRINTED_TYPES: ElementType[] = ELEMENT_TYPES.filter(t => t !== 'outline')
+
+/** What a piece of outline text is: a heading, plain text, or a summary or note from another program. */
+export type OutlineKind = 1 | 2 | 3 | 'summary' | 'note'
+export const OUTLINE_KINDS: OutlineKind[] = [1, 2, 3, 'summary', 'note']
 
 export const ELEMENT_LABELS: Record<ElementType, string> = {
   general: 'General', scene: 'Scene Heading', action: 'Action', character: 'Character',
   parenthetical: 'Parenthetical', dialogue: 'Dialogue', transition: 'Transition',
-  shot: 'Shot', act: 'Act / Section', castlist: 'Cast List', lyrics: 'Lyrics',
+  shot: 'Shot', act: 'Act / Section', castlist: 'Cast List', lyrics: 'Lyrics', outline: 'Outline Text',
 }
+export const outlineLabel = (k?: OutlineKind): string => typeof k === 'number' ? `Outline ${k}` : k === 'summary' ? 'Summary' : k === 'note' ? 'Note' : ELEMENT_LABELS.outline
 
 /** A stretch of text sharing the same formatting. */
 export interface Run {
@@ -62,6 +69,10 @@ export interface ScriptElement {
   align?: 'left' | 'center' | 'right'
   /** Dual dialogue column. Consecutive left elements then right elements form one block. */
   dual?: 'left' | 'right'
+  /** Outline text only. Absent for plain outline text. */
+  outline?: OutlineKind
+  /** Name of the custom element (CustomElement.name) this line belongs to. `type` is then the element it behaves like. */
+  custom?: string
   /** Scene headings only. */
   scene?: SceneProps
   /** Alternate versions. `runs` is always the active one; alts[altIndex] mirrors it. */
@@ -93,6 +104,9 @@ export interface ElementStyle {
   /** Element switched to by Tab on an empty line / at end of a filled one. */
   tab: ElementType
 }
+
+/** An element that came with an imported script, such as "Text Message": a name and a look of its own. */
+export interface CustomElement { name: string; type: ElementType; style: ElementStyle }
 
 export interface PageLayout {
   width: number
@@ -186,6 +200,8 @@ export interface LockedPage {
 
 export interface TitlePageField {
   title: string
+  /** Episode number, name or both, one to a line. */
+  episode: string
   credit: string
   author: string
   basedOn: string
@@ -194,6 +210,8 @@ export interface TitlePageField {
   contact: string
   copyright: string
   notes: string
+  /** Any other credits, such as "Directed by", printed below the author. */
+  extra: string
   visible: boolean
 }
 
@@ -294,6 +312,7 @@ export interface ScriptDocument {
   elements: ScriptElement[]
   titlePage: TitlePageField
   styles: Record<ElementType, ElementStyle>
+  customElements: CustomElement[]
   page: PageLayout
   header: HeaderFooter
   footer: HeaderFooter
@@ -331,6 +350,36 @@ export function uid(prefix = ''): string {
     Math.floor(Math.random() * 46656).toString(36).padStart(3, '0')
 }
 
+/** What the script is called, on one line. */
+export const titleOf = (doc: Pick<ScriptDocument, 'title' | 'titlePage'>): string => (doc.titlePage.title.trim() || doc.title).replace(/\s+/g, ' ').trim()
+/** The look of a line: that of its custom element if it has one, else of its type. */
+export const styleOf = (doc: Pick<ScriptDocument, 'styles' | 'customElements'>, e: { type: ElementType; custom?: string | null }): ElementStyle =>
+  (e.custom ? doc.customElements.find(c => c.name === e.custom && c.type === e.type)?.style : undefined) ?? doc.styles[e.type]
+/** What the writer knows a line as. */
+export const elementLabel = (e: Pick<ScriptElement, 'type' | 'outline' | 'custom'>): string => e.custom ?? (e.type === 'outline' ? outlineLabel(e.outline) : ELEMENT_LABELS[e.type])
+
+const printed = new WeakMap<ScriptElement[], ScriptElement[]>()
+/** The script without its outline text: what is paginated, printed, counted and read aloud. The same array when there is none. */
+export function printing(elements: ScriptElement[]): ScriptElement[] {
+  let hit = printed.get(elements)
+  if (!hit) printed.set(elements, hit = elements.some(e => e.type === 'outline') ? elements.filter(e => e.type !== 'outline') : elements)
+  return hit
+}
+/** Outline text never sits inside a side-by-side block; it waits until the block ends. */
+export function outlineAfterDual(elements: ScriptElement[]): ScriptElement[] {
+  if (!elements.some((e, i) => e.type === 'outline' && (e.dual || (elements[i - 1]?.dual && elements.slice(i).find(x => x.type !== 'outline')?.dual)))) return elements
+  const out: ScriptElement[] = []
+  let held: ScriptElement[] = []
+  elements.forEach(e => {
+    if (e.type === 'outline') { const { dual: _, ...rest } = e; if (out[out.length - 1]?.dual) held.push(rest); else out.push(rest); return }
+    // Held text goes in where a block ends, or where one block follows straight on another.
+    const last = out[out.length - 1]
+    if (held.length && (!e.dual || (last?.dual === 'right' && e.dual === 'left'))) { out.push(...held); held = [] }
+    out.push(e)
+  })
+  return [...out, ...held]
+}
+
 export const textOf = (el: { runs: Run[] }): string => el.runs.map(r => r.text).join('')
 
 /** Text as it reads with tracked deletions removed. */
@@ -356,6 +405,7 @@ export const screenplayStyles = (): Record<ElementType, ElementStyle> => ({
   act: S(1.5, 7.5, 2, 'scene', 'action', { caps: true, align: 'center', underline: true }),
   castlist: S(1.5, 7.5, 0, 'action', 'action', { caps: true }),
   lyrics: S(2.5, 6.0, 0, 'lyrics', 'dialogue', { italic: true }),
+  outline: S(1.5, 7.5, 1, 'outline', 'action'),
 })
 
 export const DEFAULT_TAG_CATEGORIES: TagCategory[] = [
@@ -380,9 +430,10 @@ export function newDocument(partial: Partial<ScriptDocument> = {}): ScriptDocume
     createdAt: now,
     updatedAt: now,
     elements: [el('scene', '', { scene: {} })],
-    titlePage: { title: '', credit: 'Written by', author: '', basedOn: '', draft: '', date: '',
-      contact: '', copyright: '', notes: '', visible: false },
+    titlePage: { title: '', episode: '', credit: 'Written by', author: '', basedOn: '', draft: '', date: '',
+      contact: '', copyright: '', notes: '', extra: '', visible: false },
     styles: screenplayStyles(),
+    customElements: [],
     page: { width: 8.5, height: 11, top: 1, bottom: 1, header: 0.5, footer: 0.5,
       breakAtSentences: true, linesPerInch: 6 },
     header: { left: '', center: '', right: '{page}.', visible: true, onFirstPage: false },
@@ -490,13 +541,15 @@ function normalizeScene(v: unknown): SceneProps {
 }
 function normalizeElements(v: unknown): ScriptElement[] {
   const seen = new Set<string>()
-  return (Array.isArray(v) ? v : []).filter(isRaw).map(e => {
+  return outlineAfterDual((Array.isArray(v) ? v : []).filter(isRaw).map(e => {
     const type: ElementType = ELEMENT_TYPES.includes(e.type) ? e.type : 'action'
     const id = typeof e.id === 'string' && e.id && !seen.has(e.id) ? e.id : uid('e')
     seen.add(id)
     const out: Raw = { ...e, id, type, runs: normalizeRuns(e.runs) }
     if ('align' in out && !['left', 'center', 'right'].includes(out.align)) delete out.align
     if ('dual' in out && out.dual !== 'left' && out.dual !== 'right') delete out.dual
+    if ('outline' in out && (type !== 'outline' || !OUTLINE_KINDS.includes(out.outline))) delete out.outline
+    if ('custom' in out && (typeof out.custom !== 'string' || !out.custom)) delete out.custom
     if ('bookmark' in out && typeof out.bookmark !== 'string') delete out.bookmark
     if ('revDeleted' in out && !isNum(out.revDeleted)) delete out.revDeleted
     if ('alts' in out) {
@@ -514,7 +567,7 @@ function normalizeElements(v: unknown): ScriptElement[] {
     if (type === 'scene' || isRaw(e.scene)) out.scene = normalizeScene(e.scene)
     else delete out.scene
     return out as ScriptElement
-  })
+  }))
 }
 
 /** Fill anything missing or malformed so a file from an older build or another tool opens cleanly. */
@@ -536,17 +589,20 @@ export function normalizeDocument(input: unknown): ScriptDocument {
   const page = doc.page
   page.width = within(page.width, 1, 50); page.height = within(page.height, 1, 50); page.linesPerInch = within(page.linesPerInch, 1, 24)
   if (page.top < 0 || page.bottom < 0 || page.top + page.bottom >= page.height) { page.top = Math.min(1, page.height / 4); page.bottom = page.top }
-  for (const t of ELEMENT_TYPES) {
-    const from = base.styles[t], s = settings(from, isRaw(raw.styles) ? raw.styles[t] : null)
+  const readStyle = (from: ElementStyle, v: unknown): ElementStyle => {
+    const s = settings(from, v)
     if (s.right <= s.left || s.left < 0 || s.right > 50) { s.left = from.left; s.right = from.right }
     s.spaceBefore = within(s.spaceBefore, 0, 60)
     if ('lineSpacing' in s && !(isNum(s.lineSpacing) && s.lineSpacing >= 0.5 && s.lineSpacing <= 4)) delete s.lineSpacing
     if (!['left', 'center', 'right'].includes(s.align)) s.align = from.align
     if (!ELEMENT_TYPES.includes(s.next)) s.next = from.next
     if (!ELEMENT_TYPES.includes(s.tab)) s.tab = from.tab
-    base.styles[t] = s
+    return s
   }
+  for (const t of ELEMENT_TYPES) base.styles[t] = readStyle(base.styles[t], isRaw(raw.styles) ? raw.styles[t] : null)
   doc.styles = base.styles
+  doc.customElements = (Array.isArray(raw.customElements) ? raw.customElements as unknown[] : []).filter(isRaw).filter(c => typeof c.name === 'string' && c.name && ELEMENT_TYPES.includes(c.type))
+    .map(c => ({ name: c.name, type: c.type, style: readStyle(base.styles[c.type as ElementType], c.style) }))
   for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? rows((raw as Raw)[k], shape) : (base as any)[k]
   if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter(x => typeof x === 'string'); else delete doc.unsuggested
   doc.ignoredWords = strings(raw.ignoredWords)

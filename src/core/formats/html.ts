@@ -1,4 +1,5 @@
 /** A single readable web page: no scripts, no outside resources. */
+import { PRINTED_TYPES, styleOf } from '../model'
 import type { Run, ScriptDocument, ScriptElement } from '../model'
 import { blocksOf, htmlText, liveRuns } from './shared'
 
@@ -25,16 +26,23 @@ export function serializeHtml(doc: ScriptDocument): string {
       return `<h2 class="scene" id="scene-${++scene}"${align}>${n}${body}</h2>`
     }
     if (e.type === 'act') return `<h1 class="act"${align}>${body}</h1>`
+    if (e.custom) {
+      const s = styleOf(doc, e), b = doc.styles[e.type]
+      const css = [`text-align:${e.align ?? s.align}`, s.caps !== b.caps && `text-transform:${s.caps ? 'uppercase' : 'none'}`, s.bold !== b.bold && `font-weight:${s.bold ? 700 : 400}`,
+        s.italic !== b.italic && `font-style:${s.italic ? 'italic' : 'normal'}`, s.underline !== b.underline && `text-decoration:${s.underline ? 'underline' : 'none'}`].filter(Boolean).join(';')
+      return `<p class="${e.type}" style="${css}">${body}</p>`
+    }
     return `<p class="${e.type}"${align}>${body}</p>`
   }
-  const styles = Object.entries(doc.styles).map(([t, s]) => {
+  const styles = PRINTED_TYPES.map(t => {
+    const s = doc.styles[t]
     const css = [s.caps && 'text-transform:uppercase', s.bold && 'font-weight:700', s.italic && 'font-style:italic', s.underline && 'text-decoration:underline'].filter(Boolean).join(';')
     return css ? `.${t}{${css}}` : ''
   }).join('')
   const lines = (s: string) => htmlText(s).replace(/\n/g, '<br>')
-  const cover = [tp.title && `<h1>${lines(tp.title)}</h1>`, tp.credit && `<p>${lines(tp.credit)}</p>`, tp.author && `<p>${lines(tp.author)}</p>`, tp.basedOn && `<p>${lines(tp.basedOn)}</p>`,
+  const cover = [tp.title && `<h1>${lines(tp.title)}</h1>`, tp.episode && `<p>${lines(tp.episode)}</p>`, tp.credit && `<p>${lines(tp.credit)}</p>`, tp.author && `<p>${lines(tp.author)}</p>`, tp.basedOn && `<p>${lines(tp.basedOn)}</p>`, tp.extra && `<p>${lines(tp.extra)}</p>`,
     ...[tp.draft, tp.date, tp.copyright, tp.contact].filter(Boolean).map(s => `<p class="foot">${lines(s)}</p>`)].filter(Boolean)
-  const hasCover = !!(tp.title || tp.author)
+  const hasCover = !!(tp.title || tp.author || tp.episode || tp.extra)
   const body = blocksOf(doc.elements).map(b => b.kind === 'single' ? element(b.left[0])
     : `<div class="dual"><div>${b.left.map(element).join('\n')}</div><div>${b.right.map(element).join('\n')}</div></div>`).join('\n')
   return `<!doctype html>

@@ -284,8 +284,8 @@ export function sampleScript(today = new Date()): ScriptDocument {
 
   return newDocument({
     title: 'Tare Weight', template: 'short-film', elements, author: 'The Goldenrod Desk',
-    titlePage: { title: 'TARE WEIGHT', credit: 'Written by', author: 'The Goldenrod Desk', basedOn: '', draft: 'Second draft', date: today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-      contact: 'github.com/wassermanproductions/goldenrod', copyright: `\u00a9 ${today.getFullYear()} Goldenrod contributors`, notes: 'Sample script included with Goldenrod', visible: true },
+    titlePage: { title: 'TARE WEIGHT', episode: '', credit: 'Written by', author: 'The Goldenrod Desk', basedOn: '', draft: 'Second draft', date: today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      contact: 'github.com/wassermanproductions/goldenrod', copyright: `\u00a9 ${today.getFullYear()} Goldenrod contributors`, notes: 'Sample script included with Goldenrod', extra: '', visible: true },
     numbering: { enabled: true, left: true, right: true, locked: false, start: 1 },
     notes: [
       note('theme', 'Plant', 'Keep this light. It is the whole film in six words, so nobody on screen should notice it.', 'Story', '#e0a526', 12),

@@ -1,5 +1,5 @@
 /** Paged HTML for PDF export and printing. Every page is laid out by `layout.ts`; the browser never reflows it. */
-import { liveTextOf, type HeaderFooter, type Run, type ScriptDocument, type ScriptNote } from './model'
+import { titleOf, printing, liveTextOf, type HeaderFooter, type Run, type ScriptDocument, type ScriptNote } from './model'
 import { layoutScript, type LaidLine, type LaidPage, type Layout } from './layout'
 import { revisionLabel, shortDate, today } from './revisions'
 
@@ -88,7 +88,7 @@ function speechColors(doc: ScriptDocument): Map<string, string> {
   const by = new Map(doc.characters.filter(c => c.highlight).map(c => [c.name.trim().toUpperCase(), color(c.color) ?? '#f6d77f']))
   const out = new Map<string, string>()
   let now: string | undefined
-  if (by.size) for (const e of doc.elements) {
+  if (by.size) for (const e of printing(doc.elements)) {
     if (e.type === 'character') now = by.get(liveTextOf(e).replace(/\([^)]*\)?/g, '').replace(/\s+/g, ' ').trim().toUpperCase())
     else if (e.type !== 'dialogue' && e.type !== 'parenthetical' && e.type !== 'lyrics') now = undefined
     if (now) out.set(e.id, now)
@@ -189,7 +189,7 @@ export function renderPrintHtml(doc: ScriptDocument, opts: PrintOptions = {}): s
   const running = (h: HeaderFooter, p: LaidPage, y: number): string => {
     if (!h.visible || (p.index === 0 && !h.onFirstPage)) return ''
     const token: Record<string, string> = {
-      page: p.label, title: doc.titlePage.title || doc.title, revision: revisionLabel(doc, p.rev),
+      page: p.label, title: titleOf(doc), revision: revisionLabel(doc, p.rev),
       date: doc.titlePage.date || shortDate(today()), scene: sceneAtTop.get(p.index) ?? '', draft: doc.titlePage.draft,
     }
     const fill = (s: string) => clean(s.replace(/\{(\w+)\}/g, (m, k: string) => token[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim())
@@ -240,7 +240,7 @@ sup{position:absolute;font:700 6.5pt/1 ${SANS};color:#b87a06;margin:-1pt 0 0 1pt
 .notes .k{flex:0 0 .3in;color:#b87a06}
 .notes .h{font-weight:700}
 .notes i{font-weight:400;font-style:normal;color:#777;margin-left:.12in}`
-  return documentHtml(doc.titlePage.title || doc.title, css, sheets.join('') + end)
+  return documentHtml(titleOf(doc), css, sheets.join('') + end)
 }
 
 /** Title a third of the way down, contact bottom left, draft bottom right. */
@@ -250,8 +250,10 @@ function titlePage(doc: ScriptDocument): string {
   const center: string[] = []
   const gap = (lines: number) => '\n'.repeat(lines)
   center.push(`<b style="text-decoration:underline">${clean((t.title || doc.title).trim())}</b>`)
+  if (t.episode.trim()) center.push(gap(2) + clean(t.episode.trim()))
   if (t.author.trim()) center.push(gap(3) + (t.credit.trim() ? clean(t.credit.trim()) + gap(2) : '') + clean(t.author.trim()))
   if (t.basedOn.trim()) center.push(gap(3) + clean(t.basedOn.trim()))
+  if (t.extra.trim()) center.push(gap(3) + clean(t.extra.trim()))
   if (t.notes.trim()) center.push(gap(4) + clean(t.notes.trim()))
   const lower = [t.contact, t.copyright].map(s => s.trim()).filter(Boolean).join('\n\n')
   const dated = [t.draft.trim(), t.date.trim(), ...doc.revisions.sets.map(s => revisionLabel(doc, s.id))].filter(Boolean).join('\n')

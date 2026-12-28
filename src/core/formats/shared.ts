@@ -116,16 +116,21 @@ export function blocksOf(elements: ScriptElement[]): Block[] {
 
 export interface TitleLine { text: string; align: 'left' | 'center' | 'right'; field?: keyof TitlePageField }
 
-const CREDIT = /^(?:(?:an? )?(?:original )?(?:screen|tele)?play(?: and story)?|written|created|story|adapted|script|directed|book|words)?(?: (?:and|&) (?:directed|created|written))?(?: for (?:the )?(?:screen|television))?\s*by\b[\s:]*/i
+const CREDIT = /^(?:(?:an? )?(?:original )?(?:screen|tele)?play(?: and story)?|written|created|story|adapted|script|book|words)?(?: (?:and|&) (?:directed|created|written))?(?: for (?:the )?(?:screen|television))?\s*by\b[\s:]*/i
 const BASED = /^(?:based (?:up)?on|adapted from|from the (?:novel|play|book|story|short|memoir|podcast)|inspired by|story by|suggested by)\b/i
 const COPYRIGHT = /\u00a9|\bcopyright\b|\(c\)\s*\d{4}|all rights reserved/i
 const DATE = /^(?:\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2}(?:st|nd|rd|th)?)?,? \d{4})$/i
 const DRAFT = /\b(?:draft|revis(?:ed|ion)|rev\.|version|polish|outline|shooting script|production (?:script|white))\b/i
 
+// Credits that are not the writer's.
+const OTHER_CREDIT = /^(?:(?:executive |co-?)?(?:directed|produced|edited|story edited)\b.*?\bby|a film by|(?:director|producer|executive producer|showrunner|story editor)\s*:)[\s:]*/i
+const QUOTED = /^["\u201c].+["\u201d]$/
+const EPISODE = /^(?:["\u201c]?pilot(?: episode| script)?["\u201d]?|(?:episode|ep\.?|season|series)\s*#?\s*(?:\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten)\b.*|s\d{1,2}\s*e\d{1,3}\b.*|\d{1,2}x\d{2}\b.*)$/i
+
 /** Work out title page fields from loose lines; blank lines separate groups. */
 export function titleFromLines(lines: TitleLine[]): TitlePageField {
-  const tp: TitlePageField = { title: '', credit: '', author: '', basedOn: '', draft: '', date: '', contact: '', copyright: '', notes: '', visible: false }
-  const add = (k: Exclude<keyof TitlePageField, 'visible'>, v: string, sep = '\n') => { tp[k] = tp[k] ? tp[k] + sep + v : v }
+  const tp: TitlePageField = { title: '', episode: '', credit: '', author: '', basedOn: '', draft: '', date: '', contact: '', copyright: '', notes: '', extra: '', visible: false }
+  const add = (k: Exclude<keyof TitlePageField, 'visible'>, v: string) => { tp[k] = tp[k] ? tp[k] + '\n' + v : v }
   if (lines.some(l => l.field)) {
     for (const l of lines) if (l.field && l.field !== 'visible') {
       if (l.field in tp) add(l.field, l.text)
@@ -133,6 +138,7 @@ export function titleFromLines(lines: TitleLine[]): TitlePageField {
     tp.visible = Object.values(tp).some(v => typeof v === 'string' && !!v.trim())
     return tp
   }
+  lines = lines.flatMap(l => l.text.split('\n').map(text => ({ ...l, text })))
   type Group = { rows: string[]; align: TitleLine['align'] }
   const groups: Group[] = []
   let cur: Group | null = null
@@ -143,10 +149,16 @@ export function titleFromLines(lines: TitleLine[]): TitlePageField {
     cur.rows.push(t)
   }
   let stage: 'title' | 'author' | 'rest' = 'title'
+  // "Directed by" on a line of its own waits for the name below it.
+  let named = true
   groups.forEach(g => {
-    let into: 'title' | 'author' | 'basedOn' | null = null
+    let into: 'title' | 'episode' | 'author' | 'basedOn' | 'extra' | null = null
     for (const row of g.rows) {
       if (COPYRIGHT.test(row)) { add('copyright', row); into = null; continue }
+      const other = row.match(OTHER_CREDIT)
+      if (other) { add('extra', row); named = other[0].length < row.length; into = 'extra'; continue }
+      if (!named) { add('extra', row); named = true; into = 'extra'; continue }
+      if (tp.title && g.align !== 'left' && EPISODE.test(row)) { add('episode', row); into = 'episode'; continue }
       if (stage !== 'title' && BASED.test(row) && (tp.author || !/^story by/i.test(row))) { add('basedOn', row); into = 'basedOn'; stage = 'rest'; continue }
       const credit = row.match(CREDIT)
       if (credit && !tp.author && (credit[0].trim().length === row.length || credit[0].length >= 3)) {
@@ -158,8 +170,10 @@ export function titleFromLines(lines: TitleLine[]): TitlePageField {
       }
       if (into === 'basedOn') { add('basedOn', row); continue }
       if (stage === 'author' && (!tp.author || into === 'author')) { add('author', row); into = 'author'; continue }
+      if (stage === 'title' && tp.title && g.align !== 'left' && (QUOTED.test(row) || (into === 'episode' && !DRAFT.test(row) && !DATE.test(row)))) { add('episode', row); into = 'episode'; continue }
+      if (into === 'extra' && /^(?:&|and\b)/i.test(row)) { add('extra', row); continue }
       if (DATE.test(row)) { tp.date ? add('notes', row) : tp.date = row; continue }
-      if (stage === 'title' && (!tp.title || into === 'title') && g.align !== 'right') { add('title', row, ' '); into = 'title'; continue }
+      if (stage === 'title' && (!tp.title || into === 'title') && g.align !== 'right') { add('title', row); into = 'title'; continue }
       if (DRAFT.test(row)) { add('draft', row); continue }
       add(g.align === 'center' && !/[@\d]/.test(row) ? 'notes' : 'contact', row)
     }
@@ -170,7 +184,7 @@ export function titleFromLines(lines: TitleLine[]): TitlePageField {
 }
 
 export const titleHasContent = (tp: TitlePageField): boolean =>
-  [tp.title, tp.author, tp.basedOn, tp.draft, tp.date, tp.contact, tp.copyright, tp.notes].some(v => v.trim())
+  [tp.title, tp.episode, tp.author, tp.basedOn, tp.extra, tp.draft, tp.date, tp.contact, tp.copyright, tp.notes].some(v => v.trim())
 
 /** The standard arrangement: title block a third of the way down, contact details at the foot. */
 export function titleToLines(tp: TitlePageField): TitleLine[] {
@@ -183,10 +197,12 @@ export function titleToLines(tp: TitlePageField): TitleLine[] {
     return true
   }
   gap(16)
-  if (put('title', 'center')) gap(3)
+  if (put('title', 'center')) gap(tp.episode ? 1 : 3)
+  if (put('episode', 'center')) gap(3)
   if (put('credit', 'center')) gap(1)
   if (put('author', 'center')) gap(3)
   if (put('basedOn', 'center')) gap(2)
+  if (put('extra', 'center')) gap(2)
   if (put('notes', 'center')) gap(2)
   const foot = (['draft', 'date', 'copyright', 'contact'] as const).filter(k => tp[k])
   const rows = foot.reduce((n, k) => n + tp[k].split('\n').length + 1, 0)

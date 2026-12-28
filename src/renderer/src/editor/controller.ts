@@ -7,17 +7,18 @@ import { EditorState, TextSelection, type Command, type Transaction } from 'pros
 import { history, redo, undo } from 'prosemirror-history'
 import { dropCursor } from 'prosemirror-dropcursor'
 import type { MarkType } from 'prosemirror-model'
-import { ELEMENT_TYPES, type ElementType, type ScriptDocument, type ScriptElement } from '@core/model'
+import { ELEMENT_TYPES, elementLabel, type ElementType, type OutlineKind, type ScriptDocument, type ScriptElement } from '@core/model'
 import { layoutScript, type Layout } from '@core/layout'
 import { renumberScenes } from '@core/numbering'
 import { useApp, type EditorHandle, type FindQuery, type FindResult, type Selection } from '../state/store'
 import { M, schema, lineAttrs } from './schema'
 import { docToElements, elementsToDoc, indexDoc, nodeToLive } from './convert'
 import { externalTransaction } from './diff'
-import { META, here, lineAt, type EditorEnv } from './lines'
+import { META, here, lineAt, ownStep, type EditorEnv } from './lines'
 import * as edit from './edit'
 import { clearRevised, listChanges, markRevised, resolveChanges, trackTransaction, trackedDelete } from './changes'
 import { normalizePlugin, capitalize } from './normalize'
+import { hideOutline, inOutline, outlineHidden, outlinePlugin, outlineRoom } from './outline'
 import { buildDecorations, focusPlugin, layoutKey, layoutPlugin, type ChipActions } from './decorations'
 import { clearFindTr, findKey, findPlugin, findTr, isEmptyQuery, replaceTr, revealMatch, type Match } from './find'
 import { placeOf, spotPlugin, spotTr, type SpotTarget } from './spot'
@@ -30,7 +31,7 @@ const app = () => useApp.getState()
 const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /** Parts of the document that pagination or the paper depend on, besides the elements. */
-const paperInputs = (d: ScriptDocument) => [d.styles, d.page, d.mores, d.numbering, d.revisions, d.lockedPages, d.header, d.footer,
+const paperInputs = (d: ScriptDocument) => [d.styles, d.customElements, d.page, d.mores, d.numbering, d.revisions, d.lockedPages, d.header, d.footer,
   d.characters, d.notes, d.titlePage, d.title, d.watermark, d.ignoredWords]
 
 export class Controller {
@@ -75,7 +76,7 @@ export class Controller {
     this.state = EditorState.create({
       doc: first, schema,
       selection: TextSelection.atStart(first),
-      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), spotPlugin(), wordPlugin(), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
+      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), spotPlugin(), wordPlugin(), outlinePlugin(!app().prefs.outlineText), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
     })
   }
 
@@ -88,6 +89,7 @@ export class Controller {
       this.pullStore()
       this.refreshCss()
       app().set({ editor: this.handle })
+      this.syncOutline()
     }
     this.views.add(v)
     this.resized.observe(v.root)
@@ -120,6 +122,7 @@ export class Controller {
     // The view being typed in goes first; it reads the DOM the browser just changed.
     if (this.active) this.active.update(this.state)
     for (const v of this.views) if (v !== this.active) v.update(this.state)
+    if (!old.selection.eq(this.state.selection) && outlineHidden(this.state) && inOutline(this.state)) app().setPrefs({ outlineText: true })
     if (old.doc !== this.state.doc) { this.syncDue = true; this.corrections = 0 }
     if (old.doc !== this.state.doc || !old.selection.eq(this.state.selection) || old.storedMarks !== this.state.storedMarks) this.selectionDue = true
     if (this.syncDue || this.selectionDue) this.schedule()
@@ -169,7 +172,8 @@ export class Controller {
     if (s.doc.elements === this.pushed) return
     const tr = externalTransaction(this.state, s.doc.elements)
     this.pushed = s.doc.elements
-    if (tr) this.dispatch(tr)
+    // Typing straight afterwards is a step of its own.
+    if (tr) { this.dispatch(tr); this.dispatch(ownStep(this.state.tr)) }
     this.syncDue = false
     const now = docToElements(this.state.doc)
     // Unchanged text keeps the objects it had; only a real difference (a repaired id, say) goes back.
@@ -187,10 +191,18 @@ export class Controller {
       if (s.prefs.zoom !== p.prefs.zoom || s.prefs.mode !== p.prefs.mode) this.rescale()
       if (s.prefs.spellcheck !== p.prefs.spellcheck) this.paint()
       for (const v of this.views) v.refresh()
+      if (s.prefs.outlineText !== p.prefs.outlineText) { this.syncOutline(); this.adjust = []; this.paint() }
     }
     if (s.focus !== p.focus) for (const v of this.views) { v.refresh(); v.view.setProps({}) }
   }
-  private rescale() { this.adjust = []; this.refreshCss(); this.paint(true) }
+  /** Follow View > Show Outline Text. The cursor never stays in text that is out of sight. */
+  private syncOutline() {
+    const tr = hideOutline(this.state, !app().prefs.outlineText)
+    if (tr) return this.dispatch(tr)
+    app().setPrefs({ outlineText: true })
+    app().toast('There is only outline text here so far, so it stays in view.')
+  }
+  private rescale() { this.adjust = []; this.refreshCss(); this.paint() }
   /** The zoom to draw at. Beside another pane the text column shrinks to fit, unless the writer has zoomed in on purpose. */
   private zoom(): number {
     const { prefs, split, doc } = app(), want = prefs.zoom
@@ -262,14 +274,15 @@ export class Controller {
     if (!dirty) useApp.setState({ dirty: false })
     return true
   }
-  paint(force = false) {
+  paint() {
     if (!this.painted || !this.views.size) return
     const { doc, layout } = this.painted
     const t = performance.now()
     const pages = app().prefs.mode === 'pages'
-    const set = buildDecorations(this.state, { doc, layout, metrics: this.metrics, pages, adjust: this.adjust, act: this.chips, quiet: app().prefs.spellcheck ? skipsFor(doc) : null })
+    const { outlineText } = app().prefs, room = outlineRoom(doc, layout, outlineText)
+    const set = buildDecorations(this.state, { doc, layout, metrics: this.metrics, pages, adjust: this.adjust, act: this.chips, outline: { hidden: !outlineText, lead: room.lead }, quiet: app().prefs.spellcheck ? skipsFor(doc) : null })
     this.dispatch(this.state.tr.setMeta(layoutKey, set).setMeta('addToHistory', false))
-    for (const v of this.views) v.paint(doc, layout, force)
+    for (const v of this.views) v.paint(doc, layout, room)
     this.stats.decorate = performance.now() - t
     if (pages) this.checkDrift(layout)
   }
@@ -303,7 +316,7 @@ export class Controller {
     const has = (m: MarkType) => marks ? !!m.isInSet(marks) : allMarked(state, from, to, m)
     const note = M.note.isInSet($head.marks()) ?? $head.nodeAfter?.marks.find(m => m.type === M.note)
     const next: Selection = {
-      elementId: l?.attrs.id ?? null, type: l?.type ?? null, sceneId, empty,
+      elementId: l?.attrs.id ?? null, type: l?.type ?? null, label: l ? elementLabel({ type: l.type, outline: l.attrs.outline ?? undefined, custom: l.attrs.custom ?? undefined }) : '', outline: l?.attrs.outline ?? null, sceneId, empty,
       text: empty ? '' : state.doc.textBetween(from, Math.min(to, from + 20000), '\n'),
       marks: { b: has(M.bold), i: has(M.italic), u: has(M.underline), s: has(M.strike) },
       page: this.pageAt(l?.attrs.id, l ? nodeToLive(l.node, l.offset) : 0), noteId: note?.attrs.id ?? null,
@@ -336,8 +349,11 @@ export class Controller {
 
   run = (id: string, arg?: unknown): boolean => {
     if (id.startsWith('el.')) {
-      const type = id.slice(3) as ElementType
-      return ELEMENT_TYPES.includes(type) && this.exec(edit.setType(type))
+      const outline = id.startsWith('el.outline') ? (+id.slice(10) || null) as OutlineKind | null : null
+      const type = (outline ? 'outline' : id.slice(3)) as ElementType
+      const done = ELEMENT_TYPES.includes(type) && this.exec(edit.setType(type, { outline }))
+      if (!done && type === 'outline') app().toast('Outline text cannot go inside dual dialogue.')
+      return done
     }
     const color = typeof arg === 'string' ? arg : null
     switch (id) {
