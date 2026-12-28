@@ -161,7 +161,7 @@ test('accents, brackets, extensions after a name, and entries the writer does no
   await menu('tools.smart'); await dialog().getByRole('button', { name: 'Stop suggesting ZOË' }).click(); await dialog().getByRole('button', { name: 'Save lists' }).click()
   await script().locator('.gr-line').last().click(); await write('Bye.\n\tz'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
   await page.evaluate(() => (window as any).__app.getState().setPrefs({ suggestOff: ['location', 'sublocation'] }))
-  await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
+  await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('int. l'); await expect.poll(offered).toEqual([]); await page.waitForTimeout(300); expect(await offered()).toEqual([])
 })
 
 test('a script can open on FADE IN', async () => {
