@@ -44,12 +44,13 @@ export function CharactersTab() {
     <div className="g-nav-tools">
       <Search value={q} onChange={setQ} placeholder="Find a character" />
       <IconButton icon="filter" label="Sort" aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, ([['words', 'Most dialogue'], ['order', 'First appearance'], ['name', 'Name']] as const).map(([k, label]) => ({ label, checked: sort === k, run: () => setSort(k) })))} />
+      <IconButton icon="person" label="Find a name" command="tools.names" onClick={() => runCommand('tools.names')} />
       <IconButton icon="plus" label="Add character" onClick={() => setAdding(true)} />
     </div>
     <div className="g-scroll" style={{ padding: '0 6px 12px' }}>
       {adding && <div style={{ padding: '0 4px 8px' }}><CommitInput autoFocus aria-label="New character name" placeholder="Character name" value="" onBlurCapture={() => setTimeout(() => setAdding(false))}
         onCommit={v => { const name = characterName(v); if (name) { setProfile(name, {}); setOpen(name) } }} /></div>}
-      {!list.length && !adding && (q ? <Empty icon="search" title="No one by that name" /> : <Empty icon="people" title="No characters yet">Everyone who speaks is listed here, with their lines and scenes.</Empty>)}
+      {!list.length && !adding && (q ? <Empty icon="search" title="No one by that name" /> : <Empty icon="people" title="No characters yet" action={<Button onClick={() => runCommand('tools.names')}>Find a name</Button>}>Everyone who speaks is listed here, with their lines and scenes.</Empty>)}
       {list.map(c => {
         const p = profiles.find(x => x.name === c.name), on = open === c.name
         return <div key={c.name} style={on ? { background: 'var(--raised)', borderRadius: 9, margin: '4px 0', border: '1px solid var(--hair)' } : undefined}>

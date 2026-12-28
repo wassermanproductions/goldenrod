@@ -17,6 +17,8 @@ import { FindBar } from './ui/FindBar'
 import { ReviewBar } from './ui/ReviewBar'
 import { Navigator } from './ui/Navigator'
 import { Inspector } from './ui/Inspector'
+import { ToolPanel } from './ui/ToolPanel'
+import { startWords } from './state/words'
 import { StatusBar } from './ui/StatusBar'
 import { Home } from './ui/Home'
 // Not lazy: while a dialog loads, typing would go through to the script behind it.
@@ -56,8 +58,10 @@ function Workspace() {
   const focus = useApp(s => s.focus)
   const nav = useApp(s => s.prefs.navigator), insp = useApp(s => s.prefs.inspector)
   const script = useApp(s => s.view === 'script' || s.split === 'script')
-  const find = useApp(s => s.findOpen)
   const review = useApp(s => s.review)
+  const find = useApp(s => s.findOpen), tool = useApp(s => !!s.tool)
+  // The tools work on words in the script, so they leave with it.
+  useEffect(() => { if (tool && !script) useApp.getState().set({ tool: null }) }, [tool, script])
   const [near, setNear] = useState(false)
   return <>
     {focus ? <><div className="g-focus-drag" onPointerEnter={() => setNear(true)} />
@@ -69,7 +73,7 @@ function Workspace() {
     <div className="g-main">
       {!focus && nav && <Navigator />}
       <Center />
-      {!focus && insp && <Inspector />}
+      {tool && script ? <ToolPanel /> : !focus && insp && <Inspector />}
     </div>
     {!focus && <StatusBar />}
   </>
@@ -83,7 +87,7 @@ export function App({ browser }: { browser: boolean }) {
   useEffect(() => { applyTheme({ theme, accent }) }, [theme, accent])
   useEffect(() => {
     document.documentElement.dataset.platform = window.goldenrod.platform
-    const offs = [startSessions(), startDerived(), startFiles(), startCommands(browser)]
+    const offs = [startSessions(), startDerived(), startFiles(), startCommands(browser), startWords()]
     window.goldenrod.ready()
     const t = useApp.getState().prefs.checkUpdates ? setTimeout(() => void checkUpdates(false), 4000) : undefined
     return () => { clearTimeout(t); offs.forEach(f => f()) }

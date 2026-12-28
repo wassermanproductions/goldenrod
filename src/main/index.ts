@@ -6,12 +6,13 @@ import type { FileKind, OpenedFile, PdfOptions } from '@core/bridge'
 import { COMMANDS } from '@core/commands'
 import { E2E, e2eConfirm, e2eDialogPath } from './env'
 import { Grants } from './grants'
+import { forgetWord, learnWord, retrySpelling, setSpelling, spellStub, spellingState, useSpelling, watchDictionaries, wordItems } from './language'
 import { buildMenu, isCheckable, isChecked, type MenuState } from './menu'
 import { printPages, renderPdf } from './pdf'
 import { APP_URL, registerScheme, serveRenderer } from './protocol'
 import { Backups, DiskVersions, JsonFile, PrefsStore, Recents, Recovery, atomicWrite, isRecord, settled } from './storage'
 import { checkForUpdates } from './updates'
-import { KIND_FILTERS, MIN_SIZE, TITLEBAR_HEIGHT, extOf, externalUrl, fileError, filesFromArgv, fitBounds, isKind, isOpenable, isScriptPath, safeFileName, shellTheme, spellLanguages, withExtension, type Rect } from './util'
+import { KIND_FILTERS, MIN_SIZE, TITLEBAR_HEIGHT, extOf, externalUrl, fileError, filesFromArgv, fitBounds, isKind, isOpenable, isScriptPath, safeFileName, shellTheme, withExtension, type Rect } from './util'
 
 const mac = process.platform === 'darwin'
 const windows = process.platform === 'win32'
@@ -121,16 +122,6 @@ function applyTheme(): void {
   win.setBackgroundColor(t.background)
   if (windows) win.setTitleBarOverlay({ color: t.bar, symbolColor: t.symbol, height: TITLEBAR_HEIGHT })
 }
-function applySpelling(on: boolean): void {
-  const s = session.defaultSession
-  s.setSpellCheckerEnabled(on)
-  if (on && !mac) {
-    // macOS follows the system languages on its own.
-    const langs = spellLanguages(app.getPreferredSystemLanguages(), s.availableSpellCheckerLanguages)
-    if (langs.length) s.setSpellCheckerLanguages(langs)
-  }
-}
-
 // ---------------------------------------------------------------- window
 
 let creating: Promise<void> | null = null
@@ -194,7 +185,7 @@ async function openWindow(): Promise<void> {
   const wc = w.webContents
   wc.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) rendererReady = false })
   wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') void close.crashed(w) })
-  wc.on('context-menu', (_e, p) => contextMenu(w, p))
+  wc.on('context-menu', (_e, p) => void contextMenu(w, p))
   if (windows) altMenu(w)
 
   await wc.loadURL(startUrl).catch(e => console.error('Could not load the window', e))
@@ -215,16 +206,12 @@ function altMenu(w: BrowserWindow): void {
   w.webContents.on('before-mouse-event', () => { alone = false })
 }
 
-function contextMenu(w: BrowserWindow, p: Electron.ContextMenuParams): void {
+async function contextMenu(w: BrowserWindow, p: Electron.ContextMenuParams): Promise<void> {
   const wc = w.webContents
   const items: MenuItemConstructorOptions[] = []
   const sep = () => { if (items.length) items.push({ type: 'separator' }) }
-  if (p.isEditable && p.misspelledWord) {
-    items.push(...p.dictionarySuggestions.slice(0, 6).map(s => ({ label: s, click: () => wc.replaceMisspelling(s) })))
-    if (!p.dictionarySuggestions.length) items.push({ label: 'No Suggestions', enabled: false })
-    sep()
-    items.push({ label: 'Add to Dictionary', click: () => { wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) } })
-  }
+  for (const group of await wordItems(wc, p)) { sep(); items.push(...group) }
+  if (w.isDestroyed()) return
   const text = p.selectionText.trim()
   if (mac && text) {
     sep()
@@ -442,7 +429,7 @@ const handlers: Record<string, (...a: unknown[]) => unknown> = {
     const next = await prefs.merge(patch)
     themePref = next.theme
     applyTheme()
-    applySpelling(next.spellcheck !== false)
+    setSpelling(next.spellcheck !== false, next.spellLanguages)
   },
   async confirm(v) {
     const o = record(v, 'prompt')
@@ -465,6 +452,10 @@ const handlers: Record<string, (...a: unknown[]) => unknown> = {
     if (!E2E) shell.showItemInFolder(path)
   },
   checkForUpdates: () => checkForUpdates(),
+  spellingState: () => spellingState(),
+  spellingRetry: () => retrySpelling(),
+  learnWord: word => learnWord(nonEmpty(word, 'word', 100)),
+  forgetWord: word => forgetWord(nonEmpty(word, 'word', 100)),
 }
 
 const signals: Record<string, (...a: unknown[]) => void> = {
@@ -512,7 +503,8 @@ for (const [name, fn] of Object.entries(handlers)) {
   })
 }
 for (const [name, fn] of Object.entries(signals)) ipcMain.on(`gr:${name}`, (e, ...args: unknown[]) => { if (fromApp(e)) fn(...args) })
-ipcMain.on('gr:info', e => { e.returnValue = { version: app.getVersion(), platform: mac ? 'darwin' : windows ? 'win32' : 'linux' } })
+ipcMain.handle('gr:spellingUse', (e, on: unknown) => (fromApp(e) ? { ok: true, value: useSpelling(e.sender, on === true) } : { ok: false, error: 'Request refused.' }))
+ipcMain.on('gr:info', e => { e.returnValue = { version: app.getVersion(), platform: mac ? 'darwin' : windows ? 'win32' : 'linux', words: spellStub } })
 
 // ---------------------------------------------------------------- hardening and lifecycle
 
@@ -553,7 +545,8 @@ void app.whenReady().then(async () => {
   const p = await prefs.get()
   themePref = p.theme
   applyTheme()
-  applySpelling(p.spellcheck !== false)
+  watchDictionaries()
+  setSpelling(p.spellcheck !== false, p.spellLanguages)
   for (const f of filesFromArgv(process.argv, process.cwd())) openFromSystem(f)
   await loadRecents()
   await createWindow()

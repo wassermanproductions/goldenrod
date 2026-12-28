@@ -313,6 +313,8 @@ export interface ScriptDocument {
   smart: SmartLists
   /** Entries the writer never wants suggested, though the script uses them. */
   unsuggested?: string[]
+  /** Words the spelling check leaves alone in this script. */
+  ignoredWords: string[]
   goals: Goals
   sessions: DaySession[]
   watermark: Watermark
@@ -410,6 +412,7 @@ export function newDocument(partial: Partial<ScriptDocument> = {}): ScriptDocume
       transitions: ['CUT TO:', 'DISSOLVE TO:', 'FADE IN:', 'FADE OUT.', 'FADE TO BLACK.', 'SMASH CUT TO:', 'MATCH CUT TO:', 'JUMP CUT TO:', 'INTERCUT WITH:', 'TIME CUT:'],
       extensions: ['(V.O.)', '(O.S.)', '(O.C.)', "(CONT'D)", '(PRE-LAP)', '(FILTERED)', '(ON PHONE)', '(SUBTITLE)'],
     },
+    ignoredWords: [],
     goals: { dailyPages: 3, dailyWords: 0, dailyMinutes: 0, targetPages: 110 },
     sessions: [],
     watermark: { text: '', opacity: 0.12, enabled: false },
@@ -546,6 +549,7 @@ export function normalizeDocument(input: unknown): ScriptDocument {
   doc.styles = base.styles
   for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? rows((raw as Raw)[k], shape) : (base as any)[k]
   if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter(x => typeof x === 'string'); else delete doc.unsuggested
+  doc.ignoredWords = strings(raw.ignoredWords)
   doc.snapshots = rows<Snapshot>(raw.snapshots, { id: '', name: '', at: '' }).map(s => ({ ...s, elements: normalizeElements(s.elements) }))
   doc.elements = normalizeElements(raw.elements)
   if (!doc.elements.length) doc.elements = [el('scene', '', { scene: {} })]

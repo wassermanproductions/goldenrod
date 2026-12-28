@@ -1,7 +1,7 @@
 /** One place that carries out every command, whether it came from the menu, a key, a button or the palette. */
 import { COMMANDS } from '@core/commands'
 import { sampleScript } from '@core/sample'
-import type { DialogId, View } from './state/store'
+import type { DialogId, ToolId, View, WordSpot } from './state/store'
 import { useApp } from './state/store'
 import { setRevisionMode, toggleLockPages, toggleOmit, withEditor, newNote, deleteNote } from './state/actions'
 import { closeScript, newBlank, openDialog, IMPORT_KINDS, save, start } from './files'
@@ -17,7 +17,7 @@ const DIALOGS: Record<string, [DialogId, unknown?]> = {
   'file.print': ['export', { format: 'pdf', print: true }], 'edit.goto': ['goto'], 'edit.palette': ['palette'], 'fmt.elements': ['elements'], 'fmt.headers': ['headers'],
   'ins.titlePage': ['titlePage'], 'tools.smart': ['smart'], 'tools.macros': ['macros'], 'tools.renameCharacter': ['renameCharacter'],
   'tools.reports': ['reports'], 'tools.compare': ['compare'], 'tools.goals': ['goals'], 'tools.readAloud': ['readAloud'], 'prod.sceneNumbers': ['sceneNumbers'],
-  'prod.revisions': ['revisions'], 'help.shortcuts': ['shortcuts'], 'app.about': ['about'], 'app.settings': ['settings'], 'ins.tag': ['tag'],
+  'prod.revisions': ['revisions'], 'help.shortcuts': ['shortcuts'], 'app.about': ['about'], 'app.settings': ['settings'], 'ins.tag': ['tag'], 'tools.names': ['names'],
 }
 /** Usable with no script open. */
 const ANYWHERE = new Set(['file.new', 'file.newTemplate', 'file.open', 'file.home', 'file.close', 'file.import', 'edit.palette', 'edit.undo', 'edit.redo', 'help.shortcuts', 'help.sample',
@@ -102,6 +102,8 @@ export function runCommand(id: string, arg?: unknown): void {
     case 'view.zoomIn': return zoom(s.prefs.zoom + 0.1)
     case 'view.zoomOut': return zoom(s.prefs.zoom - 0.1)
     case 'view.zoomReset': return zoom(1)
+    case 'tools.spelling': return openTool('spelling')
+    case 'tools.thesaurus': return openTool('thesaurus', arg as WordSpot | undefined)
     case 'prod.omit': return s.selection.sceneId ? toggleOmit([s.selection.sceneId]) : s.toast('Put the cursor in a scene first.')
     case 'prod.revisionMode': return setRevisionMode(!s.doc!.revisions.mode)
     case 'prod.lockPages': return void toggleLockPages()
@@ -112,6 +114,13 @@ export function runCommand(id: string, arg?: unknown): void {
     case 'help.updates': return void checkUpdates(true)
     default: console.warn('Unknown command', id)
   }
+}
+
+let opened = 0
+/** Tools read the word at the cursor before the keyboard moves to them. */
+export function openTool(id: ToolId, word?: WordSpot) {
+  if (app().dialog) app().set({ dialog: null })
+  withEditor(ed => { ed.flush(); app().set({ tool: { id, at: ++opened, word: word ?? ed.wordAt() } }) })
 }
 
 function addNote() {

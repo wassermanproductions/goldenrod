@@ -9,6 +9,31 @@ export interface BackupFolder { path: string; chosen: boolean; ok: boolean }
 export interface BackupItem { file: string; at: string; size: number }
 export interface PdfOptions { width: number; height: number; outline: boolean }
 export interface UpdateInfo { current: string; latest: string | null; url: string; available: boolean }
+/** Which dictionaries check the spelling. */
+export interface SpellingState {
+  /** The system checks with its own languages, which the app cannot choose. */
+  system: boolean
+  languages: string[]
+  /** The languages follow the system because none were picked. */
+  automatic: boolean
+  available: string[]
+  status: Record<string, 'ready' | 'loading' | 'failed'>
+}
+export interface SpellingBridge {
+  /** For each word, whether it is spelled right. Answers at once, so ask for a few at a time. */
+  check(words: string[]): boolean[]
+  suggest(word: string): string[]
+  /** Keep the checker running during a check, even with underlines switched off. */
+  use(on: boolean): Promise<SpellingState>
+  state(): Promise<SpellingState>
+  retry(): Promise<void>
+  learn(word: string): Promise<boolean>
+  forget(word: string): Promise<boolean>
+  onChange(fn: (state: SpellingState) => void): () => void
+}
+/** What the right-click menu offers for the word under the pointer. */
+export interface ContextWord { word: string; groups: { title: string; words: string[] }[] }
+export type ContextPick = 'synonym' | 'fix' | 'thesaurus' | 'ignore' | 'spelling' | 'learned'
 
 export interface GoldenrodBridge {
   platform: 'darwin' | 'win32' | 'linux'
@@ -52,6 +77,10 @@ export interface GoldenrodBridge {
   openExternal(url: string): Promise<void>
   revealPath(path: string): Promise<void>
   checkForUpdates(): Promise<UpdateInfo>
+  spelling: SpellingBridge
+  /** The right-click menu is about to open; say what is known about the word. */
+  onContext(fn: () => Promise<ContextWord | null>): () => void
+  onContextPick(fn: (action: ContextPick, value: string) => void): () => void
   /** Commands from the native menu. Returns an unsubscribe function. */
   onCommand(fn: (id: string) => void): () => void
   onOpenPath(fn: (path: string) => void): () => void

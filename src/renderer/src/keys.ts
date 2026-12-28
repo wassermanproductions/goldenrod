@@ -24,6 +24,7 @@ export function matches(e: KeyboardEvent, keys: string): boolean {
   const ctrl = isMac ? e.metaKey : e.ctrlKey
   if (ctrl !== parts.includes('CmdOrCtrl') || e.altKey !== parts.includes('Alt') || e.shiftKey !== parts.includes('Shift')) return false
   if (isMac && e.ctrlKey) return false
+  if (/^F\d+$/.test(key)) return e.key === key
   if (key === 'Return') return e.key === 'Enter'
   if (/^[A-Z]$/.test(key)) return e.code === 'Key' + key
   if (/^\d$/.test(key)) return e.code === 'Digit' + key

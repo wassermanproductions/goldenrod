@@ -101074,6 +101074,7 @@ function newDocument(partial = {}) {
       transitions: ["CUT TO:", "DISSOLVE TO:", "FADE IN:", "FADE OUT.", "FADE TO BLACK.", "SMASH CUT TO:", "MATCH CUT TO:", "JUMP CUT TO:", "INTERCUT WITH:", "TIME CUT:"],
       extensions: ["(V.O.)", "(O.S.)", "(O.C.)", "(CONT'D)", "(PRE-LAP)", "(FILTERED)", "(ON PHONE)", "(SUBTITLE)"]
     },
+    ignoredWords: [],
     goals: { dailyPages: 3, dailyWords: 0, dailyMinutes: 0, targetPages: 110 },
     sessions: [],
     watermark: { text: "", opacity: 0.12, enabled: false },
@@ -101237,6 +101238,7 @@ function normalizeDocument(input) {
   for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? rows(raw[k], shape2) : base[k];
   if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter((x2) => typeof x2 === "string");
   else delete doc.unsuggested;
+  doc.ignoredWords = strings(raw.ignoredWords);
   doc.snapshots = rows(raw.snapshots, { id: "", name: "", at: "" }).map((s) => ({ ...s, elements: normalizeElements(s.elements) }));
   doc.elements = normalizeElements(raw.elements);
   if (!doc.elements.length) doc.elements = [el("scene", "", { scene: {} })];

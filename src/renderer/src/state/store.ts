@@ -16,7 +16,9 @@ export type NavTab = 'scenes' | 'characters' | 'notes' | 'tags' | 'marks'
 export type DialogId =
   | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage'
   | 'smart' | 'macros' | 'renameCharacter' | 'reports' | 'compare' | 'goals' | 'readAloud' | 'sceneNumbers'
-  | 'revisions' | 'shortcuts' | 'about' | 'settings' | 'tag'
+  | 'revisions' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'names'
+/** Panels that work beside the script instead of over it. */
+export type ToolId = 'spelling' | 'thesaurus'
 
 export interface Prefs {
   theme: Theme
@@ -30,6 +32,8 @@ export interface Prefs {
   inspector: boolean
   navTab: NavTab
   spellcheck: boolean
+  /** Dictionaries to check with; empty follows the system. Not used on a Mac, where the system decides. */
+  spellLanguages: string[]
   autocomplete: boolean
   /** Kinds of suggestion the writer has turned off. */
   suggestOff: string[]
@@ -54,7 +58,7 @@ export interface Prefs {
 }
 export const DEFAULT_PREFS: Prefs = {
   theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, hideNotes: false, navigator: true, inspector: false,
-  navTab: 'scenes', spellcheck: true, autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
+  navTab: 'scenes', spellcheck: true, spellLanguages: [], autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
@@ -86,6 +90,17 @@ export interface EditorHandle {
   removeNote(noteId: string): void
   addTag(tagId: string): boolean
   removeTag(tagId: string): void
+  /** The word under the cursor, the few words selected, or the word last right-clicked. */
+  wordAt(clicked?: boolean): WordSpot | null
+  /** Draw attention to a word and bring it into view. Null clears it. */
+  markWord(at: Omit<WordSpot, 'text' | 'before'> | null): void
+  /** Replace words in one undo step. Returns how many were still there to replace. */
+  replaceWords(edits: WordEdit[]): number
+  selectWord(elementId: string, from: number, to: number): void
+  /** Remember the selection, which then follows edits. False lets go of it. */
+  holdSelection(on: boolean): void
+  /** What the held selection covers now: a stretch of each element. */
+  heldSelection(): Map<string, [number, number]> | null
   /** Track changes. */
   changes(): { id: string; kind: 'ins' | 'del'; author: string; at: string; text: string; elementId: string }[]
   resolveChange(id: string | 'all', accept: boolean): void
@@ -94,6 +109,9 @@ export interface EditorHandle {
   /** Flush pending edits into the store right now (before save/export). */
   flush(): void
 }
+/** A word in an element's live text. `before` is what comes just ahead of it. */
+export interface WordSpot { elementId: string; from: number; to: number; text: string; before: string }
+export interface WordEdit { elementId: string; from: number; to: number; was: string; text: string }
 export type FindFormat = 'bold' | 'italic' | 'underline' | 'highlight' | 'revised' | 'note'
 /** `formats` narrows a search to words that have all of them. With no text, each stretch that has them is a match. */
 export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolean; regex: boolean; types: ElementType[] | null; formats?: FindFormat[] | null }
@@ -116,6 +134,8 @@ export interface AppState {
   findOpen: boolean
   /** The review bar beside the script: tracked changes or the format check. */
   review: 'changes' | 'check' | null
+  /** The tool panel that is open. Asking for the same one again raises `at`, so it starts afresh. */
+  tool: { id: ToolId; at: number; word?: WordSpot | null } | null
   selection: Selection
   editor: EditorHandle | null
   prefs: Prefs
@@ -145,7 +165,7 @@ export interface AppState {
    */
   undoDoc(): void
   redoDoc(): void
-  set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'review' | 'selection' | 'editor' | 'sprint'>>): void
+  set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'review' | 'tool' | 'selection' | 'editor' | 'sprint'>>): void
   setPrefs(patch: Partial<Prefs>): void
   toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }): void
   dismissToast(id: number): void
@@ -182,7 +202,7 @@ function travel(doc: ScriptDocument, from: HistoryStep[], to: HistoryStep[], bac
 let toastId = 0
 let lastKey = ''
 let lastAt = 0
-const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, review: null, sprint: null, split: null, focus: false,
+const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, review: null, tool: null, sprint: null, split: null, focus: false,
   saving: false, saveError: null, importedFrom: null }
 
 export const useApp = create<AppState>((set, get) => ({
