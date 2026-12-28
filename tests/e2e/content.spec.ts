@@ -26,7 +26,7 @@ const press = async (...keys: string[]) => { for (const k of keys) await page.ke
 const script = () => page.locator('.ProseMirror').first()
 const dialog = () => page.getByRole('dialog')
 const doc = () => page.evaluate(() => { const g = (window as any).__app; g.getState().editor?.flush(); return JSON.parse(JSON.stringify(g.getState().doc)) })
-const lines = async () => (await doc()).elements.map((e: any) => `${e.type}:${e.runs.map((r: any) => r.text).join('')}`) as string[]
+const lines = async () => ((await doc())?.elements ?? []).map((e: any) => `${e.type}:${e.runs.map((r: any) => r.text).join('')}`) as string[]
 async function blank() { await page.getByRole('button', { name: 'New script' }).click(); await expect(script()).toBeFocused() }
 async function write(text: string) { for (const c of text) await (c === '\n' ? press('Enter') : c === '\t' ? press('Tab') : page.keyboard.type(c)) }
 /** A script that is open keeps its window, so the next one arrives in a window of its own. */
@@ -137,7 +137,7 @@ test('outline text is written on the page, hides, and never moves a printed line
   await expect(page.locator('.gr-line[data-type="outline"]:visible')).toHaveCount(0)
   expect((await misplaced()).bad).toEqual([])
   const hidden = await layout()
-  expect(await page.evaluate(() => (window as any).__app.getState().selection.type)).toBe('scene')
+  await expect.poll(() => page.evaluate(() => (window as any).__app.getState().selection.type)).toBe('scene')
   await shot('outline-hidden')
   await fill(els.filter(e => e.type !== 'outline')); await expect.poll(layout).toEqual(hidden)
   await fill(els); await page.waitForTimeout(100)

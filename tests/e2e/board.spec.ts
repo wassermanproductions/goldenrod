@@ -342,9 +342,9 @@ test.describe('index cards', () => {
     await page.keyboard.type('int. cellar - night')
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await doc()).elements.filter(e => e.type === 'scene').map(e => e.runs[0]?.text)).toEqual(['INT. HOUSE - DAY', 'EXT. YARD - NIGHT', 'INT. CELLAR - NIGHT', 'INT. BARN - DAY', 'EXT. ROAD - DAWN'])
-    await page.waitForTimeout(60)
+    await expect(page.locator('.ic-cell').filter({ hasText: 'CELLAR' }).locator('.ic-card')).toBeFocused()
     await page.keyboard.press('Delete')
-    expect(await order()).toEqual(['act1', 's1', 's2', 'act2', 's3', 's4'])
+    await expect.poll(order).toEqual(['act1', 's1', 's2', 'act2', 's3', 's4'])
   })
   test('prints one card per scene', async () => {
     await page.getByRole('button', { name: 'Print cards' }).click()

@@ -293,5 +293,5 @@ test('typing stays quick in a feature-length script', async () => {
   const ms = (await script() - a) * 1000 / text.length
   console.log(`script time per key, ${await page.evaluate(() => (window as any).app.getState().layout.pages.length)} pages: ${ms.toFixed(1)} ms`)
   // Shared build machines are several times slower than a writer's computer.
-  expect(ms).toBeLessThan(process.env.CI ? 60 : 16)
+  expect(ms).toBeLessThan(process.env.CI ? 60 : 9)
 })

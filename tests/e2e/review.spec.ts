@@ -25,7 +25,11 @@ async function open(fountain: string) {
 const long = () => open(Array.from({ length: 24 }, (_, i) => SCENE(i + 1)).join('\n'))
 /** Whether an element is inside the part of the page that is showing. */
 const inView = (selector: string) => page.locator(selector).first().evaluate(e => { const r = e.getBoundingClientRect(), b = e.closest('.gr-root')!.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom })
-const endOf = async (words: string) => { await script().locator('.gr-line', { hasText: words }).first().click(); await page.keyboard.press(end) }
+/** The end of a line, by way of its last row: a wrapped line has more than one. */
+const endOf = async (words: string) => {
+  const line = script().locator('.gr-line', { hasText: words }).first(); await line.scrollIntoViewIfNeeded()
+  await line.click({ position: { x: 12, y: (await line.boundingBox())!.height - 6 } }); await page.keyboard.press(end)
+}
 
 test.beforeEach(async () => {
   errors.length = 0

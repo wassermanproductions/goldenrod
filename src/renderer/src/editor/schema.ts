@@ -20,6 +20,8 @@ export interface ChangeAttrs { kind: 'ins' | 'del'; author: string; at: string }
 const lineDOM = (node: Node): DOMOutputSpec => {
   const a = node.attrs as LineAttrs
   const dom: Record<string, string> = { 'data-id': a.id, 'data-type': a.type, class: 'gr-line' }
+  // Names are not in the dictionary.
+  if (a.type === 'character') dom.spellcheck = 'false'
   if (a.type === 'outline') dom['data-outline'] = String(a.outline ?? 'body')
   if (a.custom) dom['data-custom'] = a.custom
   if (a.align) dom['data-align'] = a.align

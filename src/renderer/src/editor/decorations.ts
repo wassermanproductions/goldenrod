@@ -182,11 +182,11 @@ export function buildDecorations(state: EditorState, x: DecorationInput): Decora
       if (r.split) out.push(Decoration.inline(l.pos + 1 + r.from, l.pos + r.to, { class: 'gr-wj' }))
     }
     for (const [a, b] of wideIn(l.node)) out.push(Decoration.inline(l.pos + 1 + a, l.pos + 1 + b, { class: 'gr-wide' }))
-    if (x.quiet) {
-      if (a.type === 'character') attrs.spellcheck = 'false'
-      else for (const w of quietIn(l.node, x.quiet)) out.push(Decoration.inline(l.pos + 1 + w.from, l.pos + 1 + w.to, { spellcheck: 'false' }))
+    if (x.quiet && a.type !== 'character') {
+      for (const w of quietIn(l.node, x.quiet)) out.push(Decoration.inline(l.pos + 1 + w.from, l.pos + 1 + w.to, { spellcheck: 'false' }))
     }
-    if (attrs['data-contd'] || attrs.spellcheck) out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, attrs))
+    // Marks on whole lines are searched one by one for each line drawn, so keep them few.
+    if (attrs['data-contd']) out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, attrs))
     if (a.scene?.omitted) {
       out.push(Decoration.node(l.pos, l.pos + l.node.nodeSize, { contenteditable: 'false' }), Decoration.widget(l.pos + 1, () => {
         const s = document.createElement('span')

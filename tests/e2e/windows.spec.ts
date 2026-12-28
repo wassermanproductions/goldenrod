@@ -92,8 +92,12 @@ test('two scripts are edited and saved on their own, and the menu follows the on
   await menu('window.next'); await expect.poll(shown).toEqual(['> Tide', 'Lamp'])
   await menu('window.next'); await expect.poll(shown).toEqual(['Tide', '> Lamp'])
   // They sit side by side as a cascade, not on top of each other.
-  const at = await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(w => w.getPosition()))
-  expect(at[0]).not.toEqual(at[1])
+  const { at, room } = await app!.evaluate(({ BrowserWindow, screen }) => {
+    const all = BrowserWindow.getAllWindows(), b = all[0].getBounds(), area = screen.getDisplayMatching(b).workArea
+    return { at: all.map(w => w.getPosition()), room: Math.max(area.width - b.width, area.height - b.height) }
+  })
+  // A window that fills a small screen leaves nowhere to step to.
+  if (room >= 28) expect(at[0]).not.toEqual(at[1])
 })
 
 test('autosave and recovery run in every window', async () => {
