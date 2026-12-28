@@ -468,6 +468,9 @@ function giveRecovery(w: ScriptWindow, item: StoredRecovery, path: string | null
   // Until the page answers, this keeps the copy from being offered a second time.
   w.docId = item.id
   if (path) w.grants.add(path)
+  // Saving asks first when the file is no longer the one this work began from.
+  const file = path ?? (item.path === w.path ? w.path : null)
+  if (file) w.versions.expect(file, item.disk)
   share({ recovery: true }, w)
 }
 async function takeRecovery(id: unknown): Promise<StoredRecovery | null> {
@@ -564,12 +567,12 @@ const handlers: Record<string, (w: ScriptWindow, ...a: unknown[]) => unknown> = 
     const path = typeof o.path === 'string' && o.path ? o.path : null
     const id = nonEmpty(o.id, 'document id')
     // The path is trusted again when it is restored, so only remember one that is trusted now.
-    await recovery.save({ id, title: text(o.title, 'title'), path: path && w.grants.has(path) ? path : null, json: text(o.json, 'document', MAX_FILE) }, new Date(), recoveryKey(w, id))
+    await recovery.save({ id, title: text(o.title, 'title'), path: path && w.grants.has(path) ? path : null, json: text(o.json, 'document', MAX_FILE), disk: path ? w.versions.hashOf(path) : undefined }, new Date(), recoveryKey(w, id))
   },
-  async recoveryClear(w, v) {
+  async recoveryClear(w, v, own) {
     const id = nonEmpty(v, 'document id'), key = w.recovery.get(id) ?? id
     // Saving a script must not throw away an older unsaved copy of it that still waits on the Home screen.
-    if (!w.recovery.has(id) && (recoveryInUse(id) || (w.docId === id && leftovers.has(id)))) return
+    if (!w.recovery.has(id) && (own === true || recoveryInUse(id) || (w.docId === id && leftovers.has(id)))) return
     w.recovery.delete(id)
     leftovers.delete(key)
     await recovery.clear(key)

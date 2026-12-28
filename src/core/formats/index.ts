@@ -94,7 +94,7 @@ export async function importFile(name: string, bytes: Uint8Array): Promise<Scrip
 
 /**
  * Scene numbers that came with a script are what its paperwork refers to. When counting from the first
- * one would not give the same numbers, they are locked, so nothing renumbers them.
+ * one would not give the same numbers, or a scene was already omitted, they are locked, so nothing renumbers them.
  */
 function keepNumbers(doc: ScriptDocument): ScriptDocument {
   const numbers = (list: ScriptDocument['elements']) => list.filter(e => e.type === 'scene').map(e => e.scene?.number ?? '')
@@ -102,7 +102,8 @@ function keepNumbers(doc: ScriptDocument): ScriptDocument {
   if (doc.numbering.locked || !first) return doc
   const start = /^[1-9]\d{0,4}$/.test(first) ? Number(first) : 1
   const counted = { ...doc, numbering: { ...doc.numbering, start } }
-  if (numbers(renumberScenes(counted)).every((n, i) => n === had[i])) return counted
+  const omitted = doc.elements.some(e => e.type === 'scene' && e.scene?.number && (e.scene.omitted || /^OMIT(?:TED)?$/i.test(liveTextOf(e).trim())))
+  if (!omitted && numbers(renumberScenes(counted)).every((n, i) => n === had[i])) return counted
   return { ...doc, numbering: { ...doc.numbering, locked: true } }
 }
 

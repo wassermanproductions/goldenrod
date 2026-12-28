@@ -165,10 +165,15 @@ test('accents, brackets, extensions after a name, and entries the writer does no
   await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
 })
 
+test('a script can open on FADE IN', async () => {
+  await write('fade in:\nint. house - day'); await press('Escape', 'Enter')
+  expect((await lines()).slice(0, 2)).toEqual(['action:FADE IN:', 'scene:INT. HOUSE - DAY'])
+})
+
 test('the way writers really type: capitals, headings without a period, and FADE IN at the left', async () => {
   await page.evaluate(() => (window as any).__app.getState().update((d: any) => ({ ...d, macros: [{ id: 'm', trigger: 'teh', text: 'the' }] })))
-  await write('int. shed - day'); await press('Escape', 'Enter'); await write('Teh cat. And teh dog.\n')
-  expect((await lines()).at(-2)).toBe('action:The cat. And the dog.')
+  await write('int. shed - day'); await press('Escape', 'Enter'); await write('Teh cat. And teh dog. TEH END.\n')
+  expect((await lines()).at(-2)).toBe('action:The cat. And the dog. THE END.')
   await write('fade in:'); await press('Enter')
   expect((await lines()).at(-2)).toBe('action:FADE IN:')
   await write('int bakery'); await press('Escape', 'Enter')

@@ -207,6 +207,9 @@ export class DiskVersions {
     const look = await this.look(path)
     if (look) this.seen.set(path, { look, hash }); else this.seen.delete(path)
   }
+  hashOf(path: string): string | undefined { return this.seen.get(path)?.hash }
+  /** Work is based on these contents, whatever the file holds now. Without them any file counts as changed. */
+  expect(path: string, hash?: string): void { this.seen.set(path, { look: '', hash }) }
   /** The contents just read from a file noted a moment ago. */
   holds(path: string, hash: string): void { const s = this.seen.get(path); if (s) s.hash = hash }
   /** True only when the file was seen before and is different now. */
@@ -329,11 +332,11 @@ export class Backups {
 }
 
 /** `key` names the copy. It is the script's id unless two copies of one script are open or waiting. */
-export type StoredRecovery = RecoveryItem & { key: string }
+export type StoredRecovery = RecoveryItem & { key: string; /** What its file held when the copy was made. */ disk?: string }
 export class Recovery {
   constructor(private readonly dir: string) {}
   private file(key: string) { return join(this.dir, `${safeId(key)}.json`) }
-  async save(item: Omit<RecoveryItem, 'at'>, now = new Date(), key = item.id): Promise<void> {
+  async save(item: Omit<RecoveryItem, 'at'> & { disk?: string }, now = new Date(), key = item.id): Promise<void> {
     // Queued by copy so a clear can never be overtaken by an earlier save.
     await serial(`recovery:${key}`, async () => {
       await fs.mkdir(this.dir, { recursive: true })
@@ -349,7 +352,7 @@ export class Recovery {
       try {
         const v: unknown = JSON.parse(await fs.readFile(join(this.dir, n), 'utf8'))
         if (!isRecord(v) || typeof v.id !== 'string' || typeof v.json !== 'string' || typeof v.at !== 'string') return null
-        return { id: v.id, key: typeof v.key === 'string' ? v.key : v.id, title: typeof v.title === 'string' ? v.title : 'Untitled', path: typeof v.path === 'string' ? v.path : null, at: v.at, json: v.json }
+        return { id: v.id, key: typeof v.key === 'string' ? v.key : v.id, title: typeof v.title === 'string' ? v.title : 'Untitled', path: typeof v.path === 'string' ? v.path : null, at: v.at, json: v.json, disk: typeof v.disk === 'string' ? v.disk : undefined }
       } catch { return null }
     }))
     return items.filter(i => i !== null).sort((a, b) => (a.at < b.at ? 1 : -1))

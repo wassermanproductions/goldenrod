@@ -48,7 +48,7 @@ export function CharactersTab() {
       <IconButton icon="plus" label="Add character" onClick={() => setAdding(true)} />
     </div>
     <div className="g-scroll" style={{ padding: '0 6px 12px' }}>
-      {adding && <div style={{ padding: '0 4px 8px' }}><CommitInput autoFocus aria-label="New character name" placeholder="Character name" value="" onBlurCapture={() => setTimeout(() => setAdding(false))}
+      {adding && <div style={{ padding: '0 4px 8px' }}><CommitInput autoFocus draft={false} aria-label="New character name" placeholder="Character name" value="" onBlurCapture={() => setTimeout(() => setAdding(false))}
         onCommit={v => { const name = characterName(v); if (name) { setProfile(name, {}); setOpen(name) } }} /></div>}
       {!list.length && !adding && (q ? <Empty icon="search" title="No one by that name" /> : <Empty icon="people" title="No characters yet" action={<Button onClick={() => runCommand('tools.names')}>Find a name</Button>}>Everyone who speaks is listed here, with their lines and scenes.</Empty>)}
       {list.map(c => {

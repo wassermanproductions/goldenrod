@@ -111474,7 +111474,8 @@ function keepNumbers(doc) {
   if (doc.numbering.locked || !first) return doc;
   const start = /^[1-9]\d{0,4}$/.test(first) ? Number(first) : 1;
   const counted = { ...doc, numbering: { ...doc.numbering, start } };
-  if (numbers(renumberScenes(counted)).every((n, i2) => n === had[i2])) return counted;
+  const omitted = doc.elements.some((e) => e.type === "scene" && e.scene?.number && (e.scene.omitted || /^OMIT(?:TED)?$/i.test(liveTextOf(e).trim())));
+  if (!omitted && numbers(renumberScenes(counted)).every((n, i2) => n === had[i2])) return counted;
   return { ...doc, numbering: { ...doc.numbering, locked: true } };
 }
 async function read(ext, bytes) {

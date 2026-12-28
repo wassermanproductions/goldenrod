@@ -27,6 +27,8 @@ export const serialize = (doc: ScriptDocument) => JSON.stringify(doc, null, 2) +
 
 let chain: Promise<unknown> = Promise.resolve()
 let lastBackup = 0
+/** The recovered script in this window, by session. Autosave leaves its file alone until the writer saves it once. */
+let recoveredSession = 0
 /** Writes run one after another. Resolves false when cancelled or failed; the script then stays marked unsaved. */
 export function save(opts: { as?: boolean; auto?: boolean } = {}): Promise<boolean> {
   const run = chain.then(() => saveNow(opts))
@@ -86,6 +88,7 @@ async function saveNow({ as, auto }: { as?: boolean; auto?: boolean }): Promise<
       if (start.linked) void bridge().linkFile(doc.id, { copyOf: id }).then(l => setLinked(doc.id, l), () => undefined)
     }
   }
+  if (!auto) recoveredSession = 0
   if (whole) {
     app().markSaved(path)
     forgetRecovery(doc.id)
@@ -106,7 +109,7 @@ function failed(e: unknown, auto?: boolean) {
 let recoveryTimer = 0
 function forgetRecovery(id: string) {
   clearTimeout(recoveryTimer); recoveryTimer = 0
-  void bridge().recoveryClear(id).catch(() => undefined)
+  void bridge().recoveryClear(id, true).catch(() => undefined)
 }
 function snapshotRecovery() {
   recoveryTimer = 0
@@ -125,6 +128,7 @@ export async function recover(...items: RecoveryItem[]) {
 }
 function putRecovered(json: string, path: string | null) {
   put(normalizeDocument(JSON.parse(json)), path, { dirty: true, recovered: true })
+  recoveredSession = app().session
   app().toast('Recovered. Save the script to keep it.', 'success', { label: 'Save', run: () => void save() })
 }
 
@@ -196,7 +200,7 @@ function put(doc: ScriptDocument, path: string | null, opts: Omit<Script, 'doc' 
       try { const item = await bridge().recoveryClaim(left.id); if (item) putRecovered(item.json, path) } catch (e) { app().toast(`This copy could not be opened. ${message(e)}`, 'error') }
     })() })
   }, () => undefined)
-  if (from) app().toast(`Imported ${from}. Saving makes a Goldenrod script and leaves the original as it is.${doc.numbering.locked ? ' Its scene numbers are locked, so they stay as they are.' : ''}${/\.fdx$/i.test(from) ? ' To update the original, use Export Back in the File menu.' : ''}`, 'success')
+  if (from) app().toast(`Imported ${from}. Saving makes a Goldenrod script and leaves the original as it is.${doc.numbering.locked ? ' It came with scene numbers, so they are locked.' : ''}${/\.fdx$/i.test(from) ? ' To update the original, use Export Back in the File menu.' : ''}`, 'success')
   lastBackup = 0
   // Start on the script itself. A title page stays above, one scroll away.
   const first = doc.elements[0]?.id
@@ -411,6 +415,7 @@ export function startFiles(): () => void {
     const s = app(), every = s.prefs.autosaveSeconds
     // Nothing is written while the writer is being asked, or after the answer was not to save.
     if (asking || (letGo && rootOf(s.doc) === letGo)) return
+    if (recoveredSession === s.session) return
     if (!s.doc || !s.path || !s.dirty || s.saving || !every || Date.now() - autosaveAt < every * 1000) return
     autosaveAt = Date.now()
     void save({ auto: true })

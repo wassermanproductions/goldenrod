@@ -27,7 +27,8 @@ export function expandMacro(env: EditorEnv, state: EditorState, before: string, 
     const from = end - t.length
     const marks = state.doc.resolve(from + 1).marks().filter(x => x.type !== M.change)
     // "Teh" at the start of a sentence becomes "The".
-    const typed = before.slice(-t.length), out = typed[0] !== t[0] && typed[0] === t[0].toUpperCase() ? m.text.slice(0, 1).toUpperCase() + m.text.slice(1) : m.text
+    const typed = before.slice(-t.length), loud = t.length > 1 && typed === typed.toUpperCase() && typed !== t && t === t.toLowerCase()
+    const out = loud ? m.text.toUpperCase() : typed[0] !== t[0] && typed[0] === t[0].toUpperCase() ? m.text.slice(0, 1).toUpperCase() + m.text.slice(1) : m.text
     if (out) tr.replaceWith(from, end, schema.text(out, marks)); else tr.delete(from, end)
     if (m.element && !lead.trim()) retype(tr, state.doc.resolve(from).before(), m.element)
     return tr
@@ -96,7 +97,10 @@ export function typeText(env: EditorEnv, getState: () => EditorState, dispatch: 
     // Every other transition sits at the right; a script fades in at the left, in capitals.
     if (conversion === 'transition' && /^\s*fade in/i.test(before)) {
       const words = (before + out).toUpperCase()
-      if (words !== before + out) dispatch(closeHistory(now.tr.replaceWith(start, start + words.length, schema.text(words, $from.marks()))))
+      // A new script starts on a heading, which this is not.
+      if (l.type !== 'action') dispatch(closeHistory(retype(now.tr, l.pos, 'action')))
+      const shown = getState().doc.textBetween(start, start + words.length)
+      if (words !== shown) dispatch(closeHistory(getState().tr.replaceWith(start, start + words.length, schema.text(words, $from.marks()))))
     } else dispatch(closeHistory(retype(now.tr, l.pos, conversion)))
     dispatch(closeHistory(getState().tr))
   }

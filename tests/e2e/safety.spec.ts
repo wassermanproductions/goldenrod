@@ -10,6 +10,8 @@ let dir: string, app: ElectronApplication | null = null, page: Page
 const errors: string[] = []
 const data = () => join(dir, 'user data')
 const watch = (p: Page) => { p.on('pageerror', e => errors.push(String(e.stack ?? e))); return p }
+/** Stop the app as a crash would, and start it again. */
+async function restart(prefs: object = {}) { const p = app!.process(); app = null; await endApp(p); await launch(prefs) }
 async function launch(prefs: object = {}) {
   writeFileSync(join(data(), 'prefs.json'), JSON.stringify({ checkUpdates: false, autosaveSeconds: 0, ...prefs }))
   app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env as Record<string, string>, GOLDENROD_E2E: '1', GOLDENROD_USER_DATA: data() } })
@@ -166,4 +168,31 @@ test('scene numbers from an .fdx survive opening and exporting back', async () =
   await answer(0); await menu('file.exportBack')
   await expect(toast().filter({ hasText: 'Updated' })).toBeVisible()
   expect([...readFileSync(f, 'utf8').matchAll(/Type="Scene Heading"[^>]*Number="([^"]+)"|Number="([^"]+)"[^>]*Type="Scene Heading"/g)].map(m => m[1] ?? m[2])).toEqual(['1', '2', '2A', '5'])
+})
+
+test('a waiting crash copy outlives Save As', async () => {
+  await launch(); await saved('Tide.', 'A.goldenrod'); await page.keyboard.type(' PRECIOUS.')
+  await expect.poll(() => recovered().join(), { timeout: 15_000 }).toContain('PRECIOUS')
+  await restart(); await file('A.goldenrod'); await menu('file.open'); await expect(script()).toContainText('Tide.')
+  await expect(toast().filter({ hasText: 'unsaved work' })).toBeVisible()
+  const b = await file('B.goldenrod'); await menu('file.saveAs'); await expect.poll(() => existsSync(b)).toBe(true); await page.waitForTimeout(500)
+  expect(recovered().join()).toContain('PRECIOUS')
+})
+
+test('recovered work never replaces a file that has moved on without asking', async () => {
+  await launch(); const a = await saved('Mine.', 'A.goldenrod'); await page.keyboard.type(' More.')
+  await expect.poll(() => recovered().join(), { timeout: 15_000 }).toContain('More')
+  await restart({ autosaveSeconds: 5 }); change(a, 'Mine.', 'Newer.')
+  await page.getByRole('button', { name: 'Recover', exact: true }).first().click(); await expect(script()).toContainText('Mine. More.')
+  await page.waitForTimeout(7000); expect(text(a)).toBe('Newer.')
+  await answer(2); await menu('file.save'); await page.waitForTimeout(800); expect(text(a)).toBe('Newer.')
+  await answer(0); await menu('file.save'); await expect.poll(() => text(a)).toBe('Mine. More.')
+})
+
+test('saving halfway through a new name does not add a second person', async () => {
+  await launch(); const a = await saved('Rain.', 'A.goldenrod')
+  await page.getByRole('tab', { name: 'People' }).or(page.getByRole('button', { name: 'People', exact: true })).first().click()
+  await page.getByRole('button', { name: 'Add character' }).click(); await page.keyboard.type('Mar'); await menu('file.save'); await page.waitForTimeout(500)
+  await page.keyboard.type('iana'); await page.keyboard.press('Enter'); await menu('file.save')
+  await expect.poll(() => read(a).characters.map((c: any) => c.name)).toEqual(['MARIANA'])
 })

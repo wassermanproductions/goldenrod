@@ -26,6 +26,11 @@ describe('scene numbers that came with a script', () => {
       expect(kept(d)).toEqual(['1', '2', '2A', '5'])
       expect(d.numbering).toMatchObject({ enabled: true, locked: true })
     })
+  it('are locked once a scene has been omitted', async () => {
+    const d = numbered('1', '2', '3'); const at = d.elements.findIndex(e => e.scene?.number === '2')
+    d.elements[at] = { ...d.elements[at], runs: [{ text: 'OMITTED' }] }
+    expect((await importFile('a.fdx', bytes(exportFile(d, 'fdx')))).numbering.locked).toBe(true)
+  })
   it('are only locked when counting would change them', async () => {
     const read = async (...n: (string | undefined)[]) => importFile('a.fdx', bytes(exportFile(numbered(...n), 'fdx')))
     expect((await read('1', '2', '3')).numbering.locked).toBe(false)

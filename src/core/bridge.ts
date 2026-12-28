@@ -80,7 +80,8 @@ export interface GoldenrodBridge {
   clearRecents(): Promise<void>
   /** Crash recovery: the unsaved state of an open document. */
   recoverySave(item: Omit<RecoveryItem, 'at'>): Promise<void>
-  recoveryClear(id: string): Promise<void>
+  /** With `own`, only the copy this window wrote; one that waits from before stays. */
+  recoveryClear(id: string, own?: boolean): Promise<void>
   /** Unsaved scripts from last time, except those open in a window now. */
   recoveryList(): Promise<RecoveryItem[]>
   /** Take one over in this window. Null when it is gone. */

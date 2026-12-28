@@ -53,7 +53,7 @@ export function NumberInput({ value, onChange, min = 0, max = 1e6, step = 1, ...
  * Text input that commits on blur or Return, so a rename is one undo step. Longer text also commits in pauses.
  * Escape cancels a rename (a field that opened by itself) and otherwise keeps the words and returns to the script.
  */
-export function CommitInput({ value, onCommit, multiline, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value'> & { value: string; onCommit: (v: string) => void; multiline?: boolean }) {
+export function CommitInput({ value, onCommit, multiline, draft: keep = true, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value'> & { value: string; onCommit: (v: string) => void; multiline?: boolean; /** False when a commit makes something new, which half a name should not. */ draft?: boolean }) {
   const [text, setText] = useState(value)
   const commitRef = useRef(onCommit); commitRef.current = onCommit
   const held = useRef({ live: value, last: value, timer: 0 }).current
@@ -72,7 +72,7 @@ export function CommitInput({ value, onCommit, multiline, ...p }: Omit<InputHTML
     ...p, value: text,
     onChange: (e: { target: { value: string } }) => {
       setText(e.target.value); held.live = e.target.value
-      draft.hold(commit)
+      if (keep) draft.hold(commit)
       if (multiline) { clearTimeout(held.timer); held.timer = window.setTimeout(commit, 1000) }
     },
     onBlur: () => { commit(); if (held.live !== value) setText(held.live) },
