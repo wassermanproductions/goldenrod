@@ -1,8 +1,8 @@
 /** Everything the shell keeps on disk. Plain Node, no Electron. */
 import { createHash, randomBytes } from 'node:crypto'
 import { constants, promises as fs } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
-import type { BackupItem, RecentFile, RecoveryItem } from '@core/bridge'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import type { BackupFolder, BackupItem, RecentFile, RecoveryItem } from '@core/bridge'
 import { backupDate, backupName, backupsToDrop, compareBackups, extOf, fileError, isBackupName, safeId } from './util'
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -166,38 +166,108 @@ export class DiskVersions {
   }
 }
 
+/** Kept apart from whatever else is in a folder the writer picks. */
+const BACKUP_FOLDER = 'Goldenrod Backups'
+/** A drive that is asleep or gone must not hold up a save, or the list of backups. */
+const PATIENCE = 4000
+const soon = <T>(p: Promise<T>, ms = PATIENCE): Promise<T> => {
+  let t: NodeJS.Timeout
+  return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' })), ms) })]).finally(() => clearTimeout(t))
+}
+interface BackupPlaces { folder: string | null; past: string[] }
+
+/**
+ * Copies of scripts as they were before each save. They go to the folder the writer
+ * chose, or to the app's own when that one cannot be used. Every folder used before
+ * is remembered, so older copies are still listed and can still be opened.
+ */
 export class Backups {
-  constructor(private readonly dir: string) {}
-  private folder(docId: string) { return join(this.dir, safeId(docId)) }
+  private readonly places: JsonFile<BackupPlaces>
+  constructor(private readonly dir: string) {
+    this.places = new JsonFile<BackupPlaces>(`${dir}.json`, () => ({ folder: null, past: [] }), v => (!isRecord(v) ? null : {
+      folder: typeof v.folder === 'string' && isAbsolute(v.folder) ? v.folder : null, past: Array.isArray(v.past) ? v.past.filter(p => typeof p === 'string' && isAbsolute(p)) : [] }))
+  }
+  private root(folder: string) { return basename(folder) === BACKUP_FOLDER ? folder : join(folder, BACKUP_FOLDER) }
+  /** Throws, in words for the writer, unless a file can be made in the folder. It has to be there already: an unplugged drive is not recreated. */
+  private async usable(folder: string): Promise<void> {
+    try {
+      await soon((async () => {
+        if (!(await fs.stat(folder)).isDirectory()) throw Object.assign(new Error('Not a folder'), { code: 'ENOTDIR' })
+        await fs.mkdir(this.root(folder), { recursive: true })
+        const probe = join(this.root(folder), `.goldenrod-${randomBytes(6).toString('hex')}.tmp`)
+        await fs.writeFile(probe, 'ok')
+        await fs.rm(probe, { force: true })
+      })())
+    } catch (e) {
+      throw new Error(['ENOENT', 'ENOTDIR', 'ETIMEDOUT'].includes(codeOf(e) ?? '') ? `“${basename(folder)}” cannot be reached.` : `Goldenrod cannot save files in “${basename(folder)}”. Choose another folder.`)
+    }
+  }
+  /** Where backups go now. `ok` is false while the chosen folder cannot be used and the app's own stands in. */
+  async place(): Promise<BackupFolder> {
+    const { folder } = await this.places.get()
+    if (!folder) return { path: this.dir, chosen: false, ok: true }
+    const ok = await this.usable(folder).then(() => true, () => false)
+    return { path: this.root(folder), chosen: true, ok }
+  }
+  /** Null goes back to the app's own folder. Nothing is moved or deleted. */
+  async choose(folder: string | null): Promise<void> {
+    if (folder) await this.usable(folder)
+    const { folder: was, past } = await this.places.get()
+    await this.places.set({ folder, past: [...new Set([...(was ? [was] : []), ...past])].filter(p => p !== folder).slice(0, 20) })
+  }
+  /** The folder to show the writer, made if need be. */
+  async shown(): Promise<string> {
+    const p = await this.place(), dir = p.ok ? p.path : this.dir
+    await fs.mkdir(dir, { recursive: true })
+    return dir
+  }
+  private async folders(docId: string): Promise<string[]> {
+    const { folder, past } = await this.places.get()
+    return [...(folder ? [this.root(folder)] : []), this.dir, ...past.map(p => this.root(p))].map(d => join(d, safeId(docId)))
+  }
   /** Copy `source` into the document's backup folder, then thin out old copies. */
   async keep(docId: string, source: string, now = new Date()): Promise<void> {
-    const dir = this.folder(docId)
+    const bytes = await fs.readFile(source), ext = extOf(source)
+    const { folder } = await this.places.get()
+    if (folder) {
+      try {
+        await this.usable(folder)
+        return await soon(this.store(join(this.root(folder), safeId(docId)), bytes, ext, now))
+      } catch (e) { console.error('The chosen backup folder could not be used', e) }
+    }
+    await this.store(join(this.dir, safeId(docId)), bytes, ext, now)
+  }
+  private async store(dir: string, bytes: Uint8Array, ext: string, now: Date): Promise<void> {
     await fs.mkdir(dir, { recursive: true })
     const names = (await fs.readdir(dir)).filter(isBackupName).sort(compareBackups)
-    const bytes = await fs.readFile(source)
     const last = names.at(-1)
     if (last) {
       const digest = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
       const prev = await fs.readFile(join(dir, last)).catch(() => null)
       if (prev && prev.length === bytes.length && digest(prev) === digest(bytes)) return
     }
-    let name = backupName(now, extOf(source))
-    for (let n = 1; names.includes(name); n++) name = backupName(now, extOf(source), n)
+    let name = backupName(now, ext)
+    for (let n = 1; names.includes(name); n++) name = backupName(now, ext, n)
     await atomicWrite(join(dir, name), bytes)
     for (const old of backupsToDrop([...names, name], now)) await fs.rm(join(dir, old), { force: true }).catch(() => undefined)
   }
   async list(docId: string): Promise<BackupItem[]> {
-    const dir = this.folder(docId)
-    const names = (await fs.readdir(dir).catch(() => [] as string[])).filter(isBackupName)
-    const items = await Promise.all(names.map(async file => {
-      const st = await fs.stat(join(dir, file)).catch(() => null)
-      return st?.isFile() ? { file, at: backupDate(file)!.toISOString(), size: st.size } : null
-    }))
-    return items.filter(i => i !== null).sort((a, b) => compareBackups(b.file, a.file))
+    const lists = await Promise.all((await this.folders(docId)).map(dir => soon((async () => {
+      const names = (await fs.readdir(dir).catch(() => [] as string[])).filter(isBackupName)
+      return Promise.all(names.map(async file => {
+        const st = await fs.stat(join(dir, file)).catch(() => null)
+        return st?.isFile() ? { file, at: backupDate(file)!.toISOString(), size: st.size } : null
+      }))
+    })()).catch(() => [])))
+    const seen = new Map<string, BackupItem>()
+    for (const i of lists.flat()) if (i && !seen.has(i.file)) seen.set(i.file, i)
+    return [...seen.values()].sort((a, b) => compareBackups(b.file, a.file))
   }
   async read(docId: string, file: string): Promise<string> {
     if (!isBackupName(file)) throw new Error('That is not a backup.')
-    try { return await fs.readFile(join(this.folder(docId), file), 'utf8') } catch (e) { throw fileError(e, 'open', file) }
+    let first: unknown
+    for (const dir of await this.folders(docId)) try { return await soon(fs.readFile(join(dir, file), 'utf8'), 30_000) } catch (e) { first ??= e }
+    throw fileError(first, 'open', file)
   }
 }
 

@@ -5,6 +5,7 @@ import type { DialogId, View } from './state/store'
 import { useApp } from './state/store'
 import { setRevisionMode, toggleLockPages, toggleOmit, withEditor, newNote, deleteNote } from './state/actions'
 import { closeScript, newBlank, openDialog, IMPORT_KINDS, save, start } from './files'
+import { askForArc } from './state/arc'
 import { matches } from './keys'
 import { closeMenu } from './ui/menu'
 
@@ -14,9 +15,9 @@ export const SUPPORT = 'https://ko-fi.com/samwasserman'
 const DIALOGS: Record<string, [DialogId, unknown?]> = {
   'file.newTemplate': ['templates'], 'file.history': ['history'], 'file.export': ['export'], 'file.exportPdf': ['export', { format: 'pdf' }],
   'file.print': ['export', { format: 'pdf', print: true }], 'edit.goto': ['goto'], 'edit.palette': ['palette'], 'fmt.elements': ['elements'], 'fmt.headers': ['headers'],
-  'ins.titlePage': ['titlePage'], 'tools.reformat': ['check'], 'tools.smart': ['smart'], 'tools.macros': ['macros'], 'tools.renameCharacter': ['renameCharacter'],
+  'ins.titlePage': ['titlePage'], 'tools.smart': ['smart'], 'tools.macros': ['macros'], 'tools.renameCharacter': ['renameCharacter'],
   'tools.reports': ['reports'], 'tools.compare': ['compare'], 'tools.goals': ['goals'], 'tools.readAloud': ['readAloud'], 'prod.sceneNumbers': ['sceneNumbers'],
-  'prod.revisions': ['revisions'], 'prod.reviewChanges': ['reviewChanges'], 'help.shortcuts': ['shortcuts'], 'app.about': ['about'], 'app.settings': ['settings'], 'ins.tag': ['tag'],
+  'prod.revisions': ['revisions'], 'help.shortcuts': ['shortcuts'], 'app.about': ['about'], 'app.settings': ['settings'], 'ins.tag': ['tag'],
 }
 /** Usable with no script open. */
 const ANYWHERE = new Set(['file.new', 'file.newTemplate', 'file.open', 'file.home', 'file.close', 'file.import', 'edit.palette', 'edit.undo', 'edit.redo', 'help.shortcuts', 'help.sample',
@@ -76,10 +77,16 @@ export function runCommand(id: string, arg?: unknown): void {
       if (s.view !== 'script' && s.split !== 'script') s.set({ view: 'script' })
       s.set({ findOpen: true })
       return void dispatchEvent(new Event('goldenrod:find'))
+    case 'prod.reviewChanges': case 'tools.reformat':
+      if (s.view !== 'script' && s.split !== 'script') s.set({ view: 'script' })
+      s.editor?.flush()
+      s.set({ dialog: null, review: id === 'tools.reformat' ? 'check' : 'changes' })
+      return void dispatchEvent(new Event('goldenrod:review'))
     case 'edit.findNext': case 'edit.findPrev':
       if (!s.findOpen) return runCommand('edit.find')
       return void s.editor?.findStep(id === 'edit.findNext' ? 1 : -1)
     case 'view.script': case 'view.cards': case 'view.board': case 'view.outline': case 'view.stats': return show(id.slice(5) as View)
+    case 'tools.arcs': show('stats'); return askForArc(typeof arg === 'string' ? arg : undefined)
     case 'view.split': return s.set({ split: s.split ? null : s.view === 'script' ? 'cards' : 'script' })
     case 'view.splitScript': return s.set(s.view === 'script' && s.split === 'script' ? { split: null } : { view: 'script', split: 'script' })
     case 'view.navigator': if (s.focus) s.set({ focus: false }); return s.setPrefs({ navigator: s.focus || !s.prefs.navigator })
@@ -88,6 +95,7 @@ export function runCommand(id: string, arg?: unknown): void {
     case 'view.draft': return s.setPrefs({ mode: 'draft' })
     case 'view.focus': s.set({ focus: !s.focus }); return void requestAnimationFrame(() => app().editor?.focus())
     case 'view.typewriter': return s.setPrefs({ typewriter: !s.prefs.typewriter })
+    case 'view.notes': return s.setPrefs({ hideNotes: !s.prefs.hideNotes })
     case 'view.theme.light': return s.setPrefs({ theme: 'light' })
     case 'view.theme.dark': return s.setPrefs({ theme: 'dark' })
     case 'view.theme.midnight': return s.setPrefs({ theme: 'midnight' })
@@ -132,7 +140,7 @@ export function menuState(): { checked: Record<string, boolean>; element: string
   const s = app(), p = s.prefs, d = s.doc
   return { element: d ? s.selection.type : null, checked: {
     'view.split': !!s.split, 'view.splitScript': s.view === 'script' && s.split === 'script', 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
-    'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
+    'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.notes': !p.hideNotes, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
     'prod.revisionMode': !!d?.revisions.mode, 'prod.lockPages': !!d?.lockedPages.length, 'prod.trackChanges': !!d?.trackChanges,
   } }
 }

@@ -5,6 +5,8 @@ import {
   clamp, DEFAULT_ITEM_PAGES, deleteLane, eighthsLabel, insertPlanned, isActEnd, MIN_ITEM, moveLane, packRows, placeItem, rulerPages,
   scriptBlocks, sendBeatsToOutline, snapPage, tickStep, type ScriptBlock,
 } from '@core/planning'
+import { renderOutlineHtml } from '@core/printPlan'
+import { PrintPlan } from './PrintPlan'
 import { withNumbers } from '../state/actions'
 import { useApp } from '../state/store'
 import { beatDrag, Btn, ColorButton, Field, Icon, isTyping, jumpToElement, layoutNow, MenuItem, MOD, modKey, NumberField, Popover, STOCK, tint, useAnnouncer, usePlanLayout, usePositions, useSize } from './shared'
@@ -391,9 +393,10 @@ function Timeline() {
         <span className="pl-gap" />
         <span className="pl-stat">{script.length ? <><b>{eighthsLabel(layout?.eighths ?? 0)}</b> pages written</> : 'Nothing written yet'}{target > 0 && <> of <b>{target}</b></>}</span>
         <span className="pl-sep" />
-        <Btn icon="minus" label="Zoom out" onClick={() => zoomTo(ppp / 1.4)} />
+        <span className="pl-keep"><Btn icon="minus" label="Zoom out" onClick={() => zoomTo(ppp / 1.4)} />
         <Btn icon="plus" label="Zoom in" onClick={() => zoomTo(ppp * 1.4)} />
         <Btn icon={<FitGlyph />} label="Fit the whole script" on={zoom === null} onClick={() => setZoom(null)} />
+        <PrintPlan name="outline" title={doc.title} disabled={!lanes.length && !script.length} make={fit => renderOutlineHtml({ title: doc.title, lanes, outline, ...script, pages, target }, fit, doc.page)} /></span>
       </header>
       <div className="ot-scroll" ref={scroller} tabIndex={-1} data-drag={drag?.edge ?? (laneDrag ? 'lane' : undefined)} onPointerDown={onPointerDown} onDoubleClick={onDoubleClick} onKeyDown={onKeyDown}
         onScroll={e => { const z = zooms.get(doc.id); if (z) z.left = e.currentTarget.scrollLeft }}>

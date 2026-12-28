@@ -1,9 +1,9 @@
 /** Find and replace over line text, drawn with decorations. */
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import type { Node } from 'prosemirror-model'
-import type { FindQuery } from '../state/store'
-import { schema, lineAttrs } from './schema'
+import type { MarkType, Node } from 'prosemirror-model'
+import type { FindFormat, FindQuery } from '../state/store'
+import { M, schema, lineAttrs } from './schema'
 import { indexDoc } from './convert'
 import { ownStep } from './lines'
 
@@ -25,16 +25,36 @@ export function compile(q: FindQuery): RegExp {
   }
 }
 
+const MARKS: Record<FindFormat, MarkType> = { bold: M.bold, italic: M.italic, underline: M.underline, highlight: M.highlight, revised: M.rev, note: M.note }
+/** Stretches of a line that have every one of `formats`, as offsets into its text. */
+function formatted(line: Node, formats: FindFormat[]): [number, number][] {
+  const out: [number, number][] = []
+  line.forEach((n, at) => {
+    if (!formats.every(f => MARKS[f].isInSet(n.marks))) return
+    const last = out[out.length - 1]
+    if (last?.[1] === at) last[1] = at + n.nodeSize; else out.push([at, at + n.nodeSize])
+  })
+  return out
+}
+
+export const isEmptyQuery = (q: FindQuery) => !q.text && !q.formats?.length
 export function findMatches(doc: Node, q: FindQuery): Match[] {
-  if (!q.text) return []
-  const re = compile(q)
+  if (isEmptyQuery(q)) return []
+  const re = q.text ? compile(q) : null
   const out: Match[] = []
   for (const l of indexDoc(doc).lines) {
     if (q.types && !q.types.includes(lineAttrs(l.node).type)) continue
     const text = l.node.textContent
+    const spans = q.formats?.length ? formatted(l.node, q.formats) : null
+    if (!re) {
+      for (const [a, b] of spans!) if (text.slice(a, b).trim()) out.push({ from: l.pos + 1 + a, to: l.pos + 1 + b, groups: Object.assign([text.slice(a, b)], { index: a, input: text }) as unknown as RegExpExecArray })
+      continue
+    }
     re.lastIndex = 0
     for (let m; (m = re.exec(text));) {
       if (!m[0]) { re.lastIndex++; continue }
+      const from = m.index, to = from + m[0].length
+      if (spans && !spans.some(([a, b]) => a <= from && b >= to)) continue
       out.push({ from: l.pos + 1 + m.index, to: l.pos + 1 + m.index + m[0].length, groups: m })
     }
   }

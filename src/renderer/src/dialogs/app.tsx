@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { BackupFolder } from '@core/bridge'
 import { COMMANDS } from '@core/commands'
 import { useApp, DEFAULT_PREFS, type Prefs, type Theme } from '../state/store'
 import { checkUpdates, REPO, SUPPORT } from '../commands'
@@ -32,6 +33,25 @@ export function AboutDialog() {
   </Dialog>
 }
 
+function BackupPlace() {
+  const [at, setAt] = useState<BackupFolder | null>(null)
+  const [problem, setProblem] = useState('')
+  const ask = async (fn: () => Promise<BackupFolder | null | void>) => {
+    setProblem('')
+    try { const p = await fn(); if (p) setAt(p) } catch (e) { setProblem(e instanceof Error ? e.message : String(e)) }
+  }
+  useEffect(() => { void ask(() => window.goldenrod.backupFolder()) }, [])
+  return <div className="g-field" role="group" aria-label="Backup folder">
+    <span className="g-label">Backup folder</span>
+    <output style={{ overflowWrap: 'anywhere', userSelect: 'text' }}>{at?.path ?? ''}</output>
+    <div className="g-row g-wrap" style={{ margin: '4px 0' }}><Button s="sm" icon="folder" onClick={() => void ask(() => window.goldenrod.chooseBackupFolder())}>Change…</Button>
+      <Button s="sm" onClick={() => void ask(() => window.goldenrod.openBackupFolder())}>Open folder</Button>
+      {at?.chosen && <Button s="sm" v="quiet" onClick={() => void ask(() => window.goldenrod.resetBackupFolder())}>Use the standard folder</Button>}</div>
+    {(problem || at?.ok === false) && <span role="alert" style={{ color: 'var(--danger)', fontSize: 12 }}>{problem || 'This folder cannot be reached right now. Backups go to the standard folder until it is back.'}</span>}
+    <span className="g-hint">A copy of the last version is kept here each time you save. Backups you already have stay where they are and are still listed under Snapshots and backups.</span>
+  </div>
+}
+
 export function SettingsDialog() {
   const p = useApp(s => s.prefs), set = useApp(s => s.setPrefs)
   const [tab, setTab] = useState<'look' | 'writing' | 'files'>('look')
@@ -43,10 +63,10 @@ export function SettingsDialog() {
           <div className="g-field"><span className="g-label">Accent</span><Swatches label="Accent" value={p.accent} colors={PALETTE.slice(0, 9)} onChange={c => set({ accent: c ?? DEFAULT_PREFS.accent })} /></div>
           <div className="g-field"><span className="g-label">Script layout</span><Segmented label="Script layout" value={p.mode} onChange={mode => set({ mode })} options={[['pages', 'Pages'], ['draft', 'Continuous']]} /></div>
           <div>{flag('paperInDark', 'White paper in dark themes', 'Shows the page as it prints.')}{flag('typewriter', 'Typewriter scrolling', 'Keeps the line you are writing in the middle of the window.')}</div></>}
-        {tab === 'writing' && <div>{flag('autocomplete', 'Suggest names, places and headings')}{flag('autoCapitalize', 'Capitalise the first word of a sentence')}{flag('smartQuotes', 'Curly quotes', 'Straight quotes are the screenplay standard.')}{flag('spellcheck', 'Check spelling while you write')}</div>}
+        {tab === 'writing' && <div>{flag('autocomplete', 'Suggest names, places and headings')}{flag('autoCapitalize', 'Capitalize the first word of a sentence')}{flag('smartQuotes', 'Curly quotes', 'Straight quotes are the screenplay standard.')}{flag('spellcheck', 'Check spelling while you write')}</div>}
         {tab === 'files' && <><Field label="Your name" hint="Used on title pages, notes and tracked changes."><Input value={p.author} onChange={e => set({ author: e.target.value })} /></Field>
           <Field label="Save automatically" hint="Works once a script has been saved to a file. Unsaved scripts are always kept for recovery."><Select value={String(p.autosaveSeconds)} options={[...new Set([0, 10, 20, 60, 300, p.autosaveSeconds])].sort((a, b) => a - b).map(n => [String(n), n === 0 ? 'Never' : n < 60 ? `Every ${n} seconds` : n === 60 ? 'Every minute' : `Every ${Math.round(n / 60)} minutes`] as const)} onChange={v => set({ autosaveSeconds: +v })} /></Field>
-          <Field label="Paper for new scripts"><Select value={p.defaultPaper} options={[['letter', 'US Letter'], ['a4', 'A4']]} onChange={defaultPaper => set({ defaultPaper })} /></Field>{flag('checkUpdates', 'Check for updates when Goldenrod starts')}</>}
+          <Field label="Paper for new scripts"><Select value={p.defaultPaper} options={[['letter', 'US Letter'], ['a4', 'A4']]} onChange={defaultPaper => set({ defaultPaper })} /></Field><BackupPlace />{flag('checkUpdates', 'Check for updates when Goldenrod starts')}</>}
       </div></div>
   </Dialog>
 }

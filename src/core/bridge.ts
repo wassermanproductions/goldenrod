@@ -4,6 +4,8 @@ export type FileKind = 'goldenrod' | 'fdx' | 'fdr' | 'fountain' | 'txt' | 'pdf' 
 export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
 export interface RecentFile { path: string; name: string; at: string; exists: boolean }
 export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
+/** `ok` is false while a chosen folder cannot be used; backups then go to the app's own folder. */
+export interface BackupFolder { path: string; chosen: boolean; ok: boolean }
 export interface BackupItem { file: string; at: string; size: number }
 export interface PdfOptions { width: number; height: number; outline: boolean }
 export interface UpdateInfo { current: string; latest: string | null; url: string; available: boolean }
@@ -29,6 +31,12 @@ export interface GoldenrodBridge {
   recoveryList(): Promise<RecoveryItem[]>
   backups(docId: string): Promise<BackupItem[]>
   readBackup(docId: string, file: string): Promise<string>
+  backupFolder(): Promise<BackupFolder>
+  /** Ask for a folder and check that it can be written to. Null when cancelled. */
+  chooseBackupFolder(): Promise<BackupFolder | null>
+  resetBackupFolder(): Promise<BackupFolder>
+  /** Show the folder in the system's file browser. */
+  openBackupFolder(): Promise<void>
   /** Render self-contained print HTML to PDF bytes. */
   toPdf(html: string, opts: PdfOptions): Promise<Uint8Array>
   /** Native print dialog for print HTML. */

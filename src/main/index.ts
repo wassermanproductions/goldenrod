@@ -414,6 +414,22 @@ const handlers: Record<string, (...a: unknown[]) => unknown> = {
   },
   backups: id => backups.list(nonEmpty(id, 'document id')),
   readBackup: (id, file) => backups.read(nonEmpty(id, 'document id'), nonEmpty(file, 'backup')),
+  backupFolder: () => backups.place(),
+  async chooseBackupFolder() {
+    let path = E2E ? e2eDialogPath() : null
+    if (!E2E) {
+      const r = await dialog.showOpenDialog(sheet(), { title: 'Choose a folder for backups', buttonLabel: 'Choose', properties: ['openDirectory', 'createDirectory'] })
+      path = r.canceled ? null : (r.filePaths[0] ?? null)
+    }
+    if (!path) return null
+    await backups.choose(path)
+    return backups.place()
+  },
+  async resetBackupFolder() { await backups.choose(null); return backups.place() },
+  async openBackupFolder() {
+    const path = await backups.shown(), problem = E2E ? '' : await shell.openPath(path)
+    if (problem) throw new Error('The backup folder could not be opened.')
+  },
   toPdf: (html, o) => renderPdf(text(html, 'pages', MAX_FILE), pdfOptions(o)),
   async print(html, o) {
     const pages = text(html, 'pages', MAX_FILE), options = pdfOptions(o)

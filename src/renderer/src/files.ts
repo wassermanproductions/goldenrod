@@ -146,7 +146,7 @@ function put(doc: ScriptDocument, path: string | null, opts?: { dirty?: boolean;
   withEditor(() => requestAnimationFrame(() => {
     if (app().doc?.id !== doc.id || app().dialog) return
     if (first && doc.titlePage.visible) app().editor?.scrollTo(first, { from: 0 })
-    app().editor?.focus()
+    if (!app().review) app().editor?.focus()
   }))
 }
 export async function parseFile(f: Pick<OpenedFile, 'name' | 'ext' | 'bytes'>): Promise<{ doc: ScriptDocument; native: boolean }> {

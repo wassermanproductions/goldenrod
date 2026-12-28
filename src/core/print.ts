@@ -32,9 +32,9 @@ export interface PrintOptions {
 export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 // eslint-disable-next-line no-control-regex
-const clean = (s: string) => escapeHtml(s.replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''))
-const color = (c: string | undefined): string | null => c && /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(c) ? c : null
-const n = (x: number) => String(Math.round(x * 10000) / 10000)
+export const clean = (s: string) => escapeHtml(s.replace(/\t/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''))
+export const color = (c: string | undefined): string | null => c && /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(c) ? c : null
+export const n = (x: number) => String(Math.round(x * 10000) / 10000)
 
 const THEMES = {
   white: { paper: '#ffffff', ink: '#000000', soft: '#666666' },
@@ -42,14 +42,14 @@ const THEMES = {
   midnight: { paper: '#0d1526', ink: '#dbe4f7', soft: '#8191b5' },
 }
 const MONO = "'Script Mono','Courier Prime','Courier New',Courier,monospace"
-const SANS = "'Helvetica Neue',Helvetica,'Segoe UI',Arial,sans-serif"
+export const SANS = "'Helvetica Neue',Helvetica,'Segoe UI',Arial,sans-serif"
 
 function fontFaces(fonts: Partial<PrintFonts> = {}): string {
   const face = (data: string | undefined, weight: number, style: string) => data && /^[A-Za-z0-9+/=\s]+$/.test(data)
     ? `@font-face{font-family:'Script Mono';font-weight:${weight};font-style:${style};src:url(data:font/ttf;base64,${data})}` : ''
   return face(fonts.regular, 400, 'normal') + face(fonts.bold, 700, 'normal') + face(fonts.italic, 400, 'italic') + face(fonts.boldItalic, 700, 'italic')
 }
-const documentHtml = (title: string, css: string, body: string) =>
+export const documentHtml = (title: string, css: string, body: string) =>
   `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${clean(title)}</title><style>${css}</style></head><body>${body}</body></html>`
 
 /* ------------------------------------------------------------------ page choice */

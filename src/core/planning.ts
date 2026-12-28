@@ -212,6 +212,9 @@ function polyline(raw: Point[]): Route {
   return { d, end, angle: Math.atan2(end.y - before.y, end.x - before.x), mid, points }
 }
 
+/** Lines side by side take slightly different tracks, by their place in the list. */
+export const laneOf = (i: number): number => (i % 3 - 1) * 4
+
 /**
  * Path of a flow line. A plain curve where nothing is in the way; otherwise it
  * leaves through the gutter between rows, so it never runs behind other cards

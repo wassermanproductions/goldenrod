@@ -125,7 +125,7 @@ export function HistoryDialog() {
       await start(() => ({ ...old, id: uid('d'), title: `${old.title} (${new Date(b.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` }), true)
     } catch (e) { toast(`This backup could not be opened. ${(e as Error).message}`, 'error') }
   }
-  return <Dialog title="Snapshots and backups" about="Snapshots travel inside the script file. Backups are kept on this computer each time you save." width={700}>
+  return <Dialog title="Snapshots and backups" about="Snapshots travel inside the script file. Backups are kept each time you save." width={700}>
     <form className="g-row" onSubmit={e => { e.preventDefault(); create() }}><Input data-autofocus value={name} aria-label="Snapshot name" placeholder="Name this version, for example “Draft two”" onChange={e => setName(e.target.value)} /><Button type="submit" v="primary">Take snapshot</Button></form>
     <section className="g-sect" style={{ borderTop: 0 }}><h3>Snapshots</h3>
       {!doc.snapshots.length ? <Empty icon="history" title="No snapshots yet">Take one before a big change. You can compare it or go back at any time.</Empty> : <ul className="g-list">{doc.snapshots.map(s => <li key={s.id}>

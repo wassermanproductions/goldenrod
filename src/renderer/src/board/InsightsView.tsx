@@ -1,8 +1,14 @@
 /** Script insights: rhythm, balance, cast and habit, drawn by hand in SVG. */
-import { useDeferredValue, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { insights, type Insights, type Share } from '@core/insights'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { arcCharacters, characterArc, insights, type Insights, type Share } from '@core/insights'
 import { eighthsLabel } from '@core/planning'
+import { analyzeScenes } from '@core/reports'
+import type { Layout } from '@core/layout'
+import type { ScriptDocument } from '@core/model'
 import { useApp } from '../state/store'
+import { setScene } from '../state/actions'
+import { takeArc } from '../state/arc'
+import { CommitInput } from '../ui/common'
 import { Btn, Empty, jumpToElement, Segmented, useAnnouncer, usePlanLayout, useSize } from './shared'
 
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -22,13 +28,14 @@ const nameWidth = (names: string[]) => Math.min(150, Math.max(40, 14 + 7.4 * Mat
 
 interface Table { columns: string[]; rows: (string | number)[][] }
 
-function Panel({ title, note, table, wide, children }: { title: string; note?: ReactNode; table: Table; wide?: boolean; children: ReactNode }) {
+function Panel({ title, note, table, wide, tools, children }: { title: string; note?: ReactNode; table: Table; wide?: boolean; tools?: ReactNode; children: ReactNode }) {
   const [asTable, setAsTable] = useState(false)
   const id = useId()
   return (
     <section className="in-panel" data-wide={wide || undefined} aria-labelledby={id}>
       <header>
         <div><h2 id={id}>{title}</h2>{note && <p>{note}</p>}</div>
+        {tools}
         <Btn icon="table" label={asTable ? `Show ${title} as a chart` : `Show ${title} as a table`} title={asTable ? 'Show the chart' : 'Show the numbers'} on={asTable} onClick={() => setAsTable(!asTable)} />
       </header>
       {asTable ? <div className="in-table" tabIndex={0} role="region" aria-label={`${title}, table`}>
@@ -65,7 +72,7 @@ function useWalk(n: number, say: (i: number) => string, open?: (i: number) => vo
 
 // ------------------------------------------------------------------- columns
 
-interface Column { key: string; axis?: string; parts: { value: number; cls: string }[]; tip: ReactNode; say: string }
+interface Column { key: string; axis?: string; parts: { value: number; cls: string }[]; tip: ReactNode; say: string; /** A hollow mark on the baseline, for something there without a value. */ hollow?: boolean; /** A dot above the bar. */ dot?: boolean }
 /** Vertical bars on one baseline, stacked when a column has several parts. */
 function Columns({ data, height = 190, ticks, unit, reference, label, open }: {
   data: Column[]; height?: number; ticks: number[]; unit: (n: number) => string; reference?: { value: number; label: string }; label: string; open?: (i: number) => void
@@ -99,7 +106,9 @@ function Columns({ data, height = 190, ticks, unit, reference, label, open }: {
             const last = j === parts.length - 1, r = last ? Math.min(4, bar / 2, y0 - y1) : 0, h = Math.max(0.5, y0 - y1 - (last ? 0 : Math.min(2, (y0 - y1) / 3)))
             const x = cx(i) - bar / 2, t = y0 - h
             return <path key={j} className={p.cls} d={`M${x} ${y0}V${t + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y0}z`} />
-          })}</g>
+          })}
+            {c.hollow && <rect className="in-silent" x={cx(i) - bar / 2 + 0.5} y={y(0) - 7} width={Math.max(1, bar - 1)} height={6} rx={Math.min(3, bar / 3)} />}
+            {c.dot && <circle className="s2" cx={cx(i)} cy={y(total(c)) - (c.hollow ? 14 : 7)} r={Math.min(3.5, Math.max(1.5, slot / 2 - 0.5))} />}</g>
         })}
         {reference && <><line className="in-ref" x1={L} x2={w - R} y1={y(reference.value)} y2={y(reference.value)} /><text className="in-reflabel" x={w - R + 8} y={y(reference.value)} dy=".32em">{reference.label}</text></>}
         {data.map((c, i) => i % every === 0 && c.axis && <text key={c.key} className="in-tick" x={cx(i)} y={height - 6} textAnchor="middle">{c.axis}</text>)}
@@ -167,6 +176,54 @@ function Presence({ p, all }: { p: Insights['presence']; all: boolean }) {
     </div>
     <div className="in-scale"><span>Fewer words</span>{[1, 2, 3, 4].map(l => <i key={l} className="in-heat" data-l={l} />)}<span>More</span><i className="in-silent" /><span>Present, silent</span></div>
   </>
+}
+
+// ------------------------------------------------------------- character arc
+
+let arcOf = ''
+let onlyTheirs = false
+/** One character from scene to scene: how much they say, and what changes in them. */
+function Arc({ doc, layout }: { doc: ScriptDocument; layout: Layout }) {
+  const box = useRef<HTMLDivElement>(null)
+  const scenes = useMemo(() => analyzeScenes(doc, layout), [doc.elements, doc.smart, layout])
+  const names = useMemo(() => arcCharacters(doc, layout, scenes), [scenes, doc.characters])
+  const [picked, setPicked] = useState(arcOf)
+  const [theirs, setTheirs] = useState(onlyTheirs)
+  const name = names.includes(picked) ? picked : names[0]
+  const arc = useMemo(() => (name ? characterArc(doc, name, layout, scenes) : []), [scenes, name])
+  useEffect(() => {
+    const go = () => {
+      const w = takeArc()
+      if (!w) return
+      if (w.name) setPicked(arcOf = w.name)
+      requestAnimationFrame(() => { box.current?.scrollIntoView({ block: 'start' }); box.current?.querySelector('select')?.focus({ preventScroll: true }) })
+    }
+    go(); addEventListener('goldenrod:arc', go)
+    return () => removeEventListener('goldenrod:arc', go)
+  }, [])
+  if (!name) return null
+  const there = arc.filter(s => s.lines || s.silent || s.beat), beats = arc.filter(s => s.beat), shown = theirs ? there : arc
+  const says = (s: typeof arc[number]) => (s.lines ? `${plural(s.lines, 'line')}, ${plural(s.words, 'word')}` : s.silent ? 'Present, silent' : 'No lines')
+  return <div ref={box} className="in-arcs" style={{ gridColumn: '1 / -1' }}>
+    <Panel wide title="Character arc" note={`${named(name)} is in ${there.length} of ${plural(arc.length, 'scene')}, with an arc beat in ${beats.length}.`}
+      table={{ columns: ['Scene', 'Heading', 'Page', 'Lines', 'Words', 'Arc beat'], rows: arc.map(s => [s.number, s.heading, s.page, s.silent ? 'silent' : s.lines || '', s.words || '', s.beat]) }}
+      tools={<><select className="in-pick" aria-label="Character" value={name} onChange={e => setPicked(arcOf = e.target.value)}>{names.map(n => <option key={n} value={n}>{named(n)}</option>)}</select></>}>
+      <Legend items={[{ label: 'Lines spoken', cls: 's1' }, { label: 'Present, silent', cls: 'in-hollow' }, { label: 'Arc beat', cls: 's2 in-round' }]} />
+      <Columns label={`${named(name)}, lines in each scene`} height={150} ticks={nice(Math.max(...arc.map(s => s.lines), 1), 2).filter(Number.isInteger)} unit={String} open={i => jumpToElement(arc[i].elementId)}
+        data={arc.map(s => ({ key: s.elementId, axis: s.number, parts: [{ value: s.lines, cls: 's1' }], hollow: s.silent, dot: !!s.beat, say: `Scene ${s.number}, ${s.heading}: ${says(s)}${s.beat ? `. Arc beat: ${s.beat}` : ''}`,
+          tip: <><b>{says(s)}</b><span>Scene {s.number}. {s.heading}</span>{s.beat && <span>{s.beat}</span>}</> }))} />
+      <Segmented label="Scenes listed" value={theirs ? 'theirs' : 'all'} onChange={v => setTheirs(onlyTheirs = v === 'theirs')} options={[{ id: 'all', label: 'Every scene' }, { id: 'theirs', label: 'Their scenes' }]} />
+      <ul className="in-beats" aria-label={`${named(name)}, scene by scene`}>{shown.map(s => <li key={s.elementId} data-away={!(s.lines || s.silent || s.beat) || undefined}>
+        <button type="button" title="Open in the script" onClick={() => jumpToElement(s.elementId)}><b>{s.number}</b><span>{s.heading || 'Untitled scene'}</span><em>{s.lines ? plural(s.lines, 'line') : s.silent ? 'Silent' : 'No lines'}{s.page && `, p. ${s.page}`}</em></button>
+        <CommitInput key={name} multiline spellCheck aria-label={`${named(name)}, arc beat in scene ${s.number}`} placeholder="What changes for them here?" value={s.beat} onCommit={v => {
+          const now = useApp.getState().doc!.elements.find(e => e.id === s.elementId)?.scene?.arcBeats
+          const { [name]: _, ...rest } = now ?? {}
+          setScene(s.elementId, { arcBeats: v.trim() ? { ...now, [name]: v.trim() } : rest })
+        }} />
+      </li>)}</ul>
+      {!shown.length && <p className="in-none">{named(name)} is not in any scene yet.</p>}
+    </Panel>
+  </div>
 }
 
 // ---------------------------------------------------------------- horizontals
@@ -316,6 +373,7 @@ function Insight() {
             <Presence p={data.presence} all={everyone} />
             {data.presence.characters.length > 10 && <button type="button" className="pl-btn in-more" onClick={() => setEveryone(!everyone)}>{everyone ? 'Show the top ten' : `Show ${Math.min(24, data.presence.characters.length)} characters`}</button>}
           </Panel>}
+          {layout && <Arc doc={doc} layout={layout} />}
           {data.topSpeakers.length > 0 && <Panel title="Speaking share" note="Share of all the words spoken."
             table={{ columns: ['Character', 'Words', 'Speeches', 'Scenes', 'Share'], rows: data.topSpeakers.map(s => [named(s.name), s.words, s.speeches, s.scenes, pct(s.share)]) }}>
             <Rows label="Speaking share" data={data.topSpeakers.slice(0, 8).map(s => ({ key: s.name, name: named(s.name), value: s.words, shown: pct(s.share), say: `${named(s.name)}, ${pct(s.share)}, ${plural(s.words, 'word')} in ${plural(s.speeches, 'speech', 'speeches')}`,

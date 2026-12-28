@@ -174,8 +174,8 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }
 
 /** A button that opens a small floating panel. Closes on outside press, Escape or a pick. */
-export function Popover({ button, label, children, className = '', align = 'start' }: {
-  button: ReactNode; label: string; children: (close: () => void) => ReactNode; className?: string; align?: 'start' | 'end'
+export function Popover({ button, label, children, className = '', align = 'start', disabled }: {
+  disabled?: boolean; button: ReactNode; label: string; children: (close: () => void) => ReactNode; className?: string; align?: 'start' | 'end'
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -207,7 +207,7 @@ export function Popover({ button, label, children, className = '', align = 'star
   }
   return (
     <div className="pl-pop" ref={root} onKeyDown={onKey} onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-      <button ref={trigger} type="button" className={`pl-btn ${className}`} aria-label={label} title={label} aria-haspopup="true" aria-expanded={open} onClick={() => { setAt({ visibility: 'hidden' }); setOpen(!open) }}>{button}</button>
+      <button ref={trigger} type="button" className={`pl-btn ${className}`} disabled={disabled} aria-label={label} title={label} aria-haspopup="true" aria-expanded={open} onClick={() => { setAt({ visibility: 'hidden' }); setOpen(!open) }}>{button}</button>
       {open && <Portal><div className="pl-panel" ref={panel} style={at} role="group" aria-label={label}>{children(close)}</div></Portal>}
     </div>
   )

@@ -82,6 +82,23 @@ const tally = (items: string[]): Share[] => {
   return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)
 }
 
+export interface ArcScene { elementId: string; number: string; heading: string; page: string; /** Speeches in the scene. */ lines: number; words: number; /** Named or tagged there without a line. */ silent: boolean; beat: string }
+/** Everyone an arc can be written for: the cast, saved profiles, and anyone who already has a beat. */
+export function arcCharacters(doc: ScriptDocument, layout: Layout = layoutScript(doc), scenes = analyzeScenes(doc, layout)): string[] {
+  const names = characterStats(doc, layout, scenes.filter(s => !s.omitted)).map(c => c.name)
+  for (const p of doc.characters) names.push(characterName(p.name))
+  for (const s of scenes) names.push(...Object.keys(s.element.scene?.arcBeats ?? {}))
+  return [...new Set(names)].filter(Boolean)
+}
+/** One character through every scene, in order. */
+export function characterArc(doc: ScriptDocument, name: string, layout: Layout = layoutScript(doc), scenes = analyzeScenes(doc, layout)): ArcScene[] {
+  return scenes.filter(s => !s.omitted).map(s => {
+    const mine = s.speeches.filter(x => x.name === name)
+    return { elementId: s.element.id, number: s.number, heading: s.heading, page: s.page, lines: mine.length, words: mine.reduce((n, x) => n + x.words, 0),
+      silent: !mine.length && (s.silent.includes(name) || s.cast.includes(name)), beat: s.element.scene?.arcBeats?.[name] ?? '' }
+  })
+}
+
 export function insights(doc: ScriptDocument, layout: Layout = layoutScript(doc), today = new Date()): Insights {
   const scenes = analyzeScenes(doc, layout).filter(s => !s.omitted)
   const stats = characterStats(doc, layout, scenes)

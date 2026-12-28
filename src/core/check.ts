@@ -154,7 +154,7 @@ export function checkFormat(doc: ScriptDocument): Issue[] {
       // "McCALL" and "DeSOTO" are correct capitals.
       const cue = t.slice(0, nameEnd(t))
       if (/\p{Ll}/u.test(cue.replace(/\b(Mc|Mac|De|Di|La|Le|Van|Von|O['\u2019])(?=\p{Lu})/gu, '')))
-        add('cue-case', 'info', e.id, `Character cue "${cue.trim()}" is not in capitals.`, 'Capitalise', textFix(e.id, s => [{ from: 0, to: nameEnd(s), insert: s.slice(0, nameEnd(s)).toUpperCase() }]))
+        add('cue-case', 'info', e.id, `Character cue "${cue.trim()}" is not in capitals.`, 'Capitalize', textFix(e.id, s => [{ from: 0, to: nameEnd(s), insert: s.slice(0, nameEnd(s)).toUpperCase() }]))
     }
     if ((e.type === 'dialogue' || e.type === 'parenthetical') && (!before || before.type !== 'character' && !SPEECH.has(before.type) || !!before.dual !== !!e.dual)) {
       if (e.type === 'dialogue') add('dialogue-alone', 'error', e.id, 'Dialogue has no character cue.', 'Change to Action', retype(e.id, 'action'))

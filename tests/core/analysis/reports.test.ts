@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { layoutScript } from '@core/layout'
 import { el, newDocument } from '@core/model'
 import * as R from '@core/reports'
-import { insights, sessionHistory } from '@core/insights'
+import { arcCharacters, characterArc, insights, sessionHistory } from '@core/insights'
 
 const doc = newDocument({
   title: 'Test', elements: [
@@ -85,5 +85,17 @@ describe('insights', () => {
     expect(h.days).toHaveLength(30)
     expect(h.days[29]).toMatchObject({ date: '2026-03-02', words: 0, goalMet: false })
     expect(h.days[28].goalMet).toBe(true)
+  })
+})
+
+describe('character arcs', () => {
+  it('follows one character through every scene that is still in the script', () => {
+    expect(characterArc(doc, 'ANA', layout).map(s => [s.elementId, s.lines, s.words, s.silent, s.beat])).toEqual([['s1', 1, 3, false, 'Hopeful'], ['s2', 0, 0, false, ''], ['s3', 0, 0, false, '']])
+    expect(characterArc(doc, 'BO', layout).map(s => s.lines)).toEqual([1, 1, 0])
+    expect(characterArc(doc, 'GUARD', layout).map(s => s.silent)).toEqual([true, false, false])
+  })
+  it('offers the cast, saved profiles and anyone with a beat, once each', () => {
+    const d = newDocument({ elements: doc.elements.map(e => (e.id === 's3' ? { ...e, scene: { arcBeats: { CLEO: 'Listens' } } } : e)), characters: [{ name: 'Ana' }, { name: 'Dev' }] })
+    expect(arcCharacters(d).sort()).toEqual(['ANA', 'BO', 'CLEO', 'DEV', 'GUARD'])
   })
 })
