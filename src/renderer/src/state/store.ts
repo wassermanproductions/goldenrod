@@ -284,7 +284,8 @@ export const useApp = create<AppState>((set, get) => ({
       return { doc: { ...now.doc, ...rest }, dirty: true, undoStack: back ? from : to, redoStack: back ? to : from }
     })
   },
-  set: patch => set(patch),
+  // A dialog would open underneath the last message, so passing news steps aside. Errors stay.
+  set: patch => set(s => (patch.dialog && !s.dialog ? { ...patch, toasts: s.toasts.filter(t => t.kind === 'error') } : patch)),
   setPrefs: patch => {
     set({ prefs: { ...get().prefs, ...patch } })
     // Only what changed, so windows never undo each other's settings.

@@ -197,3 +197,12 @@ test('the title page has room for an episode and other credits', async () => {
   await page.evaluate(() => document.querySelector('.gr-root')!.scrollTo(0, 0)); await shot('title-on-page')
   const d = await doc(); expect(d.titlePage).toMatchObject({ episode: 'Episode 101\nPilot', extra: 'Directed by T. Moss' }); expect(d.title).toBe('SALT LINE')
 })
+
+test('a passing message steps aside when a dialog opens, and an error stays', async () => {
+  await blank()
+  const say = (kind: string) => page.evaluate(k => (window as any).__app.getState().toast('Hello', k), kind)
+  await say('success'); await expect(page.locator('.g-toast')).toHaveCount(1)
+  await menu('app.settings'); await expect(dialog()).toBeVisible(); await expect(page.locator('.g-toast')).toHaveCount(0)
+  await press('Escape'); await say('error'); await menu('app.settings'); await expect(dialog()).toBeVisible()
+  await expect(page.locator('.g-toast')).toHaveCount(1)
+})

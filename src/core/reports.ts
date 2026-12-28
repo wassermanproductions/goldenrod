@@ -303,7 +303,7 @@ export function notesReport(doc: ScriptDocument, layout: Layout = layoutScript(d
       anchor: a?.text.trim() ?? '', author: n.author, date: n.updatedAt.slice(0, 10), status: n.resolved ? 'Resolved' : 'Open', elementId: a ? doc.elements[a.index].id : '' }
   })
   return {
-    id: 'notes', title: 'ScriptNotes Report', subtitle: title(doc),
+    id: 'notes', title: 'Script Notes Report', subtitle: title(doc),
     columns: [num('page', 'Page', 0.5), num('scene', 'Scene', 0.6), col('category', 'Category', 1), col('title', 'Note', 1.5), col('text', 'Text', 3.5), col('anchor', 'Refers to', 2),
       col('author', 'Author', 1), col('date', 'Date', 0.8), col('status', 'Status', 0.8)],
     rows,

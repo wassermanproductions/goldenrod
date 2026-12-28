@@ -111802,7 +111802,7 @@ function notesReport(doc, layout = layoutScript(doc)) {
   });
   return {
     id: "notes",
-    title: "ScriptNotes Report",
+    title: "Script Notes Report",
     subtitle: title(doc),
     columns: [
       num2("page", "Page", 0.5),

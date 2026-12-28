@@ -239,7 +239,7 @@ function Synonyms({ word }: { word: WordSpot | null }) {
       <p className="g-sr" role="status">{book && query ? `${plural(meanings.length, 'meaning')} for ${query}` : ''}</p>
       {problem ? <Empty icon="warning" title="The thesaurus could not be opened">Reinstalling Goldenrod should bring it back.</Empty> : !book ? <p className="g-muted">Opening…</p>
         : !query.trim() ? <Empty icon="search" title="Look up a word">Put the cursor on a word in the script and open the thesaurus, or type one above.</Empty>
-          : !meanings.length ? <Empty icon="search" title={`Nothing for “${query.trim()}”`} action={near.length > 0 && <div className="g-chips" style={{ justifyContent: 'center', marginTop: 10 }}>{near.map(w => <button key={w} type="button" className="g-chip" onClick={() => look(w)}>{w}</button>)}</div>}>{near.length ? 'Similar words:' : 'The thesaurus covers English words.'}</Empty> : null}
+          : !meanings.length ? <Empty icon="search" title={`Nothing for “${query.trim()}”`} action={near.length > 0 && <div className="g-chips" style={{ justifyContent: 'center', marginTop: 10 }}>{near.map(w => <button key={w} type="button" className="g-chip" onClick={() => look(w)}>{w}</button>)}</div>}>{near.length ? 'Similar words:' : 'It has English nouns, verbs, adjectives and adverbs. Small words such as “beyond” or “with” are left out.'}</Empty> : null}
       {list.map((m, i) => <section key={i} className="g-sense" aria-label={`${m.lemma}, ${PART_NAMES[m.part]}`}>
         <h3><span>{m.lemma}</span> <small>{PART_NAMES[m.part]}</small></h3><p className="g-hint">{m.gloss}</p>
         {LISTS.map(([k, label]) => m[k].length > 0 && <div key={k} role="group" aria-label={label || 'Same meaning'}>{label && <span className="g-label">{label}</span>}

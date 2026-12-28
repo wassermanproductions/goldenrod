@@ -92,7 +92,7 @@ export const COMMANDS: CommandDef[] = [
   c('Format', 5, 'fmt.elements', 'Page & Element Styles…'),
   c('Format', 5, 'fmt.headers', 'Headers, Footers & Watermark…'),
   c('Insert', 1, 'ins.scene', 'New Scene', 'CmdOrCtrl+Shift+Return'),
-  c('Insert', 1, 'ins.note', 'ScriptNote', 'CmdOrCtrl+Shift+M'),
+  c('Insert', 1, 'ins.note', 'Script Note', 'CmdOrCtrl+Shift+M'),
   c('Insert', 1, 'ins.bookmark', 'Bookmark', 'CmdOrCtrl+Shift+B'),
   c('Insert', 1, 'ins.alt', 'Alternate Line', 'CmdOrCtrl+Shift+L'),
   c('Insert', 1, 'ins.tag', 'Production Tag…', 'CmdOrCtrl+Shift+T'),
