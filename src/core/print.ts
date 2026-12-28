@@ -1,5 +1,5 @@
 /** Paged HTML for PDF export and printing. Every page is laid out by `layout.ts`; the browser never reflows it. */
-import { liveTextOf, type HeaderFooter, type Run, type ScriptDocument, type ScriptNote } from './model'
+import { printing, liveTextOf, type HeaderFooter, type Run, type ScriptDocument, type ScriptNote } from './model'
 import { layoutScript, type LaidLine, type LaidPage, type Layout } from './layout'
 import { revisionLabel, shortDate, today } from './revisions'
 
@@ -88,7 +88,7 @@ function speechColors(doc: ScriptDocument): Map<string, string> {
   const by = new Map(doc.characters.filter(c => c.highlight).map(c => [c.name.trim().toUpperCase(), color(c.color) ?? '#f6d77f']))
   const out = new Map<string, string>()
   let now: string | undefined
-  if (by.size) for (const e of doc.elements) {
+  if (by.size) for (const e of printing(doc.elements)) {
     if (e.type === 'character') now = by.get(liveTextOf(e).replace(/\([^)]*\)?/g, '').replace(/\s+/g, ' ').trim().toUpperCase())
     else if (e.type !== 'dialogue' && e.type !== 'parenthetical' && e.type !== 'lyrics') now = undefined
     if (now) out.set(e.id, now)

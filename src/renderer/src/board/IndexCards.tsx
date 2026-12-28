@@ -94,7 +94,7 @@ function Cards() {
   const columns = Math.max(1, Math.floor((space + 16) / (size + 16))), room = Math.floor((space - 16 * (columns - 1)) / columns)
 
   const scenes = useMemo(() => sceneList(doc, layout ?? undefined), [doc.elements, layout])
-  const bodies = useMemo(() => (face === 'script' ? new Map(scenes.map(s => [s.id, doc.elements.slice(s.firstElementIndex + 1, Math.min(s.lastElementIndex, s.firstElementIndex + 24) + 1).filter(e => liveTextOf(e).trim())])) : null), [face, scenes, doc.elements])
+  const bodies = useMemo(() => (face === 'script' ? new Map(scenes.map(s => [s.id, doc.elements.slice(s.firstElementIndex + 1, Math.min(s.lastElementIndex, s.firstElementIndex + 24) + 1).filter(e => e.type !== 'outline' && liveTextOf(e).trim())])) : null), [face, scenes, doc.elements])
   const words = query.trim().toLowerCase()
   const visible = useMemo(() => (words ? scenes.filter(s => words.split(/\s+/).every(w => `${numberOf(s)} ${s.heading} ${s.title} ${s.summary} ${s.characters.join(' ')} ${STOCK.find(c => c.hex === s.color)?.name ?? ''}`.toLowerCase().includes(w))) : scenes), [scenes, words])
   const { groups, hasActs } = useMemo(() => {

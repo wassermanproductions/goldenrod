@@ -100932,8 +100932,11 @@ var ELEMENT_TYPES = [
   "shot",
   "act",
   "castlist",
-  "lyrics"
+  "lyrics",
+  "outline"
 ];
+var PRINTED_TYPES = ELEMENT_TYPES.filter((t) => t !== "outline");
+var OUTLINE_KINDS = [1, 2, 3, "summary", "note"];
 var ELEMENT_LABELS = {
   general: "General",
   scene: "Scene Heading",
@@ -100945,7 +100948,8 @@ var ELEMENT_LABELS = {
   shot: "Shot",
   act: "Act / Section",
   castlist: "Cast List",
-  lyrics: "Lyrics"
+  lyrics: "Lyrics",
+  outline: "Outline Text"
 };
 var REVISION_PRESETS = [
   { id: 1, name: "Blue", color: "#1f6fd6", page: "#cfe3fb", mark: "*" },
@@ -100966,6 +100970,33 @@ function uid(prefix = "") {
   counter = (counter + 1) % 46656;
   return prefix + Date.now().toString(36) + counter.toString(36).padStart(3, "0") + Math.floor(Math.random() * 46656).toString(36).padStart(3, "0");
 }
+var styleOf = (doc, e) => (e.custom ? doc.customElements.find((c) => c.name === e.custom && c.type === e.type)?.style : void 0) ?? doc.styles[e.type];
+var printed = /* @__PURE__ */ new WeakMap();
+function printing(elements) {
+  let hit = printed.get(elements);
+  if (!hit) printed.set(elements, hit = elements.some((e) => e.type === "outline") ? elements.filter((e) => e.type !== "outline") : elements);
+  return hit;
+}
+function outlineAfterDual(elements) {
+  if (!elements.some((e, i2) => e.type === "outline" && (e.dual || elements[i2 - 1]?.dual && elements.slice(i2).find((x2) => x2.type !== "outline")?.dual))) return elements;
+  const out = [];
+  let held = [];
+  elements.forEach((e) => {
+    if (e.type === "outline") {
+      const { dual: _, ...rest } = e;
+      if (out[out.length - 1]?.dual) held.push(rest);
+      else out.push(rest);
+      return;
+    }
+    const last = out[out.length - 1];
+    if (held.length && (!e.dual || last?.dual === "right" && e.dual === "left")) {
+      out.push(...held);
+      held = [];
+    }
+    out.push(e);
+  });
+  return [...out, ...held];
+}
 var textOf = (el2) => el2.runs.map((r) => r.text).join("");
 var liveTextOf = (el2) => el2.runs.filter((r) => r.change?.kind !== "del").map((r) => r.text).join("");
 function el(type, text = "", extra = {}) {
@@ -100983,7 +101014,8 @@ var screenplayStyles = () => ({
   shot: S(1.5, 7.5, 1, "action", "character", { caps: true }),
   act: S(1.5, 7.5, 2, "scene", "action", { caps: true, align: "center", underline: true }),
   castlist: S(1.5, 7.5, 0, "action", "action", { caps: true }),
-  lyrics: S(2.5, 6, 0, "lyrics", "dialogue", { italic: true })
+  lyrics: S(2.5, 6, 0, "lyrics", "dialogue", { italic: true }),
+  outline: S(1.5, 7.5, 1, "outline", "action")
 });
 var DEFAULT_TAG_CATEGORIES = [
   ["cast", "Cast Members", "#3b82f6"],
@@ -101028,6 +101060,7 @@ function newDocument(partial = {}) {
       visible: false
     },
     styles: screenplayStyles(),
+    customElements: [],
     page: {
       width: 8.5,
       height: 11,
@@ -101167,13 +101200,15 @@ function normalizeScene(v) {
 }
 function normalizeElements(v) {
   const seen = /* @__PURE__ */ new Set();
-  return (Array.isArray(v) ? v : []).filter(isRaw).map((e) => {
+  return outlineAfterDual((Array.isArray(v) ? v : []).filter(isRaw).map((e) => {
     const type = ELEMENT_TYPES.includes(e.type) ? e.type : "action";
     const id = typeof e.id === "string" && e.id && !seen.has(e.id) ? e.id : uid("e");
     seen.add(id);
     const out = { ...e, id, type, runs: normalizeRuns(e.runs) };
     if ("align" in out && !["left", "center", "right"].includes(out.align)) delete out.align;
     if ("dual" in out && out.dual !== "left" && out.dual !== "right") delete out.dual;
+    if ("outline" in out && (type !== "outline" || !OUTLINE_KINDS.includes(out.outline))) delete out.outline;
+    if ("custom" in out && (typeof out.custom !== "string" || !out.custom)) delete out.custom;
     if ("bookmark" in out && typeof out.bookmark !== "string") delete out.bookmark;
     if ("revDeleted" in out && !isNum(out.revDeleted)) delete out.revDeleted;
     if ("alts" in out) {
@@ -101196,7 +101231,7 @@ function normalizeElements(v) {
     if (type === "scene" || isRaw(e.scene)) out.scene = normalizeScene(e.scene);
     else delete out.scene;
     return out;
-  });
+  }));
 }
 function normalizeDocument(input) {
   if (!input || typeof input !== "object") throw new Error("This file is not a Goldenrod script.");
@@ -101220,8 +101255,8 @@ function normalizeDocument(input) {
     page.top = Math.min(1, page.height / 4);
     page.bottom = page.top;
   }
-  for (const t of ELEMENT_TYPES) {
-    const from = base.styles[t], s = settings(from, isRaw(raw.styles) ? raw.styles[t] : null);
+  const readStyle = (from, v) => {
+    const s = settings(from, v);
     if (s.right <= s.left || s.left < 0 || s.right > 50) {
       s.left = from.left;
       s.right = from.right;
@@ -101231,9 +101266,11 @@ function normalizeDocument(input) {
     if (!["left", "center", "right"].includes(s.align)) s.align = from.align;
     if (!ELEMENT_TYPES.includes(s.next)) s.next = from.next;
     if (!ELEMENT_TYPES.includes(s.tab)) s.tab = from.tab;
-    base.styles[t] = s;
-  }
+    return s;
+  };
+  for (const t of ELEMENT_TYPES) base.styles[t] = readStyle(base.styles[t], isRaw(raw.styles) ? raw.styles[t] : null);
   doc.styles = base.styles;
+  doc.customElements = (Array.isArray(raw.customElements) ? raw.customElements : []).filter(isRaw).filter((c) => typeof c.name === "string" && c.name && ELEMENT_TYPES.includes(c.type)).map((c) => ({ name: c.name, type: c.type, style: readStyle(base.styles[c.type], c.style) }));
   for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? rows(raw[k], shape2) : base[k];
   doc.snapshots = rows(raw.snapshots, { id: "", name: "", at: "" }).map((s) => ({ ...s, elements: normalizeElements(s.elements) }));
   doc.elements = normalizeElements(raw.elements);
@@ -101620,15 +101657,18 @@ function rangeLabel(a, b3) {
 }
 function resolveLocks(doc, elements) {
   const index = new Map(elements.map((e, i2) => [e.id, i2]));
+  const beside = /* @__PURE__ */ new Map();
+  if (elements !== doc.elements) for (let n = 0, k = 0; k < doc.elements.length; k++) if (doc.elements[k].type === "outline") beside.set(doc.elements[k].id, n);
+  else n++;
   const inside = (i2) => {
     const e = elements[i2], p = elements[i2 - 1];
     return !!e.dual && !!p?.dual && !(p.dual === "right" && e.dual === "left");
   };
   let last = { i: -1, offset: 0 };
   const pos = doc.lockedPages.map((l) => {
-    let i2 = index.get(l.elementId) ?? -1;
-    if (i2 < 0) return null;
-    let offset = Math.max(0, l.offset || 0);
+    let i2 = index.get(l.elementId) ?? beside.get(l.elementId) ?? -1;
+    if (i2 < 0 || i2 >= elements.length) return null;
+    let offset = beside.has(l.elementId) ? 0 : Math.max(0, l.offset || 0);
     const text = liveOf(elements[i2]).text;
     if (offset > text.length || offset > 0 && offset === text.length && !text.endsWith("\n")) {
       i2++;
@@ -101636,7 +101676,7 @@ function resolveLocks(doc, elements) {
     }
     if (i2 >= elements.length || i2 === 0 && offset === 0 || inside(i2) || offset > 0 && elements[i2].dual) return null;
     if (offset) {
-      const e = elements[i2], style = doc.styles[e.type];
+      const e = elements[i2], style = styleOf(doc, e);
       const from = last.i === i2 ? last.offset : 0;
       const lines = wrapped(e, columnsFor(style), !!style.caps, from, text.length, "");
       if (!lines.some((x2) => x2.from === offset)) offset = wordStart(text, offset);
@@ -101682,7 +101722,7 @@ function wordStart(text, offset) {
 var EPS = 1e-6;
 function layoutScript(doc, opts = {}) {
   const { page, styles: styles2, mores } = doc;
-  const elements = doc.elements;
+  const elements = printing(doc.elements);
   const cap2 = Math.max(1, Math.floor((page.height - page.top - page.bottom) * (page.linesPerInch || 6) + EPS));
   const locks = !opts.ignoreLocks && doc.lockedPages.length ? resolveLocks(doc, elements) : null;
   const autoContd = /* @__PURE__ */ new Set();
@@ -101692,7 +101732,7 @@ function layoutScript(doc, opts = {}) {
   let cue = null;
   let lastSpeaker = "";
   const pieceOf = (e, i2, side, speaker = lastSpeaker) => {
-    const style = styles2[e.type];
+    const style = styleOf(doc, e);
     const box = side ? dualColumns(doc, e.type, side) : null;
     let suffix = "";
     let text = liveOf(e).text;
@@ -101726,7 +101766,7 @@ function layoutScript(doc, opts = {}) {
   for (let i2 = 0; i2 < elements.length; ) {
     const e = elements[i2];
     const anchors = locks?.at.get(i2) ?? [];
-    const forced = i2 > 0 && !!(e.pageBreak || styles2[e.type].startsPage);
+    const forced = i2 > 0 && !!(e.pageBreak || styleOf(doc, e).startsPage);
     if (e.dual) {
       const sides = [[], []];
       const start = i2, speaker = lastSpeaker;
@@ -102111,6 +102151,11 @@ function layoutScript(doc, opts = {}) {
     });
   } else for (const p of pages) p.label = String(p.index + 1);
   for (const b3 of breaks) b3.label = pages[b3.pageIndex].label;
+  if (elements !== doc.elements) {
+    let near2 = pages.length - 1;
+    for (const e of [...doc.elements].reverse()) if (e.type === "outline") pageIndexOf.set(e.id, near2);
+    else near2 = pageIndexOf.get(e.id) ?? near2;
+  }
   const pageOf = /* @__PURE__ */ new Map();
   for (const [id, i2] of pageIndexOf) pageOf.set(id, pages[i2].label);
   const used = cap2 - pages[pages.length - 1].spare;
@@ -102221,6 +102266,9 @@ var nextLetters = (s) => s.endsWith("Z") ? (s.length > 1 ? nextLetters(s.slice(0
 function sceneEnd(elements, from) {
   let to = from + 1;
   while (to < elements.length && elements[to].type !== "scene" && elements[to].type !== "act") to++;
+  let tail = to;
+  while (tail - 1 > from && elements[tail - 1].type === "outline") tail--;
+  for (let i2 = tail; i2 < to; i2++) if (typeof elements[i2].outline === "number") return i2;
   return to;
 }
 function sceneRange(elements, sceneId) {
@@ -102282,6 +102330,7 @@ function sceneList(doc, layout) {
       for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase());
     }
     open.characters = [...cast];
+    open.lastElementIndex = Math.min(open.lastElementIndex, sceneEnd(doc.elements, open.firstElementIndex) - 1);
     open = null;
   };
   doc.elements.forEach((e, i2) => {
@@ -102642,7 +102691,7 @@ var SPEECH2 = /* @__PURE__ */ new Set(["dialogue", "parenthetical", "lyrics"]);
 function checkFormat(doc) {
   const issues = [];
   const add = (rule, severity, elementId, message, fixLabel, fix) => issues.push({ id: rule + ":" + elementId, rule, severity, elementId, message, ...fix ? { fixLabel, fix } : {} });
-  const els = doc.elements;
+  const els = printing(doc.elements);
   const text = els.map(liveTextOf);
   const filled = (i2, step) => {
     let j = i2 + step;
@@ -108784,8 +108833,16 @@ var TYPE_IN = {
   "singing": "lyrics",
   "act": "act",
   "act break": "act",
-  "sequence": "act"
+  "sequence": "act",
+  "outline 1": "outline",
+  "outline 2": "outline",
+  "outline 3": "outline",
+  "outline body": "outline",
+  "summary": "outline",
+  "note": "outline"
 };
+var OUTLINE_IN = { "outline 1": 1, "outline 2": 2, "outline 3": 3, "summary": "summary", "note": "note" };
+var outlineOut = (k) => typeof k === "number" ? `Outline ${k}` : k === "summary" ? "Summary" : k === "note" ? "Note" : "Outline Body";
 var TYPE_OUT = {
   general: "General",
   scene: "Scene Heading",
@@ -108797,7 +108854,8 @@ var TYPE_OUT = {
   shot: "Shot",
   act: "New Act",
   castlist: "Cast List",
-  lyrics: "Lyrics"
+  lyrics: "Lyrics",
+  outline: "Outline Body"
 };
 var isEndOfAct = (text) => /^\s*end\b/i.test(text);
 var joinParas = (n) => kids(n, "Paragraph").map((p) => kids(p, "Text").map((t) => t.text).join("")).join("\n");
@@ -108814,6 +108872,7 @@ function parseFdx(xml) {
     if (!name) return "action";
     const key = name.trim().toLowerCase();
     if (types2[key]) return types2[key];
+    if (/^outline\b/.test(key)) return "outline";
     if (/scene|slug/.test(key)) return "scene";
     if (/dialog/.test(key)) return "dialogue";
     if (/lyric|song/.test(key)) return "lyrics";
@@ -108827,20 +108886,31 @@ function parseFdx(xml) {
   }
   const pageSize = kid(kid(root, "PageLayout"), "PageSize");
   const width = num(pageSize?.attrs.Width, base.page.width);
+  const custom = /* @__PURE__ */ new Map();
+  const later = [];
   for (const s of settings2) {
     const name = (s.attrs.Type ?? "").trim().toLowerCase();
     const type = Object.hasOwn(TYPE_IN, name) ? TYPE_IN[name] : void 0;
-    if (!type || name === "end of act" || name === "singing") continue;
+    if (type === "outline" || name === "end of act" || name === "singing") continue;
+    const own = (s.attrs.Type ?? "").trim();
+    if (!own) continue;
+    if (type) styles2[type] = readStyle(s, styles2[type]);
+    else later.push(() => {
+      if (!custom.has(name)) custom.set(name, { name: own, type: typeOf(own), style: readStyle(s, styles2[typeOf(own)]) });
+    });
+  }
+  for (const f of later) f();
+  function readStyle(s, from) {
     const p = kid(s, "ParagraphSpec")?.attrs ?? {};
     const f = kid(s, "FontSpec")?.attrs.Style;
     const b3 = kid(s, "Behavior")?.attrs ?? {};
-    const st = { ...styles2[type] };
+    const st = { ...from };
     const right = num(p.RightIndent, st.right);
     st.left = num(p.LeftIndent, st.left);
     st.right = right <= 0 ? width + right : right;
     if (st.right <= st.left) {
-      st.left = styles2[type].left;
-      st.right = styles2[type].right;
+      st.left = from.left;
+      st.right = from.right;
     }
     st.spaceBefore = Math.max(0, Math.round(num(p.SpaceBefore, st.spaceBefore * 12) / 12 * 100) / 100);
     st.align = alignIn(p.Alignment) ?? st.align;
@@ -108855,7 +108925,7 @@ function parseFdx(xml) {
       st.underline = set.has("Underline");
     }
     if (b3.ReturnKey) st.next = typeOf(b3.ReturnKey);
-    styles2[type] = st;
+    return st;
   }
   const tagData = kid(root, "TagData");
   const tagCategories = [];
@@ -108907,8 +108977,7 @@ function parseFdx(xml) {
     notes.push(note);
     return note;
   };
-  const readText = (t, type) => {
-    const s = styles2[type];
+  const readText = (t, s) => {
     const set = new Set((t.attrs.Style ?? "").split("+"));
     const run2 = { text: set.has("AllCaps") && !s.caps ? t.text.toUpperCase() : t.text };
     if (set.has("Bold") && !s.bold) run2.b = true;
@@ -108930,13 +108999,17 @@ function parseFdx(xml) {
   const elements = [];
   const readParagraph = (p, inside, paired = false) => {
     const type = typeOf(p.attrs.Type);
+    const name = (p.attrs.Type ?? "").trim(), key = name.toLowerCase();
+    let own = custom.get(key);
+    if (!own && name && !Object.hasOwn(TYPE_IN, key) && type !== "outline") custom.set(key, own = { name, type, style: { ...styles2[type] } });
+    const look = own?.style ?? styles2[type];
     const runs = [];
     const objects = [];
     const anchored = [];
     let at2 = 0;
     for (const k of p.kids) {
       if (k.tag === "Text") {
-        const r = readText(k, type);
+        const r = readText(k, look);
         if (r.text) {
           runs.push(r);
           at2 += r.text.length;
@@ -108970,8 +109043,10 @@ function parseFdx(xml) {
     }
     const e = elRuns(type, marked);
     const align = alignIn(p.attrs.Alignment);
-    if (align && align !== styles2[type].align) e.align = align;
-    if (yes(p.attrs.StartsNewPage) && !styles2[type].startsPage) e.pageBreak = true;
+    if (align && align !== look.align) e.align = align;
+    if (yes(p.attrs.StartsNewPage) && !look.startsPage) e.pageBreak = true;
+    if (own) e.custom = own.name;
+    if (type === "outline" && OUTLINE_IN[key]) e.outline = OUTLINE_IN[key];
     if (p.attrs.Bookmark) e.bookmark = p.attrs.Bookmark;
     const props = kid(p, "SceneProperties");
     if (type === "scene") {
@@ -108998,7 +109073,7 @@ function parseFdx(xml) {
     }
     const altNode = kid(p, "Alts");
     if (altNode) {
-      const list2 = kids(altNode, "AltId").map((a) => alts.get(a.text.trim() || a.attrs.Id || "")).filter((a) => !!a).map((ps) => ps.flatMap((q, i2) => [...i2 ? [{ text: "\n" }] : [], ...kids(q, "Text").map((t) => readText(t, type))]).filter((r) => r.text));
+      const list2 = kids(altNode, "AltId").map((a) => alts.get(a.text.trim() || a.attrs.Id || "")).filter((a) => !!a).map((ps) => ps.flatMap((q, i2) => [...i2 ? [{ text: "\n" }] : [], ...kids(q, "Text").map((t) => readText(t, look))]).filter((r) => r.text));
       if (list2.length) {
         let index = parseInt(altNode.attrs.Current ?? "-1", 10);
         const text = joinText(e.runs);
@@ -109044,6 +109119,8 @@ function parseFdx(xml) {
     return out;
   };
   elements.push(...readList(content, false));
+  const ordered = outlineAfterDual(elements);
+  if (ordered !== elements) elements.splice(0, elements.length, ...ordered);
   let open = null;
   let spoke = /* @__PURE__ */ new Set();
   const close = () => {
@@ -109276,6 +109353,7 @@ function parseFdx(xml) {
   const doc = importedDocument({
     elements,
     styles: styles2,
+    customElements: [...custom.values()],
     page,
     header,
     footer,
@@ -109388,14 +109466,15 @@ function serializeFdx(doc) {
   })}>
 ${paras(n2.text)}
 </ScriptNote>`;
+  const customs = doc.customElements.map((c) => c.name);
   let position = 0;
   const startOf = /* @__PURE__ */ new Map();
   const deleted = [];
   const paragraph = (e, inside, paired2 = false) => {
-    const s = doc.styles[e.type];
+    const s = styleOf(doc, e);
     const runs = liveRuns(e).map((r2) => ({ ...r2, text: stripIllegal(r2.text) })).filter((r2) => r2.text);
     const plain = joinText(runs);
-    const type = e.type === "act" && isEndOfAct(plain) ? "End of Act" : TYPE_OUT[e.type];
+    const type = e.custom && customs.includes(e.custom) ? e.custom : e.type === "outline" ? outlineOut(e.outline) : e.type === "act" && isEndOfAct(plain) ? "End of Act" : TYPE_OUT[e.type];
     out.push(`<Paragraph${attrs({
       Type: type,
       Number: e.type === "scene" && e.scene?.number ? e.scene.number : void 0,
@@ -109507,9 +109586,16 @@ ${paras(doc.watermark.text)}
   })}>
 <PageSize${attrs({ Height: p.height.toFixed(2), Width: p.width.toFixed(2) })}/>
 </PageLayout>`);
-  const settings2 = Object.keys(TYPE_OUT).flatMap((t) => t === "act" ? [["New Act", t], ["End of Act", t]] : [[TYPE_OUT[t], t]]);
-  settings2.forEach(([name, t], i2) => {
-    const s = doc.styles[t];
+  const kinds = [...new Set(doc.elements.filter((e) => e.type === "outline").map((e) => outlineOut(e.outline)))];
+  const settings2 = [
+    ...PRINTED_TYPES.flatMap((t) => {
+      const row = (name) => [name, t, doc.styles[t], t === "lyrics" ? "Dialogue" : t === "act" ? "General" : name];
+      return t === "act" ? [row("New Act"), row("End of Act")] : [row(TYPE_OUT[t])];
+    }),
+    ...doc.customElements.map((c) => [c.name, c.type, c.style, TYPE_OUT[c.type]]),
+    ...kinds.map((k) => [k, "outline", doc.styles.outline, "General"])
+  ];
+  settings2.forEach(([name, , s, as], i2) => {
     out.push(
       `<ElementSettings${attrs({ Type: name })}>`,
       `<FontSpec${attrs({ AdornmentStyle: 0, Background: "#FFFFFFFFFFFF", Color: "#000000000000", Font: FONT, RevisionID: 0, Size: 12, Style: styleNames({ text: "" }, s) })}/>`,
@@ -109523,7 +109609,7 @@ ${paras(doc.watermark.text)}
         Spacing: s.lineSpacing ?? 1,
         StartsNewPage: yn(s.startsPage)
       })}/>`,
-      `<Behavior${attrs({ PaginateAs: t === "lyrics" ? "Dialogue" : t === "act" ? "General" : name, ReturnKey: TYPE_OUT[s.next], Shortcut: i2 < 10 ? i2 : "" })}/>`,
+      `<Behavior${attrs({ PaginateAs: as, ReturnKey: TYPE_OUT[s.next], Shortcut: i2 < 10 ? i2 : "" })}/>`,
       "</ElementSettings>"
     );
   });
@@ -109891,12 +109977,13 @@ function serializeDocx(doc) {
     return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}${text(r.text)}</w:r>`;
   };
   const element = (e, cell = false, opens = false) => {
-    const s = doc.styles[e.type];
+    const s = styleOf(doc, e);
+    const own = e.custom ? doc.customElements.findIndex((c) => c.name === e.custom && c.type === e.type) : -1;
     const n = !cell && e.type === "scene" && doc.numbering.enabled ? e.scene?.number : "";
     const left = twips(s.left - marginLeft), right = twips(p.width - marginRight - s.right);
     const ind = cell ? `<w:ind w:left="${twips(e.type === "character" ? 0.9 : e.type === "parenthetical" ? 0.4 : 0)}" w:right="100"/>` : n ? `<w:ind w:left="${left}" w:right="${right}" w:hanging="720"/>` : "";
     const props = [
-      `<w:pStyle w:val="${styleId(e.type)}"/>`,
+      `<w:pStyle w:val="${own < 0 ? styleId(e.type) : `Custom${own + 1}`}"/>`,
       (e.pageBreak || opens) && !cell && "<w:pageBreakBefore/>",
       n && `<w:tabs><w:tab w:val="left" w:pos="${left}"/></w:tabs>`,
       ind,
@@ -109910,13 +109997,12 @@ function serializeDocx(doc) {
   const cover = title2.map((l) => `<w:p><w:pPr><w:pStyle w:val="${l.field ? "TitlePage" + l.field : "Normal"}"/><w:jc w:val="${l.align}"/></w:pPr>${l.text ? `<w:r>${text(l.text)}</w:r>` : ""}</w:p>`).join("") + (title2.length && doc.elements[0]?.dual ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : "");
   const blocks = blocksOf(doc.elements).map((b3, i2, all) => b3.kind === "single" ? element(b3.left[0], false, i2 === 0 && title2.length > 0) : `<w:tbl><w:tblPr><w:tblW w:w="${twips(6)}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="${twips(3)}"/><w:gridCol w:w="${twips(3)}"/></w:tblGrid><w:tr>${cellOf(b3.left)}${cellOf(b3.right)}</w:tr></w:tbl>` + (all[i2 + 1]?.kind === "dual" || i2 === all.length - 1 ? "<w:p/>" : ""));
   const document2 = `${HEAD}<w:document ${W}><w:body>${cover}${blocks.join("")}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:pgSz w:w="${twips(p.width)}" w:h="${twips(p.height)}"/><w:pgMar w:top="${twips(p.top)}" w:right="${twips(marginRight)}" w:bottom="${twips(p.bottom)}" w:left="${twips(marginLeft)}" w:header="${twips(p.header)}" w:footer="${twips(p.footer)}" w:gutter="0"/>${title2.length ? '<w:pgNumType w:start="0"/>' : ""}<w:titlePg/></w:sectPr></w:body></w:document>`;
-  const style = (t) => {
-    const s = doc.styles[t];
+  const style = (t, s = doc.styles[t], id = styleId(t), name = styleName(t)) => {
     const keep = t === "scene" || t === "character" || t === "parenthetical" ? "<w:keepNext/>" : "";
     const r = [s.bold && "<w:b/>", s.italic && "<w:i/>", s.caps && "<w:caps/>", s.underline && '<w:u w:val="single"/>'].filter(Boolean).join("");
-    return `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${styleId(t)}"><w:name w:val="${xmlAttr(styleName(t))}"/><w:basedOn w:val="Normal"/><w:next w:val="${styleId(s.next)}"/><w:qFormat/><w:pPr>${keep}<w:keepLines/>${s.startsPage ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="${Math.round(s.spaceBefore * 240)}" w:line="${Math.round((s.lineSpacing ?? 1) * 240)}" w:lineRule="${(s.lineSpacing ?? 1) === 1 ? "exact" : "auto"}"/><w:ind w:left="${twips(s.left - marginLeft)}" w:right="${twips(p.width - marginRight - s.right)}"/><w:jc w:val="${s.align}"/>${t === "scene" ? '<w:outlineLvl w:val="0"/>' : ""}</w:pPr>${r ? `<w:rPr>${r}</w:rPr>` : ""}</w:style>`;
+    return `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${id}"><w:name w:val="${xmlAttr(name)}"/><w:basedOn w:val="Normal"/><w:next w:val="${styleId(s.next)}"/><w:qFormat/><w:pPr>${keep}<w:keepLines/>${s.startsPage ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="${Math.round(s.spaceBefore * 240)}" w:line="${Math.round((s.lineSpacing ?? 1) * 240)}" w:lineRule="${(s.lineSpacing ?? 1) === 1 ? "exact" : "auto"}"/><w:ind w:left="${twips(s.left - marginLeft)}" w:right="${twips(p.width - marginRight - s.right)}"/><w:jc w:val="${s.align}"/>${t === "scene" ? '<w:outlineLvl w:val="0"/>' : ""}</w:pPr>${r ? `<w:rPr>${r}</w:rPr>` : ""}</w:style>`;
   };
-  const styles2 = `${HEAD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New" w:eastAsia="Courier New"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="right"/></w:pPr></w:style><w:style w:type="character" w:customStyle="1" w:styleId="SceneNumber"><w:name w:val="Scene Number"/></w:style>` + fields.map((f) => `<w:style w:type="paragraph" w:customStyle="1" w:styleId="TitlePage${f}"><w:name w:val="Title Page ${f}"/><w:basedOn w:val="Normal"/></w:style>`).join("") + ELEMENT_TYPES.map(style).join("") + "</w:styles>";
+  const styles2 = `${HEAD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New" w:eastAsia="Courier New"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="right"/></w:pPr></w:style><w:style w:type="character" w:customStyle="1" w:styleId="SceneNumber"><w:name w:val="Scene Number"/></w:style>` + fields.map((f) => `<w:style w:type="paragraph" w:customStyle="1" w:styleId="TitlePage${f}"><w:name w:val="Title Page ${f}"/><w:basedOn w:val="Normal"/></w:style>`).join("") + PRINTED_TYPES.map((t) => style(t)).join("") + doc.customElements.map((c, i2) => style(c.type, c.style, `Custom${i2 + 1}`, c.name)).join("") + "</w:styles>";
   const header = `${HEAD}<w:hdr ${W}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>.</w:t></w:r></w:p></w:hdr>`;
   const fonts = `${HEAD}<w:fonts ${W}><w:font w:name="Courier New"><w:altName w:val="Courier Prime"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font></w:fonts>`;
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -110163,6 +110249,8 @@ var KEY_LINE = /^([A-Za-z][A-Za-z ]{0,30}):[ \t]*(.*)$/;
 var SCENE_NUMBER = /(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/;
 var NOTE_OPEN = "\uE000";
 var NOTE_CLOSE = "\uE001";
+var OUTLINE_MARK = /^([ \t]*(?:#{1,3}|=).*?)[ \t]*\/\* outline(?: (body|summary|note|more))? \*\/[ \t]*$/gm;
+var OUTLINE_LINE = /^(#{1,3}|=)\s*(.*)\uE002(\w*)$/;
 var looksLikeFountain = (text) => {
   const head = text.replace(/^\uFEFF/, "").trimStart().split("\n")[0] ?? "";
   const key = head.match(KEY_LINE);
@@ -110186,7 +110274,7 @@ function replaceSpans(text, open, close, fn) {
   return out + text.slice(from);
 }
 function parseFountain(source) {
-  let text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/[\uE000\uE001\u0000]/g, "");
+  let text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/[\uE000-\uE002\u0000]/g, "");
   const title2 = { title: "", credit: "", author: "", basedOn: "", draft: "", date: "", contact: "", copyright: "", notes: "", visible: false };
   const top = text.replace(/^(?:[ \t]*\n)+/, "");
   const block = top.split(/\n[ \t]*\n/)[0];
@@ -110209,6 +110297,7 @@ function parseFountain(source) {
     text = top.slice(block.length);
   }
   const noteTexts = [];
+  text = text.replace(OUTLINE_MARK, (_m, line, kind = "") => `${line}\uE002${kind}`);
   text = replaceSpans(text, "/*", "*/", (_body, all) => all.includes("\n") ? "\n" : "");
   text = replaceSpans(text, "[[", "]]", (body, m) => {
     if (/\n\n/.test(body)) return m;
@@ -110300,6 +110389,22 @@ function parseFountain(source) {
     const line = lines[i2];
     const trimmed = line.trim();
     if (!trimmed) {
+      i2++;
+      continue;
+    }
+    const outlined = trimmed.match(OUTLINE_LINE);
+    if (outlined) {
+      const [, sign, words, kind] = outlined, last = elements[elements.length - 1];
+      const runs = trimRuns(inline(words));
+      if (kind === "more" && last?.type === "outline") last.runs = joinRuns([last.runs, runs]);
+      else {
+        const e = elRuns("outline", runs, sign !== "=" ? { outline: sign.length } : kind === "summary" || kind === "note" ? { outline: kind } : {});
+        if (bookmark) {
+          e.bookmark = bookmark;
+          bookmark = "";
+        }
+        elements.push(e);
+      }
       i2++;
       continue;
     }
@@ -110397,7 +110502,7 @@ function parseFountain(source) {
       };
       while (i2 < lines.length && (lines[i2].trim() || /^ {2,}$/.test(lines[i2]) && i2 + 1 < lines.length && lines[i2 + 1].trim())) {
         const raw = lines[i2].trim(), plain = bareOf(raw).trim();
-        if (/^={3,}$/.test(plain)) break;
+        if (/^={3,}$/.test(plain) || OUTLINE_LINE.test(raw)) break;
         if (raw && !plain) {
           const bodies = [...raw.matchAll(/\uE000(\d+)\uE001/g)].map((m) => noteTexts[+m[1]]);
           if (bodies.every((b3) => !b3)) flush();
@@ -110456,7 +110561,7 @@ function parseFountain(source) {
     for (let k = i2; !isBlank(i2); i2++) {
       let s = lines[i2];
       const t = s.trim(), b3 = bareOf(t).trim();
-      if (i2 > k && (/^[~>]/.test(b3) || /^={3,}$/.test(b3) || /^#{1,6}\s/.test(b3) || /^=\s/.test(b3))) break;
+      if (i2 > k && (b3.includes("\uE002") || /^[~>]/.test(b3) || /^={3,}$/.test(b3) || /^#{1,6}\s/.test(b3) || /^=\s/.test(b3))) break;
       if (t[0] === "!") s = s.replace("!", "");
       rows2.push(inline(s.trimEnd()));
     }
@@ -110564,6 +110669,14 @@ function serializeFountain(doc) {
         }
         return;
       }
+      case "outline": {
+        lead();
+        inBlock = false;
+        const kind = e.outline, rows2 = splitLines(runs).map((l) => writeInline(trimRuns(l), noteOut));
+        rows2.forEach((row, i2) => out.push(`${!i2 && typeof kind === "number" ? "#".repeat(kind) : "="} ${row}${row && " "}/* outline${i2 ? " more" : typeof kind === "number" ? "" : ` ${kind ?? "body"}`} */`));
+        out.push("");
+        return;
+      }
       case "character": {
         lead();
         const s = one(runs);
@@ -110616,7 +110729,7 @@ function serializeFountain(doc) {
         lead();
         inBlock = false;
         const rows2 = splitLines(runs).filter((r) => joinText(r).trim());
-        const centered = (e.align ?? doc.styles[e.type].align) === "center";
+        const centered = (e.align ?? styleOf(doc, e).align) === "center";
         rows2.forEach((r, i2) => {
           if (centered) {
             out.push(`> ${writeInline(trimRuns(r), noteOut)} <`);
@@ -110657,9 +110770,21 @@ function serializeHtml(doc) {
       return `<h2 class="scene" id="scene-${++scene2}"${align}>${n}${body2}</h2>`;
     }
     if (e.type === "act") return `<h1 class="act"${align}>${body2}</h1>`;
+    if (e.custom) {
+      const s = styleOf(doc, e), b3 = doc.styles[e.type];
+      const css = [
+        `text-align:${e.align ?? s.align}`,
+        s.caps !== b3.caps && `text-transform:${s.caps ? "uppercase" : "none"}`,
+        s.bold !== b3.bold && `font-weight:${s.bold ? 700 : 400}`,
+        s.italic !== b3.italic && `font-style:${s.italic ? "italic" : "normal"}`,
+        s.underline !== b3.underline && `text-decoration:${s.underline ? "underline" : "none"}`
+      ].filter(Boolean).join(";");
+      return `<p class="${e.type}" style="${css}">${body2}</p>`;
+    }
     return `<p class="${e.type}"${align}>${body2}</p>`;
   };
-  const styles2 = Object.entries(doc.styles).map(([t, s]) => {
+  const styles2 = PRINTED_TYPES.map((t) => {
+    const s = doc.styles[t];
     const css = [s.caps && "text-transform:uppercase", s.bold && "font-weight:700", s.italic && "font-style:italic", s.underline && "text-decoration:underline"].filter(Boolean).join(";");
     return css ? `.${t}{${css}}` : "";
   }).join("");
@@ -110990,13 +111115,13 @@ function serializeRtf(doc) {
     const f = `${r.b ? "\\b" : ""}${r.i ? "\\i" : ""}${r.u ? "\\ul" : ""}${r.s ? "\\strike" : ""}${c ? `\\cf${c}` : ""}${h ? `\\chshdng0\\chcbpat${h}\\cb${h}` : ""}`;
     return f ? `{${f} ${rtfText(r.text)}}` : rtfText(r.text);
   };
-  const index = (t) => ELEMENT_TYPES.indexOf(t) + 1;
+  const index = (t) => PRINTED_TYPES.indexOf(t) + 1;
   const body = [];
   const title2 = titleToLines(doc.titlePage);
   title2.forEach((l) => body.push(`{\\pard\\plain\\q${l.align === "center" ? "c" : l.align === "right" ? "r" : "l"}${exact()}\\f0\\fs24 ${rtfText(l.text)}\\par}`));
   if (title2.length) body.push("\\sect\\sectd\\pgnrestart\\pgnstarts1\\titlepg");
   const element = (e, cell) => {
-    const s = doc.styles[e.type];
+    const s = styleOf(doc, e);
     const place = cell ? `\\ql\\intbl\\li${twips2(cell.left)}\\ri${twips2(cell.right)}\\sb${e.type === "character" ? 240 : 0}${exact()}` : paragraph(s, e.align);
     const keep = e.type === "scene" || e.type === "character" || e.type === "parenthetical" ? "\\keepn" : "";
     const n = !cell && e.type === "scene" && doc.numbering.enabled ? e.scene?.number ?? "" : "";
@@ -111020,7 +111145,7 @@ ${cell(right)}\\row}`);
       i2++;
     }
   }
-  const sheet = ELEMENT_TYPES.map((t) => `{\\s${index(t)}${paragraph(doc.styles[t])}\\f0\\fs24${character(doc.styles[t])}\\snext${index(doc.styles[t].next)} ${rtfText(ELEMENT_LABELS[t])};}`).join("\n");
+  const sheet = PRINTED_TYPES.map((t) => `{\\s${index(t)}${paragraph(doc.styles[t])}\\f0\\fs24${character(doc.styles[t])}\\snext${index(doc.styles[t].next)} ${rtfText(ELEMENT_LABELS[t])};}`).join("\n");
   const table = colors.map((c) => `\\red${parseInt(c.slice(0, 2), 16)}\\green${parseInt(c.slice(2, 4), 16)}\\blue${parseInt(c.slice(4, 6), 16)};`).join("");
   return `{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1
 {\\fonttbl{\\f0\\fmodern\\fcharset0 Courier New{\\*\\falt Courier Prime};}}
@@ -111138,20 +111263,20 @@ function layoutElement(e, st, from) {
 function serializeText(doc) {
   const out = [];
   const numbered = doc.numbering.enabled && doc.elements.some((e) => e.scene?.number);
-  const from = Math.max(0, Math.round(Math.min(...Object.values(doc.styles).map((s) => s.left)) * 10)) - (numbered ? 8 : 0);
+  const from = Math.max(0, Math.round(Math.min(...PRINTED_TYPES.map((t) => doc.styles[t].left)) * 10)) - (numbered ? 8 : 0);
   const title2 = titleToLines(doc.titlePage);
   if (title2.length) {
     for (const l of title2) out.push(setLine(l.text, 0, 60, l.align).trimEnd());
     out.push("\f");
   }
-  const styleGap = (e) => Math.round(doc.styles[e.type].spaceBefore);
+  const styleGap = (e) => Math.round(styleOf(doc, e).spaceBefore);
   let first = true;
   const space = (e) => {
     if (first) {
       first = false;
       return;
     }
-    if (e.pageBreak || doc.styles[e.type].startsPage) {
+    if (e.pageBreak || styleOf(doc, e).startsPage) {
       out.push("\f");
       return;
     }
@@ -111160,7 +111285,7 @@ function serializeText(doc) {
   for (const b3 of blocksOf(doc.elements)) {
     if (b3.kind === "single" || !b3.left.length || !b3.right.length) {
       for (const e of [...b3.left, ...b3.right]) {
-        const rows2 = layoutElement(e, doc.styles[e.type], from);
+        const rows2 = layoutElement(e, styleOf(doc, e), from);
         space(e);
         const n = e.type === "scene" && numbered ? e.scene?.number : "";
         if (n && rows2.length) {
@@ -111176,7 +111301,7 @@ function serializeText(doc) {
     const start = Math.round(doc.styles.action.left * 10) - from;
     const column = (list) => list.flatMap((e) => {
       const inset = e.type === "character" ? 9 : e.type === "parenthetical" ? 4 : 0;
-      return wrap(liveRuns(e), 28 - inset).map((r2) => " ".repeat(inset) + caps(joinText(r2), doc.styles[e.type]).trimEnd());
+      return wrap(liveRuns(e), 28 - inset).map((r2) => " ".repeat(inset) + caps(joinText(r2), styleOf(doc, e)).trimEnd());
     });
     const l = column(b3.left), r = column(b3.right);
     for (let i2 = 0; i2 < Math.max(l.length, r.length); i2++) out.push((" ".repeat(start) + (l[i2] ?? "").padEnd(32) + (r[i2] ?? "")).trimEnd());
@@ -111185,12 +111310,13 @@ function serializeText(doc) {
 }
 
 // src/core/formats/index.ts
-function exportFile(doc, format) {
+function exportFile(full, format) {
+  const doc = { ...full, elements: printing(full.elements) };
   switch (format) {
     case "fdx":
-      return serializeFdx(doc);
+      return serializeFdx(full);
     case "fountain":
-      return serializeFountain(doc);
+      return serializeFountain(full);
     case "txt":
       return serializeText(doc);
     case "docx":
@@ -111342,6 +111468,7 @@ function speechesOf(elements) {
   const out = [];
   let cur = null;
   elements.forEach((e, index) => {
+    if (e.type === "outline") return;
     if (e.type === "character") {
       const name = characterName(liveTextOf(e));
       cur = name ? { name, cue: e, index, text: "", words: 0, parentheticals: [], dual: !!e.dual } : null;
@@ -111415,7 +111542,7 @@ var title = (doc) => doc.titlePage.title || doc.title;
 var sum = (a) => a.reduce((x2, y) => x2 + y, 0);
 var pct = (n, of) => of ? Math.round(n / of * 100) + "%" : "0%";
 var plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-var pageCount = (doc, layout) => doc.elements.some((e) => liveTextOf(e).trim()) ? layout.pages.length : 0;
+var pageCount = (doc, layout) => printing(doc.elements).some((e) => liveTextOf(e).trim()) ? layout.pages.length : 0;
 function sceneReport(doc, layout = layoutScript(doc), opts = {}) {
   const scenes2 = analyzeScenes(doc, layout);
   const live = scenes2.filter((s) => !s.omitted);
@@ -111754,7 +111881,7 @@ function statistics(doc, layout = layoutScript(doc)) {
   const byType = /* @__PURE__ */ new Map();
   const words = { dialogue: 0, action: 0, all: 0 };
   let elements = 0;
-  for (const e of doc.elements) {
+  for (const e of printing(doc.elements)) {
     const t = liveTextOf(e);
     if (!t.trim()) continue;
     elements++;
@@ -112569,7 +112696,7 @@ var target = (p, ext) => {
 };
 var view = (doc, i2) => {
   const e = doc.elements[i2];
-  return { id: e.id, type: e.type, text: liveTextOf(e), ...e.scene?.number ? { number: e.scene.number } : {}, ...e.dual ? { dual: e.dual } : {} };
+  return { id: e.id, type: e.type, ...typeof e.outline === "number" ? { level: e.outline } : {}, ...e.custom ? { name: e.custom } : {}, text: liveTextOf(e), ...e.scene?.number ? { number: e.scene.number } : {}, ...e.dual ? { dual: e.dual } : {} };
 };
 var at = (doc, id) => {
   const i2 = doc.elements.findIndex((e) => e.id === id);
@@ -112585,12 +112712,14 @@ var sceneOf = (doc, id) => {
 var CAPS = /* @__PURE__ */ new Set(["scene", "character", "transition", "shot", "act"]);
 var make = (x2) => {
   if (!ELEMENT_TYPES.includes(x2?.type) || typeof x2.text !== "string") throw new Error(`Each element needs a type (${ELEMENT_TYPES.join(", ")}) and text.`);
-  return el(x2.type, CAPS.has(x2.type) ? x2.text.toUpperCase() : x2.text, x2.type === "scene" ? { scene: {} } : {});
+  const level = x2.type === "outline" && [1, 2, 3].includes(x2.level) ? { outline: x2.level } : {};
+  return el(x2.type, CAPS.has(x2.type) ? x2.text.toUpperCase() : x2.text, x2.type === "scene" ? { scene: {} } : level);
 };
+var LEVEL = { type: "integer", minimum: 1, maximum: 3, description: "Heading level, for outline elements only. Outline text is written among the lines of the script and never prints." };
 var ELEMENTS = { type: "array", description: "Elements in reading order.", items: {
   type: "object",
   required: ["type", "text"],
-  properties: { type: { type: "string", enum: ELEMENT_TYPES }, text: { type: "string" } }
+  properties: { type: { type: "string", enum: ELEMENT_TYPES }, text: { type: "string" }, level: LEVEL }
 } };
 var REPORTS = {
   scene: sceneReport,
@@ -112716,13 +112845,13 @@ var TOOLS = [
   {
     name: "update_element",
     description: "Replace the text and/or type of one element. Inline formatting on it is reset when the text changes.",
-    props: { ...SCRIPT, id: str2("Element id"), text: str2("New text"), type: { type: "string", enum: ELEMENT_TYPES } },
+    props: { ...SCRIPT, id: str2("Element id"), text: str2("New text"), type: { type: "string", enum: ELEMENT_TYPES }, level: LEVEL },
     required: ["id"],
     run: (a) => edit(a, (d) => {
       const i2 = at(d, a.id);
       const old = d.elements[i2];
-      const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old) });
-      const e = { ...old, type: m.type, runs: a.text === void 0 ? old.runs : m.runs, ...a.text !== void 0 && old.alts ? { alts: old.alts.map((x2, j) => j === (old.altIndex ?? 0) ? m.runs : x2) } : {}, ...m.type === "scene" ? { scene: old.scene ?? {} } : {} };
+      const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old), level: a.level ?? (a.type && a.type !== old.type ? void 0 : old.outline) });
+      const e = { ...old, type: m.type, outline: m.outline ?? (m.type === old.type && a.level === void 0 ? old.outline : void 0), custom: m.type === old.type ? old.custom : void 0, runs: a.text === void 0 ? old.runs : m.runs, ...a.text !== void 0 && old.alts ? { alts: old.alts.map((x2, j) => j === (old.altIndex ?? 0) ? m.runs : x2) } : {}, ...m.type === "scene" ? { scene: old.scene ?? {} } : {} };
       return { doc: { ...d, elements: d.elements.map((x2, j) => j === i2 ? e : x2) }, result: { id: e.id } };
     })
   },

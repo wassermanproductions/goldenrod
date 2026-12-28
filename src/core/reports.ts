@@ -1,6 +1,6 @@
 /** Production and writing reports. Every report is a plain table the UI, print and CSV export share. */
 import { formatEighths as eighthsLabel, layoutScript, sceneLengths, type Layout } from './layout'
-import { liveTextOf, type ScriptDocument, type ScriptElement } from './model'
+import { printing, liveTextOf, type ScriptDocument, type ScriptElement } from './model'
 import { sceneEnd } from './numbering'
 import { characterName, parseHeading, type ParsedHeading } from './smart'
 
@@ -68,6 +68,7 @@ export function speechesOf(elements: ScriptElement[]): Speech[] {
   const out: Speech[] = []
   let cur: Speech | null = null
   elements.forEach((e, index) => {
+    if (e.type === 'outline') return
     if (e.type === 'character') {
       const name = characterName(liveTextOf(e))
       cur = name ? { name, cue: e, index, text: '', words: 0, parentheticals: [], dual: !!e.dual } : null
@@ -130,7 +131,7 @@ const title = (doc: ScriptDocument) => doc.titlePage.title || doc.title
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const pct = (n: number, of: number) => of ? Math.round(n / of * 100) + '%' : '0%'
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-const pageCount = (doc: ScriptDocument, layout: Layout) => doc.elements.some(e => liveTextOf(e).trim()) ? layout.pages.length : 0
+const pageCount = (doc: ScriptDocument, layout: Layout) => printing(doc.elements).some(e => liveTextOf(e).trim()) ? layout.pages.length : 0
 
 export interface SceneReportOptions { /** Add card color, title and arc beats. */ cards?: boolean }
 export function sceneReport(doc: ScriptDocument, layout: Layout = layoutScript(doc), opts: SceneReportOptions = {}): Report {
@@ -388,7 +389,7 @@ export function statistics(doc: ScriptDocument, layout: Layout = layoutScript(do
   const byType = new Map<string, number>()
   const words = { dialogue: 0, action: 0, all: 0 }
   let elements = 0
-  for (const e of doc.elements) {
+  for (const e of printing(doc.elements)) {
     const t = liveTextOf(e)
     if (!t.trim()) continue
     elements++

@@ -1,8 +1,8 @@
 /** The .fdx interchange format: XML, one <Paragraph> per script element. */
 import { XMLParser } from 'fast-xml-parser'
 import {
-  DEFAULT_TAG_CATEGORIES, REVISION_PRESETS, newDocument, uid,
-  type Beat, type CharacterProfile, type ElementStyle, type ElementType, type HeaderFooter, type OutlineItem,
+  DEFAULT_TAG_CATEGORIES, PRINTED_TYPES, REVISION_PRESETS, newDocument, outlineAfterDual, styleOf, uid,
+  type Beat, type CharacterProfile, type CustomElement, type ElementStyle, type ElementType, type HeaderFooter, type OutlineItem, type OutlineKind,
   type Run, type SceneProps, type ScriptDocument, type ScriptElement, type ScriptNote, type Tag, type TagCategory,
 } from '../model'
 import { formatEighths, layoutScript, sceneLengths } from '../layout'
@@ -108,10 +108,13 @@ const TYPE_IN: Record<string, ElementType> = {
   'general': 'general', 'scene heading': 'scene', 'action': 'action', 'character': 'character', 'parenthetical': 'parenthetical',
   'dialogue': 'dialogue', 'transition': 'transition', 'shot': 'shot', 'cast list': 'castlist', 'new act': 'act', 'end of act': 'act',
   'lyrics': 'lyrics', 'singing': 'lyrics', 'act': 'act', 'act break': 'act', 'sequence': 'act',
+  'outline 1': 'outline', 'outline 2': 'outline', 'outline 3': 'outline', 'outline body': 'outline', 'summary': 'outline', 'note': 'outline',
 }
+const OUTLINE_IN: Record<string, OutlineKind> = { 'outline 1': 1, 'outline 2': 2, 'outline 3': 3, 'summary': 'summary', 'note': 'note' }
+const outlineOut = (k: OutlineKind | undefined): string => typeof k === 'number' ? `Outline ${k}` : k === 'summary' ? 'Summary' : k === 'note' ? 'Note' : 'Outline Body'
 const TYPE_OUT: Record<ElementType, string> = {
   general: 'General', scene: 'Scene Heading', action: 'Action', character: 'Character', parenthetical: 'Parenthetical',
-  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', castlist: 'Cast List', lyrics: 'Lyrics',
+  dialogue: 'Dialogue', transition: 'Transition', shot: 'Shot', act: 'New Act', castlist: 'Cast List', lyrics: 'Lyrics', outline: 'Outline Body',
 }
 const isEndOfAct = (text: string) => /^\s*end\b/i.test(text)
 
@@ -136,6 +139,7 @@ export function parseFdx(xml: string): ScriptDocument {
     if (!name) return 'action'
     const key = name.trim().toLowerCase()
     if (types[key]) return types[key]
+    if (/^outline\b/.test(key)) return 'outline'
     if (/scene|slug/.test(key)) return 'scene'
     if (/dialog/.test(key)) return 'dialogue'
     if (/lyric|song/.test(key)) return 'lyrics'
@@ -149,19 +153,29 @@ export function parseFdx(xml: string): ScriptDocument {
   }
   const pageSize = kid(kid(root, 'PageLayout'), 'PageSize')
   const width = num(pageSize?.attrs.Width, base.page.width)
+  const custom = new Map<string, CustomElement>()
+  const later: (() => void)[] = []
   for (const s of settings) {
     const name = (s.attrs.Type ?? '').trim().toLowerCase()
     const type = Object.hasOwn(TYPE_IN, name) ? TYPE_IN[name] : undefined
     // "End of Act" and "Singing" share a style with their main form; the main form wins.
-    if (!type || name === 'end of act' || name === 'singing') continue
+    if (type === 'outline' || name === 'end of act' || name === 'singing') continue
+    const own = (s.attrs.Type ?? '').trim()
+    if (!own) continue
+    if (type) styles[type] = readStyle(s, styles[type])
+    else later.push(() => { if (!custom.has(name)) custom.set(name, { name: own, type: typeOf(own), style: readStyle(s, styles[typeOf(own)]) }) })
+  }
+  // A custom element starts from the element it behaves like, once those are all known.
+  for (const f of later) f()
+  function readStyle(s: Node, from: ElementStyle): ElementStyle {
     const p = kid(s, 'ParagraphSpec')?.attrs ?? {}
     const f = (kid(s, 'FontSpec')?.attrs.Style)
     const b = kid(s, 'Behavior')?.attrs ?? {}
-    const st: ElementStyle = { ...styles[type] }
+    const st: ElementStyle = { ...from }
     const right = num(p.RightIndent, st.right)
     st.left = num(p.LeftIndent, st.left)
     st.right = right <= 0 ? width + right : right
-    if (st.right <= st.left) { st.left = styles[type].left; st.right = styles[type].right }
+    if (st.right <= st.left) { st.left = from.left; st.right = from.right }
     st.spaceBefore = Math.max(0, Math.round(num(p.SpaceBefore, st.spaceBefore * 12) / 12 * 100) / 100)
     st.align = alignIn(p.Alignment) ?? st.align
     const spacing = num(p.Spacing, 1)
@@ -172,7 +186,7 @@ export function parseFdx(xml: string): ScriptDocument {
       st.caps = set.has('AllCaps'); st.bold = set.has('Bold'); st.italic = set.has('Italic'); st.underline = set.has('Underline')
     }
     if (b.ReturnKey) st.next = typeOf(b.ReturnKey)
-    styles[type] = st
+    return st
   }
 
   // Tag numbers used by text point at tags, which point at definitions.
@@ -222,8 +236,7 @@ export function parseFdx(xml: string): ScriptDocument {
     return note
   }
 
-  const readText = (t: Node, type: ElementType): Run => {
-    const s = styles[type]
+  const readText = (t: Node, s: ElementStyle): Run => {
     const set = new Set((t.attrs.Style ?? '').split('+'))
     const run: Run = { text: set.has('AllCaps') && !s.caps ? t.text.toUpperCase() : t.text }
     if (set.has('Bold') && !s.bold) run.b = true
@@ -245,13 +258,17 @@ export function parseFdx(xml: string): ScriptDocument {
 
   const readParagraph = (p: Node, inside: boolean, paired = false): ScriptElement => {
     const type = typeOf(p.attrs.Type)
+    const name = (p.attrs.Type ?? '').trim(), key = name.toLowerCase()
+    let own = custom.get(key)
+    if (!own && name && !Object.hasOwn(TYPE_IN, key) && type !== 'outline') custom.set(key, own = { name, type, style: { ...styles[type] } })
+    const look = own?.style ?? styles[type]
     const runs: Run[] = []
     const objects: number[] = []
     const anchored: { id: string; at: number; length: number }[] = []
     let at = 0
     for (const k of p.kids) {
       if (k.tag === 'Text') {
-        const r = readText(k, type)
+        const r = readText(k, look)
         if (r.text) { runs.push(r); at += r.text.length }
       } else if (k.tag === 'ScriptNote' && !inside) {
         anchored.push({ id: readNote(k, false).id, at, length: num(k.attrs.Length, 0) })
@@ -276,8 +293,10 @@ export function parseFdx(xml: string): ScriptDocument {
     }
     const e = elRuns(type, marked)
     const align = alignIn(p.attrs.Alignment)
-    if (align && align !== styles[type].align) e.align = align
-    if (yes(p.attrs.StartsNewPage) && !styles[type].startsPage) e.pageBreak = true
+    if (align && align !== look.align) e.align = align
+    if (yes(p.attrs.StartsNewPage) && !look.startsPage) e.pageBreak = true
+    if (own) e.custom = own.name
+    if (type === 'outline' && OUTLINE_IN[key]) e.outline = OUTLINE_IN[key]
     if (p.attrs.Bookmark) e.bookmark = p.attrs.Bookmark
     const props = kid(p, 'SceneProperties')
     if (type === 'scene') {
@@ -301,7 +320,7 @@ export function parseFdx(xml: string): ScriptDocument {
     if (altNode) {
       const list = kids(altNode, 'AltId').map(a => alts.get((a.text.trim() || a.attrs.Id || '')))
         .filter((a): a is Node[] => !!a)
-        .map(ps => ps.flatMap((q, i) => [...(i ? [{ text: '\n' }] : []), ...kids(q, 'Text').map(t => readText(t, type))]).filter(r => r.text))
+        .map(ps => ps.flatMap((q, i) => [...(i ? [{ text: '\n' }] : []), ...kids(q, 'Text').map(t => readText(t, look))]).filter(r => r.text))
       if (list.length) {
         let index = parseInt(altNode.attrs.Current ?? '-1', 10)
         const text = joinText(e.runs)
@@ -338,6 +357,8 @@ export function parseFdx(xml: string): ScriptDocument {
     return out
   }
   elements.push(...readList(content, false))
+  const ordered = outlineAfterDual(elements)
+  if (ordered !== elements) elements.splice(0, elements.length, ...ordered)
 
   // Characters listed for a scene who never speak in it are there silently.
   let open: ScriptElement | null = null
@@ -550,7 +571,7 @@ export function parseFdx(xml: string): ScriptDocument {
   const mark = joinParas(kid(wm, 'DynamicContent')).trim()
 
   const doc = importedDocument({
-    elements, styles, page, header, footer, mores, numbering, revisions, lockedPages, notes, tags, macros, beats, outline, lanes, smart,
+    elements, styles, customElements: [...custom.values()], page, header, footer, mores, numbering, revisions, lockedPages, notes, tags, macros, beats, outline, lanes, smart,
     ...(tp.visible ? { titlePage: tp } : {}),
     ...(tagCategories.length ? { tagCategories } : {}),
     characters: [...profiles.values()], goals: { ...base.goals, targetPages: target },
@@ -628,16 +649,17 @@ export function serializeFdx(doc: ScriptDocument): string {
     Length: length, Resolved: n.resolved ? 'Yes' : undefined,
   })}>\n${paras(n.text)}\n</ScriptNote>`
 
+  const customs = doc.customElements.map(c => c.name)
   let position = 0
   const startOf = new Map<string, { pos: number; objects: number[]; inner?: number }>()
   const deleted: string[] = []
 
   const paragraph = (e: ScriptElement, inside: boolean, paired = false): void => {
-    const s = doc.styles[e.type]
+    const s = styleOf(doc, e)
     // Text that XML cannot carry is dropped here so offsets match what is written.
     const runs = liveRuns(e).map(r => ({ ...r, text: stripIllegal(r.text) })).filter(r => r.text)
     const plain = joinText(runs)
-    const type = e.type === 'act' && isEndOfAct(plain) ? 'End of Act' : TYPE_OUT[e.type]
+    const type = e.custom && customs.includes(e.custom) ? e.custom : e.type === 'outline' ? outlineOut(e.outline) : e.type === 'act' && isEndOfAct(plain) ? 'End of Act' : TYPE_OUT[e.type]
     out.push(`<Paragraph${attrs({
       Type: type, Number: e.type === 'scene' && e.scene?.number ? e.scene.number : undefined,
       Alignment: e.align ? cap(e.align) : undefined, StartsNewPage: e.pageBreak ? 'Yes' : undefined, Bookmark: e.bookmark || undefined,
@@ -722,17 +744,23 @@ export function serializeFdx(doc: ScriptDocument): string {
     FooterMargin: pt(p.footer), ForegroundColor: '#000000000000', HeaderMargin: pt(p.header), TopMargin: pt(p.top), UsesSmartQuotes: 'No',
   })}>\n<PageSize${attrs({ Height: p.height.toFixed(2), Width: p.width.toFixed(2) })}/>\n</PageLayout>`)
 
-  const settings: [string, ElementType][] = (Object.keys(TYPE_OUT) as ElementType[]).flatMap(t =>
-    t === 'act' ? [['New Act', t], ['End of Act', t]] as [string, ElementType][] : [[TYPE_OUT[t], t] as [string, ElementType]])
-  settings.forEach(([name, t], i) => {
-    const s = doc.styles[t]
+  const kinds = [...new Set(doc.elements.filter(e => e.type === 'outline').map(e => outlineOut(e.outline)))]
+  const settings: [string, ElementType, ElementStyle, string][] = [
+    ...PRINTED_TYPES.flatMap((t): [string, ElementType, ElementStyle, string][] => {
+      const row = (name: string): [string, ElementType, ElementStyle, string] => [name, t, doc.styles[t], t === 'lyrics' ? 'Dialogue' : t === 'act' ? 'General' : name]
+      return t === 'act' ? [row('New Act'), row('End of Act')] : [row(TYPE_OUT[t])]
+    }),
+    ...doc.customElements.map((c): [string, ElementType, ElementStyle, string] => [c.name, c.type, c.style, TYPE_OUT[c.type]]),
+    ...kinds.map((k): [string, ElementType, ElementStyle, string] => [k, 'outline', doc.styles.outline, 'General']),
+  ]
+  settings.forEach(([name, , s, as], i) => {
     out.push(`<ElementSettings${attrs({ Type: name })}>`,
       `<FontSpec${attrs({ AdornmentStyle: 0, Background: '#FFFFFFFFFFFF', Color: '#000000000000', Font: FONT, RevisionID: 0, Size: 12, Style: styleNames({ text: '' }, s) })}/>`,
       `<ParagraphSpec${attrs({
         Alignment: cap(s.align), FirstIndent: '0.00', Leading: 'Regular', LeftIndent: s.left.toFixed(2), RightIndent: s.right.toFixed(2),
         SpaceBefore: Math.round(s.spaceBefore * 12 * 100) / 100, Spacing: s.lineSpacing ?? 1, StartsNewPage: yn(s.startsPage),
       })}/>`,
-      `<Behavior${attrs({ PaginateAs: t === 'lyrics' ? 'Dialogue' : t === 'act' ? 'General' : name, ReturnKey: TYPE_OUT[s.next], Shortcut: i < 10 ? i : '' })}/>`,
+      `<Behavior${attrs({ PaginateAs: as, ReturnKey: TYPE_OUT[s.next], Shortcut: i < 10 ? i : '' })}/>`,
       '</ElementSettings>')
   })
 

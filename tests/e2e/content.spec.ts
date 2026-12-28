@@ -78,3 +78,82 @@ test('a script is saved as a template, starts others, and can be renamed, shared
   await page.getByRole('button', { name: /^Harbor pilot/ }).click()
   await expect.poll(lines).toEqual(['scene:INT. PIER - DAY', 'action:Gulls.'])
 })
+
+/** Distance in pixels between the ink of each printed line and where its sheet puts it, outline text allowed for. */
+const misplaced = () => page.evaluate(() => {
+  const s = (window as any).__app.getState(), root = document.querySelector('.gr-root')!, z = s.prefs.zoom, line = 16
+  const sheets = [...root.querySelectorAll('.gr-sheets > .gr-sheet')].map(x => x.getBoundingClientRect())
+  const outline = [...root.querySelectorAll('.gr-line[data-type="outline"]')].filter(x => (x as HTMLElement).offsetParent).map(x => x.getBoundingClientRect())
+  const bad: unknown[] = [], els = s.doc.elements, printed = els.filter((e: any) => e.type !== 'outline')
+  s.layout.pages.forEach((p: any, i: number) => {
+    const seen = new Set<string>()
+    for (const l of p.lines) {
+      if (l.kind !== 'text' || seen.has(l.elementId)) continue
+      seen.add(l.elementId)
+      if (i && s.layout.breaks.some((b: any) => b.elementId === l.elementId && b.offset && b.pageIndex === i)) continue
+      const r = root.querySelector(`.gr-line[data-id="${l.elementId}"]`)!.getBoundingClientRect(), sheet = sheets[i]
+      let extra = 0
+      for (const o of outline) if (o.top > sheet.top && o.bottom <= r.top + 1) extra += o.height / z + line
+      if (i === 0 && outline.length && els[0].type === 'outline') extra += line * (s.doc.styles[printed[0].type].spaceBefore - 1)
+      const d = (r.top - sheet.top) / z - 96 - l.row * line - extra
+      if (Math.abs(d) > 1.5) bad.push([i, l.row, Math.round(d)])
+    }
+  })
+  // Outline text stays inside the sheet it was written on.
+  for (const o of outline) if (!sheets.some(x => x.top + 90 * z < o.top + 1 && x.bottom - 90 * z > o.bottom - 1)) bad.push(['off the page', o.top])
+  return { bad, pages: sheets.length }
+})
+const fill = (elements: { type: string; text: string; outline?: unknown; scene?: object; custom?: string }[], more: object = {}) => page.evaluate(([els, more]) => (window as any).__app.getState().update((d: any) => ({ ...d, ...more as object,
+  elements: (els as any[]).map(({ text, ...e }, i) => ({ ...e, id: 'k' + i, runs: text ? [{ text }] : [] })) })), [elements, more] as const)
+const long = () => Array.from({ length: 14 }, (_, i) => [
+  { type: 'outline', text: `Turn ${i + 1}: the tide goes out`, outline: 1 + i % 3 }, ...(i % 2 ? [{ type: 'outline', text: 'What she wants here is to be left alone, and what she gets is company. '.repeat(2).trim() }] : []),
+  { type: 'scene', text: `INT. HOLD ${i + 1} - DAY`, scene: {} }, { type: 'action', text: 'Ropes creak and water slaps the hull. '.repeat(7).trim() },
+  { type: 'character', text: 'WREN' }, ...(i % 4 === 1 ? [{ type: 'outline', text: 'She is lying', outline: 'note' }] : []), { type: 'dialogue', text: 'The tide will not wait for us, and neither will he. '.repeat(5).trim() }]).flat()
+
+test('outline text is written on the page, hides, and never moves a printed line', async () => {
+  await blank(); await write('int. hold - day\nRopes creak.\n')
+  await menu('el.outline1'); await expect(page.locator('.g-elsel')).toHaveText('Outline 1'); await write('Act one\nShe leaves the harbor.')
+  expect((await doc()).elements.slice(2).map((e: any) => [e.type, e.outline ?? null])).toEqual([['outline', 1], ['outline', null]])
+  await expect(page.locator('.g-elsel')).toHaveText('Outline Text')
+  await press('ArrowUp'); await expect(page.locator('.g-elsel')).toHaveText('Outline 1')
+  await expect.poll(() => app!.evaluate(({ Menu }) => ['el.outline1', 'el.outline', 'view.outlineText'].map(id => Menu.getApplicationMenu()!.getMenuItemById(id)!.checked))).toEqual([true, false, true])
+  await page.locator('.g-elsel').click(); await page.getByRole('menu').getByText('Outline 2', { exact: true }).click()
+  await expect.poll(async () => (await doc()).elements[2].outline).toBe(2)
+
+  const els = long()
+  await fill(els); await expect.poll(() => page.locator('.gr-sheets > .gr-sheet').count()).toBeGreaterThan(4)
+  const layout = () => page.evaluate(() => (window as any).__app.getState().layout.pages.map((p: any) => p.lines.map((l: any) => `${l.row}${l.runs.map((r: any) => r.text).join('')}`)))
+  await page.waitForTimeout(200)
+  expect((await misplaced()).bad).toEqual([])
+  await page.evaluate(() => { const s = (window as any).__app.getState(); s.editor.scrollTo('k0', { select: true }) }); await shot('outline')
+  await menu('view.outlineText'); await page.waitForTimeout(200)
+  await expect(page.locator('.gr-line[data-type="outline"]:visible')).toHaveCount(0)
+  expect((await misplaced()).bad).toEqual([])
+  const hidden = await layout()
+  expect(await page.evaluate(() => (window as any).__app.getState().selection.type)).toBe('scene')
+  await shot('outline-hidden')
+  await fill(els.filter(e => e.type !== 'outline')); await expect.poll(layout).toEqual(hidden)
+  await fill(els); await page.waitForTimeout(100)
+  // Going to a hidden line brings outline text back.
+  await page.evaluate(() => (window as any).__app.getState().editor.scrollTo('k0', { select: true }))
+  await expect.poll(() => page.evaluate(() => (window as any).__app.getState().prefs.outlineText)).toBe(true)
+  await page.waitForTimeout(200); expect((await misplaced()).bad).toEqual([])
+})
+
+test('an empty scene heading offers outline text in its list of elements', async () => {
+  await blank(); await press('Enter'); await expect(page.getByRole('listbox', { name: 'Change element' })).toContainText('Outline 3'); await shot('picker'); await press('o')
+  await write('A plan'); expect(await lines()).toEqual(['outline:A plan'])
+})
+
+test('elements a script brings along keep their name and look', async () => {
+  const file = join(dir, 'ferry.fdx')
+  writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?><FinalDraft DocumentType="Script" Version="5"><Content><Paragraph Type="Scene Heading"><Text>INT. FERRY - DAY</Text></Paragraph>
+    <Paragraph Type="Text Message"><Text>where are you</Text></Paragraph><Paragraph Type="Action"><Text>She reads it twice.</Text></Paragraph></Content>
+    <ElementSettings Type="Text Message"><FontSpec Style="Italic"/><ParagraphSpec Alignment="Center" LeftIndent="2.00" RightIndent="6.50" SpaceBefore="12" Spacing="1"/><Behavior PaginateAs="Action" ReturnKey="Text Message"/></ElementSettings></FinalDraft>`)
+  await pick(file); await menu('file.import'); await expect(script()).toContainText('where are you')
+  const line = page.locator('.gr-line[data-custom="Text Message"]')
+  await expect(line).toHaveCSS('text-align', 'center'); await expect(line).toHaveCSS('font-style', 'italic')
+  await line.click(); await expect(page.locator('.g-elsel')).toHaveText('Text Message'); await shot('custom')
+  await press('End', 'Enter'); await write('here'); await expect(line).toHaveCount(2)
+  await menu('el.action'); await expect(line).toHaveCount(1); await menu('edit.undo'); await expect(line).toHaveCount(2)
+})

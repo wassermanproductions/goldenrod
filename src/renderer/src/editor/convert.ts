@@ -62,6 +62,7 @@ export function elementToLine(e: ScriptElement): Node {
   const attrs: LineAttrs = {
     id: e.id, type: e.type, align: e.align ?? null, scene: e.scene ?? null, alts: e.alts ?? null, altIndex: e.altIndex ?? 0,
     pageBreak: !!e.pageBreak, bookmark: e.bookmark ?? null, revDeleted: e.revDeleted ?? 0,
+    outline: e.outline ?? null, custom: e.custom ?? null,
   }
   const node = N.line.create(attrs, runsToFragment(e.runs))
   toNode.set(e, node)
@@ -85,6 +86,8 @@ export function lineToElement(n: Node, dual?: Side): ScriptElement {
   if (a.pageBreak) e.pageBreak = true
   if (a.bookmark != null) e.bookmark = a.bookmark
   if (a.revDeleted) e.revDeleted = a.revDeleted
+  if (a.outline) e.outline = a.outline
+  if (a.custom) e.custom = a.custom
   cache.set(n, e)
   toNode.set(e, n)
   return e

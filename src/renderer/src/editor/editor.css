@@ -53,6 +53,19 @@
 .gr-nb { white-space: nowrap }
 .gr-wj::after { content: '\2060' }
 
+/* Outline text: on the page, never in print */
+.gr-line[data-type='outline'] { color: color-mix(in srgb, var(--gr-accent) 34%, var(--gr-ink)) }
+.gr-line[data-type='outline']:is([data-outline='1'], [data-outline='2'], [data-outline='3']) { font-weight: 700 }
+.gr-line[data-type='outline']::before { content: ''; position: absolute; left: -13px; top: 1px; bottom: 1px; width: 3px; border-radius: 2px; background: var(--gr-accent) }
+.gr-line[data-type='outline']::after { content: attr(data-outline); position: absolute; right: calc(100% + 21px); top: 0; font: 500 11px/16px var(--font-ui, system-ui, sans-serif); text-transform: none; color: var(--gr-muted) }
+.gr-line[data-outline='body']::after { content: 'Body' }
+.gr-line[data-outline='summary']::after { content: 'Summary' }
+.gr-line[data-outline='note']::after { content: 'Note' }
+.gr-line[data-outline='1']::before { width: 5px; left: -15px }
+.gr-line[data-outline='3']::before { opacity: .6 }
+.gr-root[data-outline='false'] .gr-line[data-type='outline'] { display: none }
+.gr-top { margin-top: 0 !important }
+
 /* An omitted scene prints one word; its heading is kept out of sight. */
 .gr-gone { display: none }
 .gr-omit { color: var(--gr-muted); user-select: none }
@@ -76,10 +89,8 @@
 .gr-drop { background: var(--gr-accent); border-radius: 2px }
 
 /* Margin: alternates, bookmarks, notes */
-.gr-gutter { height: 0; position: relative; user-select: none; white-space: normal; z-index: 1; --space: 0 }
-.gr-gutter[data-type='scene'], .gr-gutter[data-type='act'] { --space: 2 }
-.gr-gutter[data-type='action'], .gr-gutter[data-type='character'], .gr-gutter[data-type='transition'], .gr-gutter[data-type='shot'], .gr-gutter[data-type='general'] { --space: 1 }
-.gr-gutter:first-child { --space: 0 !important }
+.gr-gutter { height: 0; position: relative; user-select: none; white-space: normal; z-index: 1 }
+.gr-gutter:first-child, .gr-gutter:has(+ .gr-top) { --space: 0 !important }
 .gr-gutter > div { position: absolute; top: calc(var(--space) * var(--lh)); display: flex; align-items: center; height: 16px; font: 500 11px/16px var(--font-ui, system-ui, sans-serif); color: var(--gr-muted) }
 .gr-gutter > .gr-alt { color: color-mix(in srgb, var(--gr-ink) 78%, var(--gr-page)) }
 .gr-alt { left: 10px; padding: 0 2px; border-radius: 5px; background: color-mix(in srgb, var(--gr-ink) 9%, var(--gr-page)); font-variant-numeric: tabular-nums }

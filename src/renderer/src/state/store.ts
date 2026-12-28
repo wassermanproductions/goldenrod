@@ -5,7 +5,7 @@
  * watching `externalRev` and applies as one undoable transaction.
  */
 import { create } from 'zustand'
-import type { DaySession, ScriptDocument, ScriptElement, ElementType } from '@core/model'
+import type { DaySession, ScriptDocument, ScriptElement, ElementType, OutlineKind } from '@core/model'
 import { newDocument } from '@core/model'
 import type { Layout } from '@core/layout'
 import { markStructure } from './revise'
@@ -24,6 +24,8 @@ export interface Prefs {
   zoom: number
   mode: 'pages' | 'draft'
   typewriter: boolean
+  /** Show outline text among the lines of the script. It never prints either way. */
+  outlineText: boolean
   navigator: boolean
   inspector: boolean
   navTab: NavTab
@@ -48,7 +50,7 @@ export interface Prefs {
   activity: DaySession[]
 }
 export const DEFAULT_PREFS: Prefs = {
-  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, navigator: true, inspector: false,
+  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, outlineText: true, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, autocomplete: true, smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter', defaultTemplate: '',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
@@ -57,6 +59,9 @@ export const DEFAULT_PREFS: Prefs = {
 export interface Selection {
   elementId: string | null
   type: ElementType | null
+  /** What the writer calls this element, such as Dialogue or Outline 1. */
+  label: string
+  outline: OutlineKind | null
   /** Scene heading that contains the cursor. */
   sceneId: string | null
   text: string
@@ -140,7 +145,7 @@ export interface AppState {
   dismissToast(id: number): void
 }
 
-const EMPTY_SELECTION: Selection = { elementId: null, type: null, sceneId: null, text: '', empty: true,
+const EMPTY_SELECTION: Selection = { elementId: null, type: null, label: '', outline: null, sceneId: null, text: '', empty: true,
   marks: { b: false, i: false, u: false, s: false }, page: '1', noteId: null }
 /** Kept by the app rather than the writer, so never part of a step. */
 const BOOKKEEPING = new Set(['updatedAt', 'sessions'])

@@ -1,6 +1,6 @@
 /** Word documents, read and written as WordprocessingML inside a zip. */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { ELEMENT_LABELS, ELEMENT_TYPES, screenplayStyles, type ElementStyle, type ElementType, type Run, type ScriptDocument, type ScriptElement } from '../model'
+import { ELEMENT_LABELS, PRINTED_TYPES, styleOf, screenplayStyles, type ElementStyle, type ElementType, type Run, type ScriptDocument, type ScriptElement } from '../model'
 import { classifyFlat, classifyLines, takeNumber, type SourceLine } from './classify'
 import { readXml, type XmlNode } from './fdx'
 import {
@@ -227,12 +227,13 @@ export function serializeDocx(doc: ScriptDocument): Uint8Array {
     return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}${text(r.text)}</w:r>`
   }
   const element = (e: ScriptElement, cell = false, opens = false): string => {
-    const s = doc.styles[e.type]
+    const s = styleOf(doc, e)
+    const own = e.custom ? doc.customElements.findIndex(c => c.name === e.custom && c.type === e.type) : -1
     const n = !cell && e.type === 'scene' && doc.numbering.enabled ? e.scene?.number : ''
     const left = twips(s.left - marginLeft), right = twips(p.width - marginRight - s.right)
     const ind = cell ? `<w:ind w:left="${twips(e.type === 'character' ? 0.9 : e.type === 'parenthetical' ? 0.4 : 0)}" w:right="100"/>` : n ? `<w:ind w:left="${left}" w:right="${right}" w:hanging="720"/>` : ''
     const props = [
-      `<w:pStyle w:val="${styleId(e.type)}"/>`, (e.pageBreak || opens) && !cell && '<w:pageBreakBefore/>', n && `<w:tabs><w:tab w:val="left" w:pos="${left}"/></w:tabs>`, ind,
+      `<w:pStyle w:val="${own < 0 ? styleId(e.type) : `Custom${own + 1}`}"/>`, (e.pageBreak || opens) && !cell && '<w:pageBreakBefore/>', n && `<w:tabs><w:tab w:val="left" w:pos="${left}"/></w:tabs>`, ind,
       e.align && `<w:jc w:val="${e.align}"/>`,
     ].filter(Boolean).join('')
     return `<w:p><w:pPr>${props}</w:pPr>${n ? `<w:r><w:rPr><w:rStyle w:val="SceneNumber"/></w:rPr><w:t>${xmlText(n)}</w:t><w:tab/></w:r>` : ''}${liveRuns(e).map(run).join('')}</w:p>`
@@ -249,11 +250,10 @@ export function serializeDocx(doc: ScriptDocument): Uint8Array {
     `<w:pgSz w:w="${twips(p.width)}" w:h="${twips(p.height)}"/><w:pgMar w:top="${twips(p.top)}" w:right="${twips(marginRight)}" w:bottom="${twips(p.bottom)}" w:left="${twips(marginLeft)}" w:header="${twips(p.header)}" w:footer="${twips(p.footer)}" w:gutter="0"/>` +
     `${title.length ? '<w:pgNumType w:start="0"/>' : ''}<w:titlePg/></w:sectPr></w:body></w:document>`
 
-  const style = (t: ElementType) => {
-    const s: ElementStyle = doc.styles[t]
+  const style = (t: ElementType, s: ElementStyle = doc.styles[t], id = styleId(t), name = styleName(t)) => {
     const keep = t === 'scene' || t === 'character' || t === 'parenthetical' ? '<w:keepNext/>' : ''
     const r = [s.bold && '<w:b/>', s.italic && '<w:i/>', s.caps && '<w:caps/>', s.underline && '<w:u w:val="single"/>'].filter(Boolean).join('')
-    return `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${styleId(t)}"><w:name w:val="${xmlAttr(styleName(t))}"/><w:basedOn w:val="Normal"/><w:next w:val="${styleId(s.next)}"/><w:qFormat/>` +
+    return `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${id}"><w:name w:val="${xmlAttr(name)}"/><w:basedOn w:val="Normal"/><w:next w:val="${styleId(s.next)}"/><w:qFormat/>` +
       `<w:pPr>${keep}<w:keepLines/>${s.startsPage ? '<w:pageBreakBefore/>' : ''}<w:spacing w:before="${Math.round(s.spaceBefore * 240)}" w:line="${Math.round((s.lineSpacing ?? 1) * 240)}" w:lineRule="${(s.lineSpacing ?? 1) === 1 ? 'exact' : 'auto'}"/>` +
       `<w:ind w:left="${twips(s.left - marginLeft)}" w:right="${twips(p.width - marginRight - s.right)}"/><w:jc w:val="${s.align}"/>${t === 'scene' ? '<w:outlineLvl w:val="0"/>' : ''}</w:pPr>${r ? `<w:rPr>${r}</w:rPr>` : ''}</w:style>`
   }
@@ -263,7 +263,7 @@ export function serializeDocx(doc: ScriptDocument): Uint8Array {
     `<w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="right"/></w:pPr></w:style>` +
     `<w:style w:type="character" w:customStyle="1" w:styleId="SceneNumber"><w:name w:val="Scene Number"/></w:style>` +
     fields.map(f => `<w:style w:type="paragraph" w:customStyle="1" w:styleId="TitlePage${f}"><w:name w:val="Title Page ${f}"/><w:basedOn w:val="Normal"/></w:style>`).join('') +
-    ELEMENT_TYPES.map(style).join('') + '</w:styles>'
+    PRINTED_TYPES.map(t => style(t)).join('') + doc.customElements.map((c, i) => style(c.type, c.style, `Custom${i + 1}`, c.name)).join('') + '</w:styles>'
   const header = `${HEAD}<w:hdr ${W}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>.</w:t></w:r></w:p></w:hdr>`
   const fonts = `${HEAD}<w:fonts ${W}><w:font w:name="Courier New"><w:altName w:val="Courier Prime"/><w:family w:val="modern"/><w:pitch w:val="fixed"/></w:font></w:fonts>`
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'

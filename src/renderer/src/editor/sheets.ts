@@ -2,6 +2,7 @@
 import type { ScriptDocument } from '@core/model'
 import type { LaidPage, Layout } from '@core/layout'
 import { revisionLabel, shortDate } from '@core/revisions'
+import type { Inset } from './outline'
 import { PX, COL, type Metrics } from './metrics'
 
 const h = (cls: string, text = '', style = '') => {
@@ -24,7 +25,7 @@ const fill = (t: string, tokens: Record<string, string>) => t.replace(/\{(\w+)\}
 
 interface PageModel { sig: string; build(): HTMLElement[] }
 
-function pageModel(doc: ScriptDocument, layout: Layout, page: LaidPage, m: Metrics, scene: string): PageModel {
+function pageModel(doc: ScriptDocument, layout: Layout, page: LaidPage, m: Metrics, scene: string, insets: Inset[]): PageModel {
   const lines: { cls: string; text: string; style: string }[] = []
   const heads = (band: ScriptDocument['header'], cls: string, y: string) => {
     if (!band.visible || (page.index === 0 && !band.onFirstPage)) return
@@ -37,7 +38,7 @@ function pageModel(doc: ScriptDocument, layout: Layout, page: LaidPage, m: Metri
   }
   heads(doc.header, 'gr-head', `top:${doc.page.header * PX - m.line * 0.75}px`)
   heads(doc.footer, 'gr-foot', `bottom:${doc.page.footer * PX - m.line * 0.25}px`)
-  const y = (row: number) => m.top + row * m.line
+  const y = (row: number) => m.top + insets.reduce((n, i) => (i.at <= row ? n + i.rows : n), row) * m.line
   const marks = new Map<number, Set<number>>()
   for (const l of page.lines) {
     if (l.kind !== 'text' && l.kind !== 'blank') lines.push({ cls: 'gr-cont', text: l.runs.map(r => r.text).join(''), style: `top:${y(l.row)}px;left:${l.col * COL}px` })
@@ -68,15 +69,16 @@ export class Sheets {
   constructor() { this.dom.setAttribute('aria-hidden', 'true') }
 
   /** Page view: `tops[i]` is where each sheet starts. */
-  pages(doc: ScriptDocument, layout: Layout, m: Metrics, adjust: number[]) {
+  pages(doc: ScriptDocument, layout: Layout, m: Metrics, adjust: number[], insets: Inset[][] = []) {
     this.trim(layout.pages.length, 'gr-sheet')
     let top = 0, scene = ''
     layout.pages.forEach((p, i) => {
-      const extra = Math.max(0, adjust[i + 1] ?? 0)
+      const room = insets[i] ?? []
+      const extra = Math.max(0, adjust[i + 1] ?? 0) + room.reduce((n, x) => n + x.rows, 0) * m.line
       const height = m.height + extra
       const first = p.lines.find(l => l.kind === 'text')
       if (first?.elementType === 'scene') scene = first.sceneNumber ?? ''
-      const model = pageModel(doc, layout, p, m, scene)
+      const model = pageModel(doc, layout, p, m, scene, room)
       const n = this.nodes[i]
       if (n.sig !== model.sig) { n.el.replaceChildren(...model.build()); n.sig = model.sig; n.el.dataset.label = p.label }
       if (n.top !== top || n.height !== height) { n.el.style.top = top + 'px'; n.el.style.height = height + 'px'; n.top = top; n.height = height }

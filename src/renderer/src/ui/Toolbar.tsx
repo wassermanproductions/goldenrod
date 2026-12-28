@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { ELEMENT_LABELS, liveTextOf, type ElementType } from '@core/model'
+import { ELEMENT_LABELS, liveTextOf, outlineLabel, styleOf, type ElementType } from '@core/model'
 import { useApp } from '../state/store'
 import { runCommand } from '../commands'
 import { setRevisionMode, withEditor } from '../state/actions'
@@ -14,6 +14,8 @@ const keep = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() }
 
 export function Toolbar() {
   const type = useApp(s => s.selection.type)
+  const label = useApp(s => s.selection.label)
+  const outline = useApp(s => s.selection.outline)
   const marks = useApp(s => s.selection.marks)
   const hl = useApp(s => s.prefs.highlightColor)
   const track = useApp(s => s.doc!.trackChanges)
@@ -21,12 +23,13 @@ export function Toolbar() {
   const el = useApp(s => { const id = s.selection.elementId; return id ? s.doc!.elements.find(e => e.id === id) : undefined })
   const inScript = useApp(s => s.view === 'script' || s.split === 'script')
   const set = revisions.sets.find(s => s.id === revisions.active)
-  const align = el?.align ?? (type ? useApp.getState().doc!.styles[type].align : 'left')
+  const align = el?.align ?? (el ? styleOf(useApp.getState().doc!, el).align : 'left')
   const off = !inScript || !type
   return <div className="g-toolbar" role="toolbar" aria-label="Formatting">
-    <button type="button" className="g-elsel" disabled={off} {...keep} {...tip('Element type')} aria-label={`Element type, ${type ? ELEMENT_LABELS[type] : 'none'}`} aria-haspopup="menu"
-      onClick={e => openMenu(e.currentTarget, ELEMENT_ORDER.map(t => ({ label: ELEMENT_LABELS[t], checked: t === type, hint: keysFor(`el.${t}`), run: () => runCommand(`el.${t}`) })))}>
-      <span>{type ? ELEMENT_LABELS[type] : 'Element'}</span><Icon name="chevronDown" size={12} />
+    <button type="button" className="g-elsel" disabled={off} {...keep} {...tip('Element type')} aria-label={`Element type, ${label || 'none'}`} aria-haspopup="menu"
+      onClick={e => openMenu(e.currentTarget, [...ELEMENT_ORDER.map(t => ({ label: ELEMENT_LABELS[t], checked: t === type, hint: keysFor(`el.${t}`), run: () => runCommand(`el.${t}`) })), { sep: true as const },
+        ...([1, 2, 3, undefined] as const).map(k => ({ label: outlineLabel(k), checked: type === 'outline' && (k ? outline === k : typeof outline !== 'number'), run: () => runCommand(`el.outline${k ?? ''}`) }))])}>
+      <span>{label || 'Element'}</span><Icon name="chevronDown" size={12} />
     </button>
     <i className="g-tsep" />
     {([['b', 'Bold', 'fmt.bold', { fontWeight: 700 }], ['i', 'Italic', 'fmt.italic', { fontStyle: 'italic' }], ['u', 'Underline', 'fmt.underline', { textDecoration: 'underline', textUnderlineOffset: 2 }], ['s', 'Strikethrough', 'fmt.strike', { textDecoration: 'line-through' }]] as [keyof typeof marks, string, string, CSSProperties][])

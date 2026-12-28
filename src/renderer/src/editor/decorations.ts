@@ -5,12 +5,13 @@
  */
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import type { ScriptDocument } from '@core/model'
-import { hyphenRuns, type LaidLine, type Layout } from '@core/layout'
+import { styleOf, type ScriptDocument } from '@core/model'
+import { hyphenRuns, type Layout } from '@core/layout'
 import type { Node } from 'prosemirror-model'
 import { characterName } from '@core/smart'
 import { N, M, lineAttrs } from './schema'
 import { indexDoc, liveToNode, type Line } from './convert'
+import { bottomRow } from './outline'
 import type { Metrics } from './metrics'
 
 export interface ChipActions {
@@ -46,12 +47,13 @@ const button = (cls: string, label: string, text: string, run: () => void) => {
 function gutter(line: Line, notes: string[], doc: ScriptDocument, act: ChipActions): Decoration {
   const a = lineAttrs(line.node)
   const alts = a.alts?.length ?? 0
+  const space = styleOf(doc, a).spaceBefore
   const noteInfo = notes.map(id => doc.notes.find(n => n.id === id)?.title || 'Note')
-  const key = ['g', a.id, a.type, alts && `${a.altIndex}/${alts}`, a.bookmark ?? '', notes.join(), noteInfo.join()].join('|')
+  const key = ['g', a.id, a.type, alts && `${a.altIndex}/${alts}`, a.bookmark ?? '', notes.join(), noteInfo.join(), space].join('|')
   return Decoration.widget(line.pos, () => {
     const box = document.createElement('div')
     box.className = 'gr-gutter'
-    box.dataset.type = a.type
+    box.style.setProperty('--space', String(space))
     if (alts) {
       const chip = document.createElement('div')
       chip.className = 'gr-alt'
@@ -107,12 +109,6 @@ function wideIn(line: Node): [number, number][] {
   return hit
 }
 
-const bottomRow = (lines: LaidLine[], side?: 'left' | 'right') => {
-  let b = 0
-  for (const l of lines) if (l.kind === 'text' && (!side || l.dual === side)) b = Math.max(b, l.row + (l.type?.lineSpacing || 1))
-  return b
-}
-
 /** Height of the gap drawn between the text of two pages. */
 function breakHeight(layout: Layout, m: Metrics, page: number, id: string, space: number, side?: 'left' | 'right'): number {
   const first = layout.pages[page].lines.find(l => l.kind === 'text' && l.elementId === id)
@@ -120,7 +116,7 @@ function breakHeight(layout: Layout, m: Metrics, page: number, id: string, space
   return Math.max(0, m.height + m.gap + (first.row - bottomRow(layout.pages[page - 1].lines, side) - space) * m.line)
 }
 
-export interface DecorationInput { doc: ScriptDocument; layout: Layout; metrics: Metrics; pages: boolean; adjust: number[]; act: ChipActions }
+export interface DecorationInput { doc: ScriptDocument; layout: Layout; metrics: Metrics; pages: boolean; adjust: number[]; act: ChipActions; outline: { hidden: boolean; lead: string | null } }
 
 export function buildDecorations(state: EditorState, x: DecorationInput): DecorationSet {
   const { doc, layout, metrics } = x
@@ -131,8 +127,7 @@ export function buildDecorations(state: EditorState, x: DecorationInput): Decora
     const put = (id: string, offset: number) => {
       const l = byId.get(id)
       if (!l) return
-      const type = lineAttrs(l.node).type
-      let pos = l.pos, block = true, space = doc.styles[type].spaceBefore, side = l.dual
+      let pos = l.pos, block = true, space = styleOf(doc, lineAttrs(l.node)).spaceBefore, side = l.dual
       if (offset > 0) { block = false; space = 0; pos = l.pos + 1 + liveToNode(l.node, offset) }
       else if (l.dual) {
         const $p = state.doc.resolve(l.pos)
@@ -154,17 +149,25 @@ export function buildDecorations(state: EditorState, x: DecorationInput): Decora
     if (b.dualRight) put(b.dualRight.elementId, b.dualRight.offset)
   }
 
+  const lead = x.outline.hidden && x.outline.lead ? byId.get(x.outline.lead) : undefined
+  if (lead) {
+    // With the outline text above it hidden, this is the top of the script.
+    const $p = state.doc.resolve(lead.pos), pos = lead.dual ? $p.before(1) : lead.pos
+    out.push(Decoration.node(pos, pos + state.doc.nodeAt(pos)!.nodeSize, { class: 'gr-top' }))
+  }
+
   const colors = new Map<string, string>()
   for (const c of doc.characters) if (c.highlight && c.color && /^#[0-9a-f]{3,8}$/i.test(c.color)) colors.set(c.name.toUpperCase(), c.color)
   let voice: string | undefined
   for (const l of lines) {
     const a = lineAttrs(l.node)
+    if (x.outline.hidden && a.type === 'outline') continue
     const attrs: Record<string, string> = {}
     if (layout.autoContd.has(a.id) && l.node.content.size) attrs['data-contd'] = ' ' + doc.mores.contdText
     if (colors.size) {
       if (a.type === 'character') voice = colors.get(characterName(l.node.textContent))
-      else if (a.type !== 'dialogue' && a.type !== 'parenthetical' && a.type !== 'lyrics') voice = undefined
-      if (voice && l.node.content.size) out.push(Decoration.inline(l.pos + 1, l.pos + 1 + l.node.content.size, { class: 'gr-voice', style: `--voice:${voice}` }, { inclusiveEnd: true }))
+      else if (a.type !== 'dialogue' && a.type !== 'parenthetical' && a.type !== 'lyrics' && a.type !== 'outline') voice = undefined
+      if (voice && a.type !== 'outline' && l.node.content.size) out.push(Decoration.inline(l.pos + 1, l.pos + 1 + l.node.content.size, { class: 'gr-voice', style: `--voice:${voice}` }, { inclusiveEnd: true }))
     }
     for (const r of hyphensIn(l.node)) {
       out.push(Decoration.inline(l.pos + 1 + r.from, l.pos + 1 + r.to, { class: 'gr-nb' }))

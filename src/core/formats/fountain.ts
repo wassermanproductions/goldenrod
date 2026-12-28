@@ -1,5 +1,5 @@
 /** Fountain 1.1: plain-text screenplay markup, read and written without losing structure or emphasis. */
-import { uid, type Run, type ScriptDocument, type ScriptElement, type ScriptNote, type TitlePageField } from '../model'
+import { styleOf, uid, type OutlineKind, type Run, type ScriptDocument, type ScriptElement, type ScriptNote, type TitlePageField } from '../model'
 import {
   SCENE_RE, SHOT_RE, blocksOf, elRuns, hasLower, importedDocument, isCaps, joinText, liveRuns, splitLines, titleHasContent, trimRuns,
 } from './shared'
@@ -114,6 +114,9 @@ const TITLE_KEYS: Record<string, Exclude<keyof TitlePageField, 'visible'>> = {
 const KEY_LINE = /^([A-Za-z][A-Za-z ]{0,30}):[ \t]*(.*)$/
 const SCENE_NUMBER = /(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/
 const NOTE_OPEN = '\uE000', NOTE_CLOSE = '\uE001'
+// Plain sections and synopses are acts, bookmarks and scene summaries. Outline text says so in a comment other apps skip.
+const OUTLINE_MARK = /^([ \t]*(?:#{1,3}|=).*?)[ \t]*\/\* outline(?: (body|summary|note|more))? \*\/[ \t]*$/gm
+const OUTLINE_LINE = /^(#{1,3}|=)\s*(.*)\uE002(\w*)$/
 
 export const looksLikeFountain = (text: string): boolean => {
   const head = text.replace(/^\uFEFF/, '').trimStart().split('\n')[0] ?? ''
@@ -136,7 +139,7 @@ function replaceSpans(text: string, open: string, close: string, fn: (body: stri
 }
 
 export function parseFountain(source: string): ScriptDocument {
-  let text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/[\uE000\uE001\u0000]/g, '')
+  let text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/[\uE000-\uE002\u0000]/g, '')
   const title: TitlePageField = { title: '', credit: '', author: '', basedOn: '', draft: '', date: '', contact: '', copyright: '', notes: '', visible: false }
 
   // Title page: known keys at the very top, up to the first blank line.
@@ -163,6 +166,7 @@ export function parseFountain(source: string): ScriptDocument {
 
   // Boneyard comments go; notes become one marker character so they cannot disturb line structure.
   const noteTexts: string[] = []
+  text = text.replace(OUTLINE_MARK, (_m, line: string, kind = '') => `${line}\uE002${kind}`)
   text = replaceSpans(text, '/*', '*/', (_body, all) => all.includes('\n') ? '\n' : '')
   text = replaceSpans(text, '[[', ']]', (body, m) => {
     // A blank line ends a note unless it holds two spaces.
@@ -244,6 +248,19 @@ export function parseFountain(source: string): ScriptDocument {
     const line = lines[i]
     const trimmed = line.trim()
     if (!trimmed) { i++; continue }
+    const outlined = trimmed.match(OUTLINE_LINE)
+    if (outlined) {
+      const [, sign, words, kind] = outlined, last = elements[elements.length - 1]
+      const runs = trimRuns(inline(words))
+      if (kind === 'more' && last?.type === 'outline') last.runs = joinRuns([last.runs, runs])
+      else {
+        const e = elRuns('outline', runs, sign !== '=' ? { outline: sign.length as OutlineKind } : kind === 'summary' || kind === 'note' ? { outline: kind } : {})
+        if (bookmark) { e.bookmark = bookmark; bookmark = '' }
+        elements.push(e)
+      }
+      i++
+      continue
+    }
     const bare = bareOf(trimmed).trim()
     if (!bare) {
       // A note alone on its line belongs to what came before it.
@@ -325,7 +342,7 @@ export function parseFountain(source: string): ScriptDocument {
       const flush = () => { if (rows.length) push(elRuns('dialogue', joinRuns(rows))); rows = [] }
       while (i < lines.length && (lines[i].trim() || (/^ {2,}$/.test(lines[i]) && i + 1 < lines.length && lines[i + 1].trim()))) {
         const raw = lines[i].trim(), plain = bareOf(raw).trim()
-        if (/^={3,}$/.test(plain)) break
+        if (/^={3,}$/.test(plain) || OUTLINE_LINE.test(raw)) break
         if (raw && !plain) {
           // An empty note is a seam between two speeches by the same character.
           const bodies = [...raw.matchAll(/\uE000(\d+)\uE001/g)].map(m => noteTexts[+m[1]])
@@ -371,7 +388,7 @@ export function parseFountain(source: string): ScriptDocument {
     for (let k = i; !isBlank(i); i++) {
       let s = lines[i]
       const t = s.trim(), b = bareOf(t).trim()
-      if (i > k && (/^[~>]/.test(b) || /^={3,}$/.test(b) || /^#{1,6}\s/.test(b) || /^=\s/.test(b))) break
+      if (i > k && (b.includes('\uE002') || /^[~>]/.test(b) || /^={3,}$/.test(b) || /^#{1,6}\s/.test(b) || /^=\s/.test(b))) break
       if (t[0] === '!') s = s.replace('!', '')
       rows.push(inline(s.trimEnd()))
     }
@@ -457,6 +474,13 @@ export function serializeFountain(doc: ScriptDocument): string {
         }
         return
       }
+      case 'outline': {
+        lead(); inBlock = false
+        const kind = e.outline, rows = splitLines(runs).map(l => writeInline(trimRuns(l), noteOut))
+        rows.forEach((row, i) => out.push(`${!i && typeof kind === 'number' ? '#'.repeat(kind) : '='} ${row}${row && ' '}/* outline${i ? ' more' : typeof kind === 'number' ? '' : ` ${kind ?? 'body'}`} */`))
+        out.push('')
+        return
+      }
       case 'character': {
         lead()
         const s = one(runs)
@@ -503,7 +527,7 @@ export function serializeFountain(doc: ScriptDocument): string {
       default: {
         lead(); inBlock = false
         const rows = splitLines(runs).filter(r => joinText(r).trim())
-        const centered = (e.align ?? doc.styles[e.type].align) === 'center'
+        const centered = (e.align ?? styleOf(doc, e).align) === 'center'
         rows.forEach((r, i) => {
           if (centered) { out.push(`> ${writeInline(trimRuns(r), noteOut)} <`); return }
           const s = writeInline(r, noteOut)

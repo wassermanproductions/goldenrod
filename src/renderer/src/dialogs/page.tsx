@@ -10,7 +10,7 @@ import { PrintPreview } from './PrintPreview'
 
 const PREVIEW: Record<ElementType, string> = {
   scene: 'Int. lighthouse kitchen - night', action: 'Rain on the glass. MARGIT sets two cups on the table, then puts one of them back.', character: 'Margit', parenthetical: '(to the window)',
-  dialogue: 'You said an hour. I have buried men who were quicker than you.', transition: 'Cut to:', shot: 'Close on the lamp', act: 'Act one', castlist: '(Margit, Tobias)', lyrics: 'Hold the light, hold the light for me', general: 'A line of general text.',
+  dialogue: 'You said an hour. I have buried men who were quicker than you.', transition: 'Cut to:', shot: 'Close on the lamp', act: 'Act one', castlist: '(Margit, Tobias)', lyrics: 'Hold the light, hold the light for me', general: 'A line of general text.', outline: '',
 }
 const PREVIEW_ORDER: ElementType[] = ['act', 'scene', 'castlist', 'action', 'character', 'parenthetical', 'dialogue', 'lyrics', 'shot', 'general', 'transition']
 const paperStyle = (page: PageLayout, scale: number): CSSProperties => ({ width: page.width * scale, height: page.height * scale, background: '#fffefa', color: '#1b1914', position: 'relative', fontFamily: 'var(--font-script)', fontSize: scale / 6, lineHeight: `${scale / page.linesPerInch}px`, boxShadow: 'var(--shadow-sm)', borderRadius: 2, overflow: 'hidden', flex: 'none' })
@@ -18,7 +18,7 @@ const paperStyle = (page: PageLayout, scale: number): CSSProperties => ({ width:
 export function ElementsDialog() {
   const doc = useApp(s => s.doc!)
   const [page, setPage] = useState(doc.page), [styles, setStyles] = useState(doc.styles), [mores, setMores] = useState(doc.mores)
-  const [type, setType] = useState<ElementType>(useApp.getState().selection.type ?? 'action')
+  const [type, setType] = useState<ElementType>(ELEMENT_ORDER.find(t => t === useApp.getState().selection.type) ?? 'action')
   const [tab, setTab] = useState<'elements' | 'page' | 'breaks'>('elements')
   const st = styles[type], put = (p: Partial<ElementStyle>) => setStyles(s => ({ ...s, [type]: { ...s[type], ...p } }))
   const size = Math.abs(page.width - 8.5) < 0.02 && Math.abs(page.height - 11) < 0.02 ? 'letter' : Math.abs(page.width - 8.27) < 0.02 && Math.abs(page.height - 11.69) < 0.02 ? 'a4' : 'custom'

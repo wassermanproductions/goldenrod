@@ -232,6 +232,7 @@ export function compareScripts(a: Pick<ScriptDocument, 'elements'>, b: Pick<Scri
   const s: CompareSummary = { same: 0, added: 0, removed: 0, changed: 0, moved: 0, wordsAdded: 0, wordsRemoved: 0, movedScenes: movedScenes.sort((x, y) => x.to - y.to), identical: false }
   for (const e of entries) {
     s[e.kind]++
+    if ((e.b ?? e.a)!.type === 'outline') continue
     if (e.kind === 'added') s.wordsAdded += wordsIn(liveTextOf(e.b!)).length
     else if (e.kind === 'removed') s.wordsRemoved += wordsIn(liveTextOf(e.a!)).length
     else if (e.kind === 'changed') for (const w of e.words!) {
@@ -269,6 +270,8 @@ export function mergeAsRevision(a: ScriptDocument, b: ScriptDocument, setId: num
   const elements: ScriptElement[] = []
   let deleted = false
   const add = (e: ScriptElement, ranges?: [number, number][]) => {
+    // Outline text is never on a page, so there is nothing to mark.
+    if (e.type === 'outline') { elements.push({ ...e }); return }
     let out = ranges?.length ? { ...e, runs: stamp(e.runs, ranges, setId) } : { ...e }
     if (out !== e && ranges?.length && out.alts && out.altIndex !== undefined) out.alts = out.alts.map((x, i) => i === out.altIndex ? out.runs : x)
     if (deleted) out = { ...out, revDeleted: setId }
@@ -276,7 +279,7 @@ export function mergeAsRevision(a: ScriptDocument, b: ScriptDocument, setId: num
     elements.push(out)
   }
   for (const e of compareScripts(a, b).entries) {
-    if (e.kind === 'removed') { deleted ||= !!liveTextOf(e.a!).trim(); continue }
+    if (e.kind === 'removed') { deleted ||= e.a!.type !== 'outline' && !!liveTextOf(e.a!).trim(); continue }
     if (e.kind === 'same') { add(e.b!); continue }
     if (e.kind !== 'changed') { add(e.b!, [[0, Infinity]]); continue }
     const text = liveTextOf(e.b!)
@@ -299,8 +302,8 @@ export function mergeAsRevision(a: ScriptDocument, b: ScriptDocument, setId: num
     add(e.b!, typeChanged ? [[0, Infinity]] : ranges.sort((x, y) => x[0] - y[0]))
   }
   // Cuts at the very end have no following paragraph to carry the mark.
-  if (deleted && elements.length) {
-    const last = elements.length - 1
+  const last = elements.findLastIndex(e => e.type !== 'outline')
+  if (deleted && last >= 0) {
     elements[last] = { ...elements[last], runs: stamp(elements[last].runs, [[Math.max(0, liveTextOf(elements[last]).length - 1), Infinity]], setId) }
   }
   const sets = b.revisions.sets.some(s => s.id === setId) ? b.revisions.sets : [...b.revisions.sets, {

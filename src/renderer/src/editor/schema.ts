@@ -1,6 +1,6 @@
 /** ProseMirror schema for a script. Pure: usable without a DOM. */
 import { Schema, type DOMOutputSpec, type Node } from 'prosemirror-model'
-import { ELEMENT_TYPES, type ElementType, type Run, type SceneProps } from '@core/model'
+import { ELEMENT_TYPES, OUTLINE_KINDS, type ElementType, type OutlineKind, type Run, type SceneProps } from '@core/model'
 
 export interface LineAttrs {
   id: string
@@ -12,12 +12,16 @@ export interface LineAttrs {
   pageBreak: boolean
   bookmark: string | null
   revDeleted: number
+  outline: OutlineKind | null
+  custom: string | null
 }
 export interface ChangeAttrs { kind: 'ins' | 'del'; author: string; at: string }
 
 const lineDOM = (node: Node): DOMOutputSpec => {
   const a = node.attrs as LineAttrs
   const dom: Record<string, string> = { 'data-id': a.id, 'data-type': a.type, class: 'gr-line' }
+  if (a.type === 'outline') dom['data-outline'] = String(a.outline ?? 'body')
+  if (a.custom) dom['data-custom'] = a.custom
   if (a.align) dom['data-align'] = a.align
   if (a.scene?.number) dom['data-num'] = a.scene.number
   if (a.scene?.omitted) dom['data-omitted'] = ''
@@ -42,14 +46,15 @@ export const schema = new Schema({
       attrs: {
         id: { default: '' }, type: { default: 'action' }, align: { default: null }, scene: { default: null },
         alts: { default: null }, altIndex: { default: 0 }, pageBreak: { default: false }, bookmark: { default: null },
-        revDeleted: { default: 0 },
+        revDeleted: { default: 0 }, outline: { default: null }, custom: { default: null },
       },
       parseDOM: [
         {
           tag: 'p[data-type]',
           getAttrs: dom => {
             const type = (dom as HTMLElement).getAttribute('data-type') as ElementType
-            return { type: ELEMENT_TYPES.includes(type) ? type : 'action', scene: type === 'scene' ? {} : null }
+            const outline = OUTLINE_KINDS.find(k => String(k) === (dom as HTMLElement).getAttribute('data-outline'))
+            return { type: ELEMENT_TYPES.includes(type) ? type : 'action', scene: type === 'scene' ? {} : null, outline: type === 'outline' && outline ? outline : null, custom: (dom as HTMLElement).getAttribute('data-custom') }
           },
         },
         ...['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'pre', 'td', 'div'].map(tag => ({ tag, priority: 10 })),

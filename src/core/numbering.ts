@@ -89,6 +89,10 @@ export function clearSceneNumbers(elements: ScriptElement[]): ScriptElement[] {
 export function sceneEnd(elements: ScriptElement[], from: number): number {
   let to = from + 1
   while (to < elements.length && elements[to].type !== 'scene' && elements[to].type !== 'act') to++
+  // Outline headings just above the next scene introduce that scene, so they stay put as an act heading does.
+  let tail = to
+  while (tail - 1 > from && elements[tail - 1].type === 'outline') tail--
+  for (let i = tail; i < to; i++) if (typeof elements[i].outline === 'number') return i
   return to
 }
 /**
@@ -160,6 +164,7 @@ export function sceneList(doc: ScriptDocument, layout?: Layout): SceneInfo[] {
     if (!open) return
     if (!open.omitted) for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase())
     open.characters = [...cast]
+    open.lastElementIndex = Math.min(open.lastElementIndex, sceneEnd(doc.elements, open.firstElementIndex) - 1)
     open = null
   }
   doc.elements.forEach((e, i) => {

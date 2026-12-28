@@ -1,6 +1,6 @@
 /** Table read: speaks the script with a voice for each character and follows along on the page. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { liveTextOf, type ScriptElement } from '@core/model'
+import { printing, liveTextOf, type ScriptElement } from '@core/model'
 import { characterName } from '@core/smart'
 import { useApp } from '../state/store'
 import { useDerived } from '../state/derived'
@@ -34,7 +34,7 @@ export function ReadAloudDialog() {
   const lines = useMemo(() => {
     let who: string | null = null
     const out: Line[] = []
-    for (const e of doc.elements) {
+    for (const e of printing(doc.elements)) {
       const text = liveTextOf(e).trim()
       if (e.type === 'character') { who = characterName(text); if (names && text) out.push({ id: e.id, who: null, text: who, type: e.type }); continue }
       const spoken = e.type === 'dialogue' || e.type === 'lyrics'

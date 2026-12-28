@@ -86,6 +86,7 @@ export function runCommand(id: string, arg?: unknown): void {
     case 'view.inspector': if (s.focus) s.set({ focus: false }); return s.setPrefs({ inspector: s.focus || !s.prefs.inspector })
     case 'view.pages': return s.setPrefs({ mode: 'pages' })
     case 'view.draft': return s.setPrefs({ mode: 'draft' })
+    case 'view.outlineText': return s.setPrefs({ outlineText: !s.prefs.outlineText })
     case 'view.focus': s.set({ focus: !s.focus }); return void requestAnimationFrame(() => app().editor?.focus())
     case 'view.typewriter': return s.setPrefs({ typewriter: !s.prefs.typewriter })
     case 'view.theme.light': return s.setPrefs({ theme: 'light' })
@@ -130,9 +131,9 @@ export async function checkUpdates(loud: boolean) {
 /** Which commands are ticked in the menu. */
 export function menuState(): { checked: Record<string, boolean>; element: string | null } {
   const s = app(), p = s.prefs, d = s.doc
-  return { element: d ? s.selection.type : null, checked: {
+  return { element: d && s.selection.type ? s.selection.type + (typeof s.selection.outline === 'number' ? s.selection.outline : '') : null, checked: {
     'view.split': !!s.split, 'view.splitScript': s.view === 'script' && s.split === 'script', 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
-    'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
+    'view.outlineText': p.outlineText, 'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
     'prod.revisionMode': !!d?.revisions.mode, 'prod.lockPages': !!d?.lockedPages.length, 'prod.trackChanges': !!d?.trackChanges,
   } }
 }

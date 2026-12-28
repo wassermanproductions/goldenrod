@@ -353,7 +353,7 @@ export const templateById = (id: string): Template | undefined => TEMPLATES.find
 // ---------------------------------------------------------------- the writer's own
 
 /** What a saved template keeps. Everything else belongs to the one script it came from. */
-const KEPT = ['template', 'titlePage', 'styles', 'page', 'header', 'footer', 'mores', 'numbering', 'smart', 'macros', 'tagCategories'] as const
+const KEPT = ['template', 'titlePage', 'styles', 'customElements', 'page', 'header', 'footer', 'mores', 'numbering', 'smart', 'macros', 'tagCategories'] as const
 /** Script text without anything that points at notes, tags, revisions or tracked changes. */
 const cleanText = (list: ScriptElement[], numbers: boolean): ScriptElement[] => list.filter(e => !e.scene?.omitted).map(e => {
   const { alts: _a, altIndex: _i, revDeleted: _r, scene: s, ...rest } = e

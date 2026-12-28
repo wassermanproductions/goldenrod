@@ -1,6 +1,6 @@
 /** Numbers behind the Script Insights charts. */
 import { layoutScript, type Layout } from './layout'
-import { liveTextOf, type DaySession, type ScriptDocument } from './model'
+import { printing, liveTextOf, type DaySession, type ScriptDocument } from './model'
 import { analyzeScenes, characterStats, countWords, speechesOf, type SceneData } from './reports'
 import { characterName } from './smart'
 
@@ -88,7 +88,7 @@ export function insights(doc: ScriptDocument, layout: Layout = layoutScript(doc)
   const profiles = new Map(doc.characters.map(p => [characterName(p.name), p]))
   const totalWords = stats.reduce((n, c) => n + c.words, 0)
   let words = 0, dialogueWords = 0, actionWords = 0
-  for (const e of doc.elements) {
+  for (const e of printing(doc.elements)) {
     const n = countWords(liveTextOf(e))
     words += n
     if (e.type === 'dialogue' || e.type === 'lyrics') dialogueWords += n
