@@ -73,7 +73,8 @@ test('the unsaved work of a window that crashed is kept and offered again', asyn
   await file('Tide.goldenrod'); await menu('file.open')
   await expect(script(other)).toContainText('The tide goes out.')
   await expect(toast(other).filter({ hasText: 'unsaved work' })).toBeVisible()
-  // Writing on does not touch the copy that waits.
+  // Writing on does not touch the copy that waits, and the offer stays until it is answered.
+  await other.waitForTimeout(9500)
   await script(other).click(); await other.keyboard.press('End'); await other.keyboard.type(' New.')
   await expect.poll(() => recovered().length, { timeout: 15_000 }).toBe(2)
   expect(recovered().join()).toContain('PRECIOUS')

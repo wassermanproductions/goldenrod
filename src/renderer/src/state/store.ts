@@ -156,7 +156,7 @@ export interface AppState {
   prefs: Prefs
   /** The zoom the script is drawn at, and the largest at which its lines fit. */
   zoomed: { shown: number; limit: number }
-  toasts: { id: number; text: string; kind: 'info' | 'error' | 'success'; action?: { label: string; run: () => void } }[]
+  toasts: { id: number; text: string; kind: 'info' | 'error' | 'success'; action?: { label: string; run: () => void }; keep?: boolean }[]
   sprint: { endsAt: number; startedWords: number; minutes: number } | null
   undoStack: HistoryStep[]
   redoStack: HistoryStep[]
@@ -188,7 +188,8 @@ export interface AppState {
   travelWith(back: boolean, run: () => void): void
   set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'review' | 'tool' | 'selection' | 'editor' | 'sprint'>>): void
   setPrefs(patch: Partial<Prefs>): void
-  toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }): void
+  /** With `keep` it stays until it is answered or dismissed. */
+  toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }, keep?: boolean): void
   dismissToast(id: number): void
 }
 
@@ -291,16 +292,16 @@ export const useApp = create<AppState>((set, get) => ({
     })
   },
   // A dialog would open underneath the last message, so passing news steps aside. Errors stay.
-  set: patch => set(s => (patch.dialog && !s.dialog ? { ...patch, toasts: s.toasts.filter(t => t.kind === 'error') } : patch)),
+  set: patch => set(s => (patch.dialog && !s.dialog ? { ...patch, toasts: s.toasts.filter(t => t.kind === 'error' || t.keep) } : patch)),
   setPrefs: patch => {
     set({ prefs: { ...get().prefs, ...patch } })
     // Only what changed, so windows never undo each other's settings.
     void window.goldenrod?.setPrefs(patch)
   },
-  toast: (text, kind = 'info', action) => {
+  toast: (text, kind = 'info', action, keep) => {
     const id = ++toastId
-    set(s => ({ toasts: [...s.toasts.slice(-1), { id, text, kind, action }] }))
-    setTimeout(() => get().dismissToast(id), kind === 'error' ? 9000 : 4500)
+    set(s => ({ toasts: [...s.toasts.filter((t, i) => t.keep || i === s.toasts.length - 1), { id, text, kind, action, keep }] }))
+    if (!keep) setTimeout(() => get().dismissToast(id), kind === 'error' ? 9000 : 4500)
   },
   dismissToast: id => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
 }))

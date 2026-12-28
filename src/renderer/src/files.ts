@@ -198,7 +198,7 @@ function put(doc: ScriptDocument, path: string | null, opts: Omit<Script, 'doc' 
       settleDrafts(); app().editor?.flush()
       if (app().doc?.id !== doc.id || app().dirty) return recover(left)
       try { const item = await bridge().recoveryClaim(left.id); if (item) putRecovered(item.json, path) } catch (e) { app().toast(`This copy could not be opened. ${message(e)}`, 'error') }
-    })() })
+    })() }, true)
   }, () => undefined)
   if (from) app().toast(`Imported ${from}. Saving makes a Goldenrod script and leaves the original as it is.${doc.numbering.locked ? ' It came with scene numbers, so they are locked.' : ''}${/\.fdx$/i.test(from) ? ' To update the original, use Export Back in the File menu.' : ''}`, 'success')
   lastBackup = 0
@@ -267,7 +267,7 @@ export async function openFirst() {
     else if (f.recovered) putRecovered(f.json, f.path)
     else put(normalizeDocument(JSON.parse(f.json)), f.path, f)
   } catch (e) { app().toast(`The script could not be opened. ${message(e)}`, 'error') }
-  if (f.waiting) app().toast('Unsaved work from last time is waiting.', 'info', { label: 'Show', run: () => void bridge().newWindow() })
+  if (f.waiting) app().toast('Unsaved work from last time is waiting.', 'info', { label: 'Show', run: () => void bridge().newWindow() }, true)
 }
 /** A template with the writer's name and preferred paper filled in. */
 export function fromTemplate(id: string): ScriptDocument {
