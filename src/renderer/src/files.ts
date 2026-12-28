@@ -1,7 +1,7 @@
 /** Opening, saving, importing, exporting and recovering scripts. */
 import type { FileKind, OpenedFile, RecoveryItem, TemplateItem } from '@core/bridge'
 import type { ScriptDocument } from '@core/model'
-import { normalizeDocument, uid } from '@core/model'
+import { liveTextOf, normalizeDocument, uid } from '@core/model'
 import { EXPORTS, exportFile, importFile, setPdfWorker, type ExportFormat } from '@core/formats/index'
 import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url'
 import { renderPrintHtml, type PrintFonts, type PrintOptions } from '@core/print'
@@ -174,6 +174,17 @@ export async function openPath(path: string) {
 }
 export async function openDialog(kinds: FileKind[] = ['goldenrod', ...IMPORT_KINDS]) {
   try { const f = await bridge().open(kinds); if (f) await loadOpened(f) } catch (e) { app().toast(message(e), 'error') }
+}
+/** Pick a script to put inside this one. The dialog that follows asks where. */
+export async function chooseInsert() {
+  try {
+    const f = await bridge().open(['goldenrod', ...IMPORT_KINDS])
+    if (!f || !app().doc) return
+    const { doc } = await parseFile(f)
+    if (!doc.elements.some(e => liveTextOf(e).trim())) return app().toast(`“${f.name}” has no text to insert.`)
+    app().editor?.flush()
+    app().set({ dialog: { id: 'insertScript', arg: { doc, name: stem(f.name) } } })
+  } catch (e) { app().toast(`That script could not be read. ${message(e)}`, 'error') }
 }
 /** Start a script that has no file yet. */
 export async function start(make: () => ScriptDocument, dirty = false) {

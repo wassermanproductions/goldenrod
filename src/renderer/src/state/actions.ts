@@ -89,7 +89,8 @@ export function toggleOmit(ids: string[]) {
 /** Undo from a toast: the editor owns history while it is on screen. */
 export function undoStructural() {
   const s = app()
-  if (s.editor && (s.view === 'script' || s.split === 'script')) s.editor.run('edit.undo')
+  const { editor } = s
+  if (editor && (s.view === 'script' || s.split === 'script')) s.travelWith(true, () => editor.run('edit.undo'))
   else s.undoDoc()
 }
 

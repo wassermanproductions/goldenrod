@@ -16,7 +16,7 @@ export type NavTab = 'scenes' | 'characters' | 'notes' | 'tags' | 'marks'
 export type DialogId =
   | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage' | 'check'
   | 'smart' | 'macros' | 'renameCharacter' | 'reports' | 'compare' | 'goals' | 'readAloud' | 'sceneNumbers'
-  | 'revisions' | 'reviewChanges' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'saveTemplate'
+  | 'revisions' | 'reviewChanges' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'saveTemplate' | 'insertScript'
 
 export interface Prefs {
   theme: Theme
@@ -96,7 +96,7 @@ export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolea
 export interface FindResult { count: number; index: number; error?: string }
 
 /** One undoable change: the document fields it touched, before and after. */
-export interface HistoryStep { before: Partial<ScriptDocument>; after: Partial<ScriptDocument> }
+export interface HistoryStep { before: Partial<ScriptDocument>; after: Partial<ScriptDocument>; /** Text and lists changed as one: undoing the text in the editor takes the rest back too. */ whole?: boolean }
 
 export interface AppState {
   /** null shows the Home screen. */
@@ -131,7 +131,7 @@ export interface AppState {
   syncFromEditor(elements: ScriptElement[]): void
   setLayout(layout: Layout): void
   /** Everything else → store. Return the changed document (never mutate). Coalesces undo steps that share `key` within 1s. */
-  update(fn: (doc: ScriptDocument) => ScriptDocument, opts?: { undo?: boolean; key?: string }): void
+  update(fn: (doc: ScriptDocument) => ScriptDocument, opts?: { undo?: boolean; key?: string; whole?: boolean }): void
   /**
    * Undo/redo for board, outline, cards and dialogs. The script view uses the editor's own history.
    * Only the fields a step changed go back, and a step is passed over once something newer has changed
@@ -139,6 +139,8 @@ export interface AppState {
    */
   undoDoc(): void
   redoDoc(): void
+  /** Undo or redo in the script editor, along with whatever else belonged to that same change. */
+  travelWith(back: boolean, run: () => void): void
   set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'selection' | 'editor' | 'sprint'>>): void
   setPrefs(patch: Partial<Prefs>): void
   toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }): void
@@ -197,7 +199,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (changed === before) return
     const after = markStructure(before, changed)
     const now = Date.now()
-    const step = stepBetween(before, after)
+    const step: HistoryStep = { ...stepBetween(before, after), ...(opts.whole ? { whole: true } : {}) }
     const top = get().undoStack.at(-1)
     const coalesce = !!opts.key && opts.key === lastKey && now - lastAt < 1000 && opts.undo !== false && !!top &&
       Object.keys(step.before).every(k => !(k in top.after) || (top.after as Fields)[k] === (step.before as Fields)[k])
@@ -227,6 +229,20 @@ export const useApp = create<AppState>((set, get) => ({
       if (!t) return s
       lastKey = ''
       return { doc: t.doc, dirty: true, redoStack: t.from, undoStack: t.to, externalRev: s.externalRev + 1 }
+    })
+  },
+  travelWith: (back, run) => {
+    get().editor?.flush()
+    const s = get(), step = (back ? s.undoStack : s.redoStack).at(-1)
+    const ready = !!step?.whole && !!s.doc && untouched(s.doc, back ? step.after : step.before)
+    run()
+    get().editor?.flush()
+    if (!ready) return
+    set(now => {
+      const { elements, ...rest } = back ? step.before : step.after
+      if (!now.doc || !elements || !sameElements(now.doc.elements, elements)) return now
+      const from = (back ? now.undoStack : now.redoStack).slice(0, -1), to = [...(back ? now.redoStack : now.undoStack), step]
+      return { doc: { ...now.doc, ...rest }, dirty: true, undoStack: back ? from : to, redoStack: back ? to : from }
     })
   },
   set: patch => set(patch),

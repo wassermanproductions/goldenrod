@@ -14,7 +14,7 @@ import { useApp, type EditorHandle, type FindQuery, type FindResult, type Select
 import { M, schema, lineAttrs } from './schema'
 import { docToElements, elementsToDoc, indexDoc, nodeToLive } from './convert'
 import { externalTransaction } from './diff'
-import { META, here, lineAt, type EditorEnv } from './lines'
+import { META, here, lineAt, ownStep, type EditorEnv } from './lines'
 import * as edit from './edit'
 import { clearRevised, listChanges, markRevised, resolveChanges, trackTransaction, trackedDelete } from './changes'
 import { normalizePlugin, capitalize } from './normalize'
@@ -164,7 +164,8 @@ export class Controller {
     if (s.doc.elements === this.pushed) return
     const tr = externalTransaction(this.state, s.doc.elements)
     this.pushed = s.doc.elements
-    if (tr) this.dispatch(tr)
+    // Typing straight afterwards is a step of its own.
+    if (tr) { this.dispatch(tr); this.dispatch(ownStep(this.state.tr)) }
     this.syncDue = false
     const now = docToElements(this.state.doc)
     // Unchanged text keeps the objects it had; only a real difference (a repaired id, say) goes back.
