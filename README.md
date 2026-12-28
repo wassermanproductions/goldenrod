@@ -58,6 +58,8 @@ xattr -cr "/Applications/Goldenrod.app"
 
 |  |  |
 |---|---|
+| ![Character names offered from the first letter](docs/images/suggest.png) | ![The thesaurus beside the script](docs/images/thesaurus.png) |
+| **Suggestions**: type a letter and Goldenrod offers the names, places, and times already in your script. | **Thesaurus**: English synonyms, offline, beside the page. |
 | ![Beat board with linked beats](docs/images/board.png) | ![Scenes as index cards](docs/images/cards.png) |
 | **Beat Board**: an endless canvas for beats, images, and the lines between them. Send any beat to the script. | **Index Cards**: every scene as a card with summary, cast, color, and length. Drag to restructure the script. |
 | ![Outline timeline against the script](docs/images/outline.png) | ![Script insights charts](docs/images/insights.png) |
@@ -71,21 +73,25 @@ xattr -cr "/Applications/Goldenrod.app"
 
 ### Write
 - **Format as you type.** Return and Tab move between scene heading, action, character, parenthetical, dialogue, and transition. Real pages, real page breaks, automatic (MORE) and (CONT'D).
-- **Autocomplete** for characters, locations, times of day, extensions, and transitions, learned from your script.
+- **Suggestions from the first letter.** Type `A` and it offers Adam. Characters, locations, times of day, extensions, and transitions, all learned from your script, plus the person most likely to speak next.
 - **Dual dialogue, alternate lines, title page, lyrics, act breaks**, and custom element styles.
-- **Text shortcuts and autocorrect**, spell check, find and replace with element filters and regular expressions.
-- **Focus Mode, typewriter scrolling, split view**, and Daylight, Night, and Midnight themes.
-- **27 templates**: 19 formats for features, TV, stage, audio, comics, commercials, and short form, and eight story structures.
+- **Check Spelling, an offline thesaurus, and a name finder.** Pick a synonym and it keeps the ending of the word it replaces.
+- **Text shortcuts and autocorrect**, and find and replace by element, formatting, or regular expression.
+- **Outline text** on the page that never prints, and **Insert Script** to join drafts together.
+- **One window per script**, Focus Mode, typewriter scrolling, split view, and Daylight, Night, and Midnight themes.
+- **27 templates**: 19 formats for features, TV, stage, audio, comics, commercials, and short form, and eight story structures. Save your own setup as a template too.
 
 ### Shape
-- **Beat Board, Index Cards, and Outline Timeline**, all tied to the same script.
+- **Beat Board, Index Cards, and Outline Timeline**, all tied to the same script. Print a board on one page or across a wall.
+- **Character Arcs** follow one person scene by scene.
 - **Navigator** for scenes, characters, notes, tags, and bookmarks. Drag scenes to reorder.
-- **ScriptNotes** with categories, and character profiles with highlight colors.
+- **Script notes** with categories, and character profiles with highlight colors.
 
 ### Revise
 - **Revision Mode** with twelve colored sets, margin marks, and colored pages in the PDF.
 - **Track Changes** with accept and reject, and **Compare Scripts** side by side.
-- **Snapshots**, automatic backups, autosave, and crash recovery.
+- **Export Back** writes your changes into a partner's `.fdx` file, checks that they have not changed it, and keeps the old version.
+- **Snapshots**, automatic backups in a folder you choose, autosave, and crash recovery.
 
 ### Prep
 - **Scene numbers, locked pages, A pages, A/B scenes**, and omitted scenes.

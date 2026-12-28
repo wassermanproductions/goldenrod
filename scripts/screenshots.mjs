@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const root = resolve(import.meta.dirname, '..'), out = join(root, 'docs/images')
+const root = resolve(import.meta.dirname, '..'), out = process.argv[2] ?? join(root, 'docs/images')
 const data = mkdtempSync(join(tmpdir(), 'goldenrod-shots-'))
 const app = await _electron.launch({ args: ['.'], cwd: root, env: { ...process.env, GOLDENROD_E2E: '1', GOLDENROD_USER_DATA: data } })
 const page = await app.firstWindow()
@@ -31,6 +31,20 @@ await menu('view.inspector')
 await scene(1); await top('INT. WEIGHBRIDGE CABIN')
 await shot('hero')
 await menu('view.inspector')
+// Suggestions from the first letter, then the thesaurus; undone afterward so the other pictures stay the same.
+const last = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+{ const l = line('The computer beside her'), { height } = await l.boundingBox(); await l.click({ position: { x: 20, y: height - 8 } }) }
+await page.keyboard.press(last); await page.keyboard.press('Enter'); await menu('el.character')
+await page.keyboard.press('Escape'); await page.keyboard.type('T'); await page.waitForSelector('.gr-suggest, [role=listbox]')
+await shot('suggest')
+await page.keyboard.press('Escape'); await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace')
+if (!/look at the computer\.$/.test((await line('The computer beside her').innerText()).trim().replace(/\s+/g, ' ')) || await line('She does not look at the computer.').count() !== 1) throw new Error('The sample was changed')
+await line('Beside the plate, a cabin on stilts').evaluate(el => {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const i = n.textContent.indexOf('hesitate'); if (i >= 0) { getSelection().setBaseAndExtent(n, i, n, i + 8); return } }
+})
+await page.waitForTimeout(200); await menu('tools.thesaurus'); await page.waitForSelector('.g-sense'); await shot('thesaurus')
+await page.locator('.g-tool').getByRole('button', { name: /close/i }).first().click()
 await menu('view.cards'); await shot('cards')
 await menu('view.board'); await shot('board')
 await menu('view.outline'); await shot('outline')

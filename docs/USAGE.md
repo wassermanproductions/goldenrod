@@ -6,6 +6,10 @@ The Home screen offers a blank script, 27 templates, your recent files, and a sa
 
 Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board file and Goldenrod makes an editable copy. Your original is left alone until you choose where to save.
 
+**Each script has its own window.** The Window menu lists every open script, and opening a file that is already open brings its window forward. To open a recent script in a new window, right-click it on the Home screen, or hold ⌘ (Ctrl on Windows and Linux) and click. You can copy or drag between scripts and the elements keep their types.
+
+**Make your own template** with **File → Save as Template**. It keeps your styles, page layout, headers, numbering, word lists, macros, tag categories, and title page, and the text too if you like. Notes, snapshots, revision marks, and locked pages are never included. Find it under My templates.
+
 ## Write
 
 **Return** moves to the element that usually comes next. **Tab** changes the element you are on. Between them you rarely need the mouse:
@@ -20,10 +24,36 @@ Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board
 | Transition | Scene heading | Action |
 
 - Type `int.` or `ext.` at the start of a line and it becomes a scene heading.
-- Suggestions appear as you type names, places, times of day, and transitions. **Return** accepts one and moves on; **Tab** only accepts it.
 - **Return** on an empty scene heading opens the element picker.
 - **Shift+Return** adds a line break inside an element.
+- `(` on an empty dialogue line starts a parenthetical.
 - **F6** and **Shift+F6** move the keyboard between the script and the panels around it.
+
+### Suggestions
+
+Goldenrod learns the names, places, and times in your script and offers them as you type. If the script has an Adam, typing `A` on a character line offers him.
+
+- On a scene heading you get INT./EXT., then locations, then times of day. On a character line you get names, then extensions such as (V.O.). Transitions have their own list.
+- A new character line starts with the person most likely to speak next.
+- **Return** accepts the highlighted suggestion and moves on. **Tab** accepts it and stays. The arrow keys choose another.
+- **Escape** hides the list for that line and leaves the other kinds alone.
+- Turn any kind off in **Settings → Writing**. Edit the lists, or stop a word from being suggested, in **Tools → Autocomplete Lists**.
+
+### Words
+
+- **Check Spelling** (F7) goes through a selection, a scene, or the whole script. Names and scene headings are left alone. Ignore All lasts for this script; Add to Dictionary lasts for every script.
+- Right-click a misspelled word to fix it.
+- **Settings → Spelling** picks the languages on Windows and Linux. Each dictionary is downloaded once. On a Mac, Goldenrod uses the languages in System Settings.
+- **Thesaurus** (Shift+F7, or right-click → Synonyms) works offline and covers English. The word you pick keeps its ending: *walked* becomes *marched*.
+- **Find a Name** in the Tools menu suggests character names by origin and first letter, and avoids initials you have already used.
+
+### More on the page
+
+**Outline text** lets you plan inside the script: choose Outline 1, 2, 3, or Outline Text from **Format → Element**. It shows on the page but never prints and never changes the page count. **View → Show Outline Text** hides it.
+
+**Insert Script** in the File menu adds another script after the current scene or at the end. Characters, tags, notes, beats, and word lists join yours, and one undo takes it all back.
+
+**Find & Replace** can also look for formatting: bold, italic, underlined, highlighted, revised, or noted text, with or without words.
 
 **Dual dialogue** pairs the speech you are in with the one beside it. **Alternate Line** keeps several versions of a line and lets you switch between them. **Shortcuts & Autocorrect** expands your own abbreviations.
 
@@ -33,7 +63,10 @@ Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board
 - **Index Cards**: one card per scene. Drag to restructure; the script follows.
 - **Outline Timeline**: lanes of acts, sequences, and beats on a page ruler, above the script as written. Ripple pushes later items along as you make room.
 - **Insights**: scene lengths, dialogue balance, who appears where, and your writing history.
+- **Character Arcs**: one character, scene by scene, with their lines and a note on what changes for them.
 - **Split View** puts any two of these side by side.
+
+The printer button on the Beat Board and the Outline Timeline prints them or saves a PDF, on one page or spread over several.
 
 ## Revise
 
@@ -41,7 +74,7 @@ Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board
 2. Turn on **Revision Mode**. New and changed text takes the set's color, and an asterisk prints in the margin.
 3. Export the full script, or only the revised pages, from **Export PDF**.
 
-**Track Changes** is for working with a partner: every edit is kept until someone accepts or rejects it. **Compare Scripts** shows two drafts side by side, and can bring the differences in as a revision set.
+**Track Changes** is for working with a partner: every edit is kept until someone accepts or rejects it. **Review Changes** opens a bar above the script and steps through them while you keep writing. **Format Check** works the same way. **Compare Scripts** shows two drafts side by side, and can bring the differences in as a revision set.
 
 ## Prepare for production
 
@@ -53,7 +86,11 @@ Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board
 
 ## Your files
 
-A `.goldenrod` file holds the script and everything around it: beats, outline, notes, tags, revisions, goals, and snapshots. Goldenrod saves an open file as you work, keeps dated backups, and offers to recover unsaved work after a crash. **Snapshots & Backups** in the File menu has both.
+A `.goldenrod` file holds the script and everything around it: beats, outline, notes, tags, revisions, goals, and snapshots. Goldenrod saves an open file as you work, keeps dated backups, and offers to recover unsaved work after a crash. **Snapshots & Backups** in the File menu has both. To keep backups somewhere else, such as an external drive, choose a folder in **Settings → Files and you**.
+
+### Working with a partner in .fdx
+
+Open their file, write, then choose **File → Export Back**, which shows the name of their file. Goldenrod asks the first time, warns you if the file has changed since, and keeps the version it replaces in Snapshots & Backups. An `.fdx` file has no room for snapshots, goals, character profiles, or Beat Board pictures, and tracked changes go in as if accepted, so save a Goldenrod script to keep everything.
 
 | Going to | Use | Stays behind |
 |---|---|---|
@@ -62,7 +99,7 @@ A `.goldenrod` file holds the script and everything around it: beats, outline, n
 | Notes in a word processor | Word | Planning views |
 | Readers and crew | PDF | |
 
-Older `.fdr` scripts open with their elements, bold, italic, underline, and title page. Notes and revision marks in them are left behind. To send the script on, export it as `.fdx`.
+Older `.fdr` scripts open with their elements, bold, italic, underline, and title page. Notes and revision marks in them are left behind. Special elements in an `.fdx` file, such as "Text Message", keep their name and look and go back out the same way. To send the script on, export it as `.fdx`.
 
 PDFs open as editable scripts if they contain real text. Scans do not, because Goldenrod does not read text from images.
 
@@ -72,6 +109,7 @@ PDFs open as editable scripts if they contain real text. Scans do not, because G
 |---|---|---|
 | New Script | ⌘ N | Ctrl+N |
 | New from Template | ⌘ ⇧ N | Ctrl+Shift+N |
+| New Window | ⌘ ⇧ O | Ctrl+Shift+O |
 | Open | ⌘ O | Ctrl+O |
 | Close Script | ⌘ W | Ctrl+W |
 | Save | ⌘ S | Ctrl+S |
@@ -119,14 +157,17 @@ PDFs open as editable scripts if they contain real text. Scans do not, because G
 | Dual Dialogue | ⌘ D | Ctrl+D |
 | Page Break Before | ⌘ ↩ | Ctrl+Enter |
 | New Scene | ⌘ ⇧ ↩ | Ctrl+Shift+Enter |
-| ScriptNote | ⌘ ⇧ M | Ctrl+Shift+M |
+| Script Note | ⌘ ⇧ M | Ctrl+Shift+M |
 | Bookmark | ⌘ ⇧ B | Ctrl+Shift+B |
 | Alternate Line | ⌘ ⇧ L | Ctrl+Shift+L |
 | Production Tag | ⌘ ⇧ T | Ctrl+Shift+T |
+| Check Spelling | F7 | F7 |
+| Thesaurus | ⇧ F7 | Shift+F7 |
 | Format Check | ⌘ ⇧ K | Ctrl+Shift+K |
 | Reports | ⌘ ⇧ R | Ctrl+Shift+R |
 | Revision Mode | ⌘ ⌥ R | Alt+Shift+R |
 | Track Changes | ⌘ ⌥ G | Alt+Shift+G |
+| Next Window | ⌘ ` | Ctrl+F6 |
 | Keyboard Shortcuts | ⌘ / | Ctrl+/ |
 | Settings | ⌘ , | Ctrl+, |
 
