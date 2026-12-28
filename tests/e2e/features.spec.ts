@@ -186,7 +186,7 @@ test('the page makes room for panels, fits the width on request, and keeps its p
   /** How far text runs past the right edge of the pane. */
   const over = () => page.evaluate(() => { const r = document.querySelector('.gr-root')!.getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.gr-line')].map(l => l.getBoundingClientRect().right)) - r.right })
   const pref = (patch: object) => page.evaluate(p => (window as any).__app.getState().setPrefs(p), patch)
-  await write('int. lamp room - night\n'); for (let i = 0; i < 30; i++) await write(`Rain ${i} falls on the glass and nobody in the whole of the lamp room looks up to see it at all.\n`)
+  await write('int. lamp room - night\n'); for (let i = 0; i < 30; i++) { await page.keyboard.insertText(`Rain ${i} falls on the glass and nobody in the whole of the lamp room looks up to see it at all.`); await press('Enter') }
   await pref({ navigator: true, inspector: true }); await page.setViewportSize({ width: 900, height: 600 })
   await expect.poll(drawn).toBeLessThan(0.95); await expect.poll(over).toBeLessThanOrEqual(0)
   // A zoom chosen by hand is kept, and Fit Page Width follows the window.
