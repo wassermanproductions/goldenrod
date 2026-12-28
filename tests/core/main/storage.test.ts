@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Backups, PrefsStore, Recents, Recovery, atomicWrite, renameRetry, settled } from '../../../src/main/storage'
+import { Backups, Links, PrefsStore, Recents, Recovery, atomicWrite, digest, digestOf, renameRetry, sameFile, settled } from '../../../src/main/storage'
 import { Grants } from '../../../src/main/grants'
 
 const posix = process.platform !== 'win32'
@@ -109,4 +109,51 @@ it('grants exact absolute paths only', () => {
   expect(g.has(dir)).toBe(false)
   expect(g.has(join(dir, 'a', 'b'))).toBe(false)
   expect(g.has('relative')).toBe(false)
+})
+
+it('compares paths the way each system does', () => {
+  const win = new Grants('win32')
+  win.add('C:\\Scripts\\Tide.fdx')
+  expect(['c:\\scripts\\TIDE.fdx', 'C:/Scripts/Tide.fdx', 'C:\\Scripts\\x\\..\\Tide.fdx'].every(p => win.has(p))).toBe(true)
+  expect(['C:\\Scripts\\Tide2.fdx', 'D:\\Scripts\\Tide.fdx', 'Scripts\\Tide.fdx', '\\\\nas\\Scripts\\Tide.fdx'].some(p => win.has(p))).toBe(false)
+  win.add('\\\\nas\\Scripts\\Tide.fdx')
+  expect(win.has('\\\\NAS\\scripts\\tide.fdx')).toBe(true)
+  const linux = new Grants('linux')
+  linux.add('/s/Tide.fdx')
+  expect([linux.has('/s/./Tide.fdx'), linux.has('/s/tide.fdx'), linux.has('C:\\s\\Tide.fdx')]).toEqual([true, false, false])
+  linux.remove('/s/Tide.fdx')
+  expect(linux.has('/s/Tide.fdx')).toBe(false)
+})
+
+it('knows one file by two names', async () => {
+  const a = join(dir, 'a.fdx'), b = join(dir, 'b.fdx')
+  writeFileSync(a, 'x'); writeFileSync(b, 'x')
+  expect(await sameFile(a, join(dir, '.', 'a.fdx'))).toBe(true)
+  expect(await sameFile(a, b)).toBe(false)
+  expect(await sameFile(join(dir, 'gone'), join(dir, 'missing'))).toBe(false)
+  if (posix) { symlinkSync(a, join(dir, 'link.fdx')); expect(await sameFile(join(dir, 'link.fdx'), a)).toBe(true) }
+  expect(await digestOf(join(dir, 'gone'))).toBe(null)
+  expect(await digestOf(a)).toBe(digest('x'))
+})
+
+it('keeps two recovery copies of one script apart', async () => {
+  const r = new Recovery(join(dir, 'recovery'))
+  await r.save({ id: 'a', title: 'A', path: null, json: '1' }, new Date(1000))
+  await r.save({ id: 'a', title: 'A', path: '/copy', json: '2' }, new Date(2000), 'a.2')
+  expect((await r.list()).map(i => [i.key, i.id, i.json])).toEqual([['a.2', 'a', '2'], ['a', 'a', '1']])
+  await r.clear('a')
+  expect(await r.find('a')).toBe(null)
+  expect((await r.find('a.2'))!.json).toBe('2')
+  // Copies written before they had names of their own.
+  writeFileSync(join(dir, 'recovery', 'old.json'), JSON.stringify({ id: 'old', title: 'O', path: null, json: '3', at: 'x' }))
+  expect((await r.find('old'))!.json).toBe('3')
+})
+
+it('remembers which .fdx a script came from and survives a damaged list', async () => {
+  const l = new Links(dir)
+  await l.set('d1', { path: '/a.fdx', hash: 'h', confirmed: false })
+  expect(await new Links(dir).get('d1')).toMatchObject({ path: '/a.fdx', hash: 'h', confirmed: false })
+  expect([await l.get('d2'), await l.get('constructor')]).toEqual([null, null])
+  writeFileSync(join(dir, 'links.json'), '{"d1":{"path":4},"d3":')
+  expect(await new Links(dir).get('d1')).toBe(null)
 })

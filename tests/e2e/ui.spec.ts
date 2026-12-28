@@ -160,7 +160,10 @@ test('exports every format and imports them back', async () => {
   await answer(1)
   for (const ext of ['fdx', 'fountain', 'docx', 'txt', 'pdf']) {
     await file(`out.${ext}`)
+    // The script that is open keeps its window, so each import arrives in a new one.
+    const opened = app!.waitForEvent('window')
     await menu('file.import')
+    page = await opened
     await expect(page.locator('.g-toast').filter({ hasText: `Imported out.${ext}` }), ext).toBeVisible({ timeout: 20000 })
     await expect(page.locator('.g-scene-h'), ext).toHaveText(/INT\. PUMP ROOM - NIGHT/)
     await expect(script(), ext).toContainText('It was dry on Tuesday.')

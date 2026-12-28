@@ -41,7 +41,10 @@ test('an older .fdr goes out as .fdx, PDF, Word and Fountain, and every one come
   }
   expect(readFileSync(join(dir, 'out.pdf')).subarray(0, 5).toString()).toBe('%PDF-')
   for (const name of made) {
-    await at(name); await menu('file.import')
+    await at(name)
+    const opened = app.waitForEvent('window')
+    await menu('file.import')
+    page = await opened
     await expect(page.locator('.g-doc-state')).toContainText(name)
     await expect.poll(script, { message: name }).toEqual(original)
   }

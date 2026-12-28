@@ -59,11 +59,8 @@ export function pushActivity() {
   const d = { words: t.words - pushed.words, pages: t.pages - pushed.pages, minutes: t.minutes - pushed.minutes }
   if (!d.words && !d.pages && !d.minutes) return
   pushed = { ...t }
-  const { prefs, setPrefs } = useApp.getState()
-  const list = prefs.activity ?? []
-  const had = list.find(a => a.date === day) ?? { date: day, words: 0, pages: 0, minutes: 0 }
-  setPrefs({ activity: [...list.filter(a => a.date !== day), {
-    date: day, words: Math.max(0, had.words + d.words), pages: Math.max(0, had.pages + d.pages), minutes: Math.max(0, had.minutes + d.minutes) }].slice(-400) })
+  // Added up by the shell, because several windows may be writing on the same day.
+  void window.goldenrod.addActivity({ date: day, ...d }).catch(() => undefined)
 }
 
 export function startSessions(): () => void {

@@ -2,8 +2,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { constants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { BackupItem, RecentFile, RecoveryItem } from '@core/bridge'
-import { backupDate, backupName, backupsToDrop, compareBackups, extOf, fileError, isBackupName, safeId } from './util'
+import type { BackupItem, DaySession, RecentFile, RecoveryItem } from '@core/bridge'
+import { pathKey } from './grants'
+import { addToHistory, backupDate, backupName, backupsToDrop, compareBackups, extOf, fileError, isBackupName, safeId } from './util'
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException)?.code
@@ -84,6 +85,18 @@ export function atomicWrite(path: string, data: string | Uint8Array, before?: (t
   })
 }
 
+export const digest = (data: string | Uint8Array): string => createHash('sha256').update(data).digest('hex')
+/** What is in a file now, as a fingerprint. Null when it is not there. */
+export async function digestOf(path: string): Promise<string | null> {
+  try { return digest(await fs.readFile(path)) } catch (e) { if (['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) return null; throw e }
+}
+/** True when two paths lead to one file, also through a link or, where the disk ignores them, other capitals. */
+export async function sameFile(a: string, b: string): Promise<boolean> {
+  if (pathKey(a) === pathKey(b)) return true
+  const [x, y] = await Promise.all([a, b].map(p => fs.stat(p, { bigint: true }).catch(() => null)))
+  return !!x && !!y && x.ino !== 0n && x.ino === y.ino && x.dev === y.dev
+}
+
 /** A JSON file that survives being damaged: a broken file is set aside and the default used. */
 export class JsonFile<T extends object> {
   private value: T | null = null
@@ -120,6 +133,33 @@ export class PrefsStore {
     const next = { ...(await this.file.get()), ...Object.fromEntries(clean) }
     await this.file.set(next)
     return { ...next }
+  }
+  /** Add to today's writing. Done here because several windows count at once. */
+  async addActivity(day: DaySession): Promise<DaySession[]> {
+    const next = { ...(await this.file.get()) }
+    const list = addToHistory(next.activity, day)
+    next.activity = list
+    await this.file.set(next)
+    return list
+  }
+}
+
+/** The .fdx file a script came from, by script. Kept outside the script, so a file someone sends cannot name a path. */
+export interface FileLink { path: string; /** Its contents when last read or written here. */ hash: string; /** The writer has agreed to replace it. */ confirmed: boolean; at: string }
+const MAX_LINKS = 300
+export class Links {
+  private readonly file: JsonFile<Record<string, FileLink>>
+  constructor(dir: string) {
+    this.file = new JsonFile<Record<string, FileLink>>(join(dir, 'links.json'), () => ({}), v => (isRecord(v)
+      ? Object.fromEntries(Object.entries(v).filter((e): e is [string, FileLink] => isRecord(e[1]) && typeof e[1].path === 'string' && typeof e[1].hash === 'string' && typeof e[1].at === 'string')) : null))
+  }
+  async get(docId: string): Promise<FileLink | null> {
+    const all = await this.file.get()
+    return Object.hasOwn(all, docId) ? all[docId]! : null
+  }
+  async set(docId: string, link: Omit<FileLink, 'at'>, now = new Date()): Promise<void> {
+    const all = { ...(await this.file.get()), [docId]: { ...link, at: now.toISOString() } }
+    await this.file.set(Object.fromEntries(Object.entries(all).sort((a, b) => (a[1].at < b[1].at ? 1 : -1)).slice(0, MAX_LINKS)))
   }
 }
 
@@ -164,6 +204,8 @@ export class DiskVersions {
     const was = this.seen.get(path), now = was && await this.look(path)
     return !!now && now !== was
   }
+  /** A script moving to another window takes along what is known about its file. */
+  copy(path: string, from: DiskVersions): void { const v = from.seen.get(path); if (v) this.seen.set(path, v) }
 }
 
 export class Backups {
@@ -177,7 +219,6 @@ export class Backups {
     const bytes = await fs.readFile(source)
     const last = names.at(-1)
     if (last) {
-      const digest = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
       const prev = await fs.readFile(join(dir, last)).catch(() => null)
       if (prev && prev.length === bytes.length && digest(prev) === digest(bytes)) return
     }
@@ -197,32 +238,38 @@ export class Backups {
   }
   async read(docId: string, file: string): Promise<string> {
     if (!isBackupName(file)) throw new Error('That is not a backup.')
-    try { return await fs.readFile(join(this.folder(docId), file), 'utf8') } catch (e) { throw fileError(e, 'open', file) }
+    try {
+      const b = await fs.readFile(join(this.folder(docId), file))
+      return b[0] === 0xff && b[1] === 0xfe ? b.toString('utf16le', 2) : b.toString('utf8')
+    } catch (e) { throw fileError(e, 'open', file) }
   }
 }
 
+/** `key` names the copy. It is the script's id unless two copies of one script are open or waiting. */
+export type StoredRecovery = RecoveryItem & { key: string }
 export class Recovery {
   constructor(private readonly dir: string) {}
-  private file(id: string) { return join(this.dir, `${safeId(id)}.json`) }
-  async save(item: Omit<RecoveryItem, 'at'>, now = new Date()): Promise<void> {
-    // Queued by document so a clear can never be overtaken by an earlier save.
-    await serial(`recovery:${item.id}`, async () => {
+  private file(key: string) { return join(this.dir, `${safeId(key)}.json`) }
+  async save(item: Omit<RecoveryItem, 'at'>, now = new Date(), key = item.id): Promise<void> {
+    // Queued by copy so a clear can never be overtaken by an earlier save.
+    await serial(`recovery:${key}`, async () => {
       await fs.mkdir(this.dir, { recursive: true })
-      await atomicWrite(this.file(item.id), JSON.stringify({ ...item, at: now.toISOString() } satisfies RecoveryItem))
+      await atomicWrite(this.file(key), JSON.stringify({ ...item, key, at: now.toISOString() } satisfies StoredRecovery))
     })
   }
-  clear(id: string): Promise<void> {
-    return serial(`recovery:${id}`, () => fs.rm(this.file(id), { force: true }))
+  clear(key: string): Promise<void> {
+    return serial(`recovery:${key}`, () => fs.rm(this.file(key), { force: true }))
   }
-  async list(): Promise<RecoveryItem[]> {
+  async list(): Promise<StoredRecovery[]> {
     const names = (await fs.readdir(this.dir).catch(() => [] as string[])).filter(n => n.endsWith('.json'))
     const items = await Promise.all(names.map(async n => {
       try {
         const v: unknown = JSON.parse(await fs.readFile(join(this.dir, n), 'utf8'))
         if (!isRecord(v) || typeof v.id !== 'string' || typeof v.json !== 'string' || typeof v.at !== 'string') return null
-        return { id: v.id, title: typeof v.title === 'string' ? v.title : 'Untitled', path: typeof v.path === 'string' ? v.path : null, at: v.at, json: v.json }
+        return { id: v.id, key: typeof v.key === 'string' ? v.key : v.id, title: typeof v.title === 'string' ? v.title : 'Untitled', path: typeof v.path === 'string' ? v.path : null, at: v.at, json: v.json }
       } catch { return null }
     }))
     return items.filter(i => i !== null).sort((a, b) => (a.at < b.at ? 1 : -1))
   }
+  async find(key: string): Promise<StoredRecovery | null> { return (await this.list()).find(i => i.key === key) ?? null }
 }

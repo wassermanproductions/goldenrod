@@ -4,7 +4,7 @@ import { ELEMENT_LABELS, liveTextOf } from '@core/model'
 import { useApp } from '../state/store'
 import { useDerived } from '../state/derived'
 import { jumpTo, nextLineOf } from '../state/actions'
-import { canRun, isEditorCommand, runCommand } from '../commands'
+import { canRun, isEditorCommand, labelOf, runCommand } from '../commands'
 import { formatKeys } from '../keys'
 import { Empty, Input } from '../ui/common'
 import { Icon } from '../icons'
@@ -53,7 +53,7 @@ export function PaletteDialog() {
   const doc = useApp(s => s.doc)
   const { scenes, characters } = useDerived()
   const all = useMemo<Item[]>(() => [
-    ...COMMANDS.filter(c => c.id !== 'edit.palette' && canRun(c.id)).map(c => ({ key: c.id, label: c.label, hint: c.sub ? `${c.menu}, ${c.sub}` : c.menu, keys: c.keys && formatKeys(c.keys), icon: isEditorCommand(c.id) ? 'edit' : 'command', boost: 5, run: () => runCommand(c.id) })),
+    ...COMMANDS.filter(c => c.id !== 'edit.palette' && canRun(c.id)).map(c => ({ key: c.id, label: labelOf(c), hint: c.sub ? `${c.menu}, ${c.sub}` : c.menu, keys: c.keys && formatKeys(c.keys), icon: isEditorCommand(c.id) ? 'edit' : 'command', boost: 5, run: () => runCommand(c.id) })),
     ...(doc ? scenes.map(s => ({ key: s.element.id, label: `${s.number}. ${s.heading || 'Untitled scene'}`, hint: `Page ${s.page}`, icon: 'scenes', run: () => jumpTo(s.element.id) })) : []),
     ...(doc ? characters.map(c => ({ key: 'c' + c.name, label: c.name, hint: c.speeches === 1 ? '1 line' : `${c.speeches} lines`, icon: 'person', run: () => nextLineOf(c.name) })) : []),
   ], [doc, scenes, characters])

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { GoldenrodBridge } from '../core/bridge'
+import type { GoldenrodBridge, SharedChange } from '../core/bridge'
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string }
 /** Failures come back as data so the renderer sees a clean message without Electron's prefix. */
@@ -20,13 +20,15 @@ function listeners<A extends unknown[]>() {
 }
 const command = listeners<[string]>()
 const openPath = listeners<[string]>()
-const closing = listeners<[]>()
+const closing = listeners<[boolean]>()
+const shared = listeners<[SharedChange]>()
 ipcRenderer.on('gr:command', (_e, id: string) => command.emit(id))
 ipcRenderer.on('gr:open-path', (_e, path: string) => openPath.emit(path))
-ipcRenderer.on('gr:close-request', () => {
+ipcRenderer.on('gr:shared', (_e, change: SharedChange) => shared.emit(change))
+ipcRenderer.on('gr:close-request', (_e, again: boolean) => {
   // Tells main the page is alive, and whether anything will answer.
   tell('closeAck', closing.set.size > 0)
-  closing.emit()
+  closing.emit(again === true)
 })
 
 const info = ipcRenderer.sendSync('gr:info') as { version: string; platform: GoldenrodBridge['platform'] }
@@ -49,12 +51,23 @@ const bridge: GoldenrodBridge = {
   recoverySave: item => call('recoverySave', item),
   recoveryClear: id => call('recoveryClear', id),
   recoveryList: () => call('recoveryList'),
+  recoveryClaim: id => call('recoveryClaim', id),
+  recoveryWindow: id => call('recoveryWindow', id),
   backups: docId => call('backups', docId),
   readBackup: (docId, file) => call('readBackup', docId, file),
   toPdf: (html, opts) => call('toPdf', html, opts),
   print: (html, opts) => call('print', html, opts),
   getPrefs: () => call('getPrefs'),
   setPrefs: prefs => call('setPrefs', prefs),
+  addActivity: day => call('addActivity', day),
+  newWindow: script => call('newWindow', script),
+  first: () => call('first'),
+  showIfOpen: path => call('showIfOpen', path),
+  windows: () => call('windows'),
+  showWindow: id => tell('showWindow', id),
+  linkFile: (docId, from) => call('linkFile', docId, from),
+  linkedFile: docId => call('linkedFile', docId),
+  exportBack: (docId, data, leftOut) => call('exportBack', docId, data, leftOut),
   setWindow: state => tell('setWindow', state),
   setMenuState: state => tell('setMenuState', state),
   confirm: opts => call('confirm', opts),
@@ -63,6 +76,7 @@ const bridge: GoldenrodBridge = {
   checkForUpdates: () => call('checkForUpdates'),
   onCommand: fn => command.on(fn),
   onOpenPath: fn => openPath.on(fn),
+  onShared: fn => shared.on(fn),
   onCloseRequest: fn => closing.on(fn),
   allowClose: ok => tell('allowClose', ok),
   ready: () => tell('ready'),

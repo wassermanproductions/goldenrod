@@ -5,6 +5,7 @@
  * watching `externalRev` and applies as one undoable transaction.
  */
 import { create } from 'zustand'
+import type { LinkedFile } from '@core/bridge'
 import type { DaySession, ScriptDocument, ScriptElement, ElementType } from '@core/model'
 import { newDocument } from '@core/model'
 import type { Layout } from '@core/layout'
@@ -51,6 +52,9 @@ export const DEFAULT_PREFS: Prefs = {
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
+
+/** How one window is laid out. A change stays in that window and is where the next new one starts; every other setting changes everywhere at once. */
+export const WINDOW_PREFS: ReadonlySet<keyof Prefs> = new Set(['zoom', 'mode', 'typewriter', 'navigator', 'inspector', 'navTab', 'navWidth', 'inspectorWidth', 'splitRatio'])
 
 export interface Selection {
   elementId: string | null
@@ -116,6 +120,8 @@ export interface AppState {
   saveError: string | null
   /** Name of the file an unsaved import came from. */
   importedFrom: string | null
+  /** The .fdx this script came from and can be exported back to. */
+  linked: LinkedFile | null
 
   load(doc: ScriptDocument, path: string | null, opts?: { dirty?: boolean }): void
   closeDoc(): void
@@ -170,7 +176,7 @@ let toastId = 0
 let lastKey = ''
 let lastAt = 0
 const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, sprint: null, split: null, focus: false,
-  saving: false, saveError: null, importedFrom: null }
+  saving: false, saveError: null, importedFrom: null, linked: null }
 
 export const useApp = create<AppState>((set, get) => ({
   doc: null, path: null, dirty: false, externalRev: 0, view: 'script', editor: null, prefs: DEFAULT_PREFS, toasts: [], ...fresh,
@@ -224,9 +230,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
   set: patch => set(patch),
   setPrefs: patch => {
-    const prefs = { ...get().prefs, ...patch }
-    set({ prefs })
-    void window.goldenrod?.setPrefs(prefs)
+    set({ prefs: { ...get().prefs, ...patch } })
+    // Only what changed, so windows never undo each other's settings.
+    void window.goldenrod?.setPrefs(patch)
   },
   toast: (text, kind = 'info', action) => {
     const id = ++toastId

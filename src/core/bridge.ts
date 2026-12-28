@@ -1,11 +1,34 @@
 /** The only surface the renderer may use to reach the desktop. Implemented in src/preload. */
 export type FileKind = 'goldenrod' | 'fdx' | 'fdr' | 'fountain' | 'txt' | 'pdf' | 'html' | 'rtf' | 'docx' | 'csv' | 'json' | 'image'
 
+export type { DaySession } from './model'
+import type { DaySession } from './model'
+
 export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
 export interface RecentFile { path: string; name: string; at: string; exists: boolean }
 export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
 export interface BackupItem { file: string; at: string; size: number }
 export interface PdfOptions { width: number; height: number; outline: boolean }
+/** A script handed to another window. With nothing given, the new window shows the Home screen. */
+export interface WindowRequest {
+  json: string; docId: string; path: string | null; dirty: boolean
+  /** Name of the file it was imported from. */
+  from: string | null
+  /** The .fdx it was imported from, to export back to. */
+  source: string | null
+}
+/** What a new window starts with: a whole script, or a path to read. */
+export interface FirstScript { json: string | null; path: string | null; dirty: boolean; from: string | null; recovered: boolean; /** Unsaved scripts from last time that are waiting on the Home screen. */ waiting: number }
+export interface WindowInfo { id: number; label: string; current: boolean }
+/** The .fdx a script came from. */
+export interface LinkedFile { path: string; name: string }
+export interface MenuMarks {
+  checked: Record<string, boolean>; element: string | null
+  /** Commands that cannot run now, and commands whose name depends on the script. */
+  disabled?: string[]; labels?: Record<string, string>
+}
+/** Something every window shares has changed. */
+export interface SharedChange { prefs?: object; recents?: boolean; recovery?: boolean }
 export interface UpdateInfo { current: string; latest: string | null; url: string; available: boolean }
 
 export interface GoldenrodBridge {
@@ -26,7 +49,12 @@ export interface GoldenrodBridge {
   /** Crash recovery: the unsaved state of an open document. */
   recoverySave(item: Omit<RecoveryItem, 'at'>): Promise<void>
   recoveryClear(id: string): Promise<void>
+  /** Unsaved scripts from last time, except those open in a window now. */
   recoveryList(): Promise<RecoveryItem[]>
+  /** Take one over in this window. Null when it is gone. */
+  recoveryClaim(id: string): Promise<RecoveryItem | null>
+  /** Open one in a window of its own. */
+  recoveryWindow(id: string): Promise<boolean>
   backups(docId: string): Promise<BackupItem[]>
   readBackup(docId: string, file: string): Promise<string>
   /** Render self-contained print HTML to PDF bytes. */
@@ -35,10 +63,26 @@ export interface GoldenrodBridge {
   print(html: string, opts: PdfOptions): Promise<void>
   getPrefs<T extends object>(): Promise<Partial<T>>
   setPrefs(prefs: object): Promise<void>
-  /** Window title, unsaved dot, represented file. */
-  setWindow(state: { title: string; dirty: boolean; path: string | null }): void
-  /** Menu check marks and enabled state, keyed by command id. */
-  setMenuState(state: { checked: Record<string, boolean>; element: string | null }): void
+  /** Add to the writing history that every script shares. */
+  addActivity(day: DaySession): Promise<void>
+  /** Window title, unsaved dot, represented file. `fresh` means opening a script here would replace nothing. */
+  setWindow(state: { title: string; dirty: boolean; path: string | null; docId?: string | null; fresh?: boolean }): void
+  /** Menu check marks, names and enabled state, keyed by command id. The menu follows the window in front. */
+  setMenuState(state: MenuMarks): void
+  /** Open another window. False when there can only be one. */
+  newWindow(script?: WindowRequest): Promise<boolean>
+  /** The script this window was opened for. Answers once. */
+  first(): Promise<FirstScript | null>
+  /** If a window has this file open, bring it forward and say whether it is this one. */
+  showIfOpen(path: string): Promise<'here' | 'elsewhere' | null>
+  windows(): Promise<WindowInfo[]>
+  /** Bring a window forward. Null means the next one. */
+  showWindow(id: number | null): void
+  /** Remember the .fdx a script came from: one just read here, or that of the script it is a copy of. */
+  linkFile(docId: string, from: { path: string } | { copyOf: string }): Promise<LinkedFile | null>
+  linkedFile(docId: string): Promise<LinkedFile | null>
+  /** Replace the .fdx a script came from, after asking and keeping a backup. `leftOut` says what the format does not hold. */
+  exportBack(docId: string, data: string, leftOut: string): Promise<'written' | 'cancelled' | 'opened'>
   /** Native three-way prompt; index of the pressed button. */
   confirm(opts: { message: string; detail?: string; buttons: string[]; cancelId?: number }): Promise<number>
   openExternal(url: string): Promise<void>
@@ -47,8 +91,9 @@ export interface GoldenrodBridge {
   /** Commands from the native menu. Returns an unsubscribe function. */
   onCommand(fn: (id: string) => void): () => void
   onOpenPath(fn: (path: string) => void): () => void
-  /** The window wants to close; answer with allowClose. */
-  onCloseRequest(fn: () => void): () => void
+  onShared(fn: (change: SharedChange) => void): () => void
+  /** The window wants to close; answer with allowClose. `again` repeats a question answered a moment ago while quitting. */
+  onCloseRequest(fn: (again: boolean) => void): () => void
   allowClose(ok: boolean): void
   /** Tell main the renderer is ready to receive open-path events. */
   ready(): void

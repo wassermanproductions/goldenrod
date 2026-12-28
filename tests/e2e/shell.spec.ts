@@ -78,8 +78,9 @@ test('launches an isolated page with the bridge and nothing else', async () => {
       frames: await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))), new Promise(r => setTimeout(() => r(false), 3000))]),
     }
   })
-  expect(r.keys).toEqual(['allowClose', 'backups', 'checkForUpdates', 'clearRecents', 'confirm', 'getPrefs', 'onCloseRequest', 'onCommand', 'onOpenPath', 'open', 'openExternal', 'pathForFile',
-    'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClear', 'recoveryList', 'recoverySave', 'revealPath', 'saveDialog', 'setMenuState', 'setPrefs', 'setWindow', 'toPdf', 'version', 'write'])
+  expect(r.keys).toEqual(['addActivity', 'allowClose', 'backups', 'checkForUpdates', 'clearRecents', 'confirm', 'exportBack', 'first', 'getPrefs', 'linkFile', 'linkedFile', 'newWindow', 'onCloseRequest', 'onCommand', 'onOpenPath',
+    'onShared', 'open', 'openExternal', 'pathForFile', 'platform', 'print', 'readBackup', 'readPath', 'ready', 'recents', 'recoveryClaim', 'recoveryClear', 'recoveryList', 'recoverySave', 'recoveryWindow', 'revealPath',
+    'saveDialog', 'setMenuState', 'setPrefs', 'setWindow', 'showIfOpen', 'showWindow', 'toPdf', 'version', 'windows', 'write'])
   expect(r.platform).toBe(process.platform)
   expect(r.version).toBe(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
   expect(r.node).toEqual(Array(5).fill('undefined'))
@@ -222,8 +223,40 @@ test('opens files from the command line and the system', async () => {
   writeFileSync(a, 'INT. A'); writeFileSync(b, '<x/>')
   const page = await launch({}, [a])
   await app!.evaluate(({ app }, p) => { app.emit('open-file', { preventDefault() {} }, p); app.emit('open-file', { preventDefault() {} }, '/etc/passwd') }, b)
-  await expect.poll(() => page.evaluate(() => (window as any).log.paths)).toEqual([a, b])
-  expect(await page.evaluate(async p => (await (window as any).goldenrod.readPath(p)).name, b)).toBe('b.fdx')
+  await expect.poll(() => app!.windows().length).toBe(2)
+  const other = app!.windows().find(w => w !== page)!
+  const paths = (p: Page) => p.evaluate(() => (window as any).log?.paths)
+  await expect.poll(() => paths(page)).toEqual([a])
+  await expect.poll(() => paths(other)).toEqual([b])
+  expect(await other.evaluate(async p => (await (window as any).goldenrod.readPath(p)).name, b)).toBe('b.fdx')
+})
+
+test('a window cannot reach what was opened in another', async () => {
+  const a = join(dir, 'a.goldenrod'), b = join(dir, 'b.fdx')
+  writeFileSync(a, '{"schema":1,"id":"script-a"}'); writeFileSync(b, '<x/>')
+  const one = await launch({}, [a])
+  await expect.poll(() => one.evaluate(() => (window as any).log.paths)).toEqual([a])
+  // The first window holds the script and has linked an .fdx; the second knows both paths and ids.
+  await app!.evaluate(({ app }, p) => { app.emit('open-file', { preventDefault() {} }, p) }, b)
+  await expect.poll(() => app!.windows().length).toBe(2)
+  const two = app!.windows().find(w => w !== one)!
+  await expect.poll(() => two.evaluate(() => (window as any).log?.paths)).toEqual([b])
+  await one.evaluate(async p => { const g = (window as any).goldenrod; await g.readPath(p); g.setWindow({ title: 'A', dirty: true, path: p, docId: 'script-a', fresh: false }); await g.recoverySave({ id: 'script-a', title: 'A', path: p, json: '{}' }) }, a)
+  expect(await two.evaluate(async p => { const g = (window as any).goldenrod; await g.readPath(p); return (await g.linkFile('script-b', { path: p })).name }, b)).toBe('b.fdx')
+  const why = (page: Page, call: string, ...args: unknown[]) => page.evaluate(([c, a]) => (window as any).goldenrod[c as string](...a as unknown[]).then((v: unknown) => v, (e: Error) => `refused: ${e.message}`), [call, args] as const)
+  // It is in the recent list, which is shared, yet stays with its window while it is open there.
+  expect(((await why(two, 'recents')) as { path: string }[]).map(r => r.path)).toContain(a)
+  for (const [call, ...args] of [['readPath', a], ['write', a, 'x'], ['revealPath', a], ['newWindow', { json: '{}', docId: 'z', path: a, dirty: false, from: null, source: null }]] as const) expect(await why(two, call, ...args), call).toContain('refused')
+  for (const [call, ...args] of [['readPath', b], ['exportBack', 'script-b', '<y/>', ''], ['linkFile', 'mine', { path: b }], ['linkFile', 'mine', { copyOf: 'script-b' }], ['linkedFile', 'script-b']] as const)
+    if (call === 'readPath') continue; else expect(await why(one, call, ...args).then(v => v === null || String(v).includes('refused')), call).toBe(true)
+  expect(await why(two, 'recoveryList')).toEqual([])
+  expect(await why(two, 'recoveryClaim', 'script-a')).toBe(null)
+  await two.evaluate(() => (window as any).goldenrod.recoveryClear('script-a'))
+  expect(existsSync(join(userData(), 'recovery', 'script-a.json'))).toBe(true)
+  // Choosing the file in a save dialog is the person's choice, but never while it is open elsewhere.
+  await hook('GOLDENROD_DIALOG_PATH', a)
+  expect(await why(two, 'saveDialog', 'a', 'goldenrod')).toContain('open in another window')
+  expect([readFileSync(a, 'utf8'), readFileSync(b, 'utf8')]).toEqual(['{"schema":1,"id":"script-a"}', '<x/>'])
 })
 
 test('asks before closing, honours the answer, and quits after yes', async () => {

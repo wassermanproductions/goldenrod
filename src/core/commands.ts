@@ -6,7 +6,9 @@
  * Ctrl+Alt is how Windows reports AltGr, which types letters such as ś, ñ and @ on many
  * keyboards, and Linux desktops claim it too. Everywhere but on a Mac those shortcuts use Alt+Shift.
  */
-export const keysOn = (keys: string, mac: boolean): string => (mac ? keys : keys.replace('CmdOrCtrl+Alt+', 'Alt+Shift+'))
+export const keysOn = (keys: string, mac: boolean): string => (mac ? keys
+  // The key above Tab is a dead key on many keyboards; Ctrl+F6 is the usual next-window key there.
+  : keys.replace('CmdOrCtrl+Alt+', 'Alt+Shift+').replace('CmdOrCtrl+`', 'CmdOrCtrl+F6'))
 const host = globalThis as { goldenrod?: { platform?: string }; process?: { platform?: string }; navigator?: { platform?: string } }
 const platform = host.goldenrod?.platform ?? host.process?.platform
 const MAC = platform ? platform === 'darwin' : /Mac/.test(host.navigator?.platform ?? '')
@@ -17,6 +19,7 @@ const c = (menu: string, group: number, id: string, label: string, keys?: string
 export const COMMANDS: CommandDef[] = [
   c('File', 1, 'file.new', 'New Script', 'CmdOrCtrl+N'),
   c('File', 1, 'file.newTemplate', 'New from Template…', 'CmdOrCtrl+Shift+N'),
+  c('File', 1, 'file.newWindow', 'New Window', 'CmdOrCtrl+Shift+O'),
   c('File', 1, 'file.open', 'Open…', 'CmdOrCtrl+O'),
   c('File', 1, 'file.home', 'Home Screen'),
   c('File', 2, 'file.close', 'Close Script', 'CmdOrCtrl+W'),
@@ -26,6 +29,7 @@ export const COMMANDS: CommandDef[] = [
   c('File', 3, 'file.import', 'Import (.fdx, .fdr, Fountain, PDF, Word, text)…', 'CmdOrCtrl+Shift+I'),
   c('File', 3, 'file.export', 'Export…', 'CmdOrCtrl+E'),
   c('File', 3, 'file.exportPdf', 'Export PDF…', 'CmdOrCtrl+Shift+E'),
+  c('File', 3, 'file.exportBack', 'Export Back to .fdx'),
   c('File', 4, 'file.print', 'Print…', 'CmdOrCtrl+P'),
   c('Edit', 1, 'edit.undo', 'Undo', 'CmdOrCtrl+Z'),
   c('Edit', 1, 'edit.redo', 'Redo', 'CmdOrCtrl+Shift+Z'),
@@ -102,6 +106,7 @@ export const COMMANDS: CommandDef[] = [
   c('Production', 3, 'prod.lockPages', 'Lock / Unlock Pages', undefined, { check: true }),
   c('Production', 4, 'prod.trackChanges', 'Track Changes', 'CmdOrCtrl+Alt+G', { check: true }),
   c('Production', 4, 'prod.reviewChanges', 'Review Changes…'),
+  c('Window', 2, 'window.next', 'Next Window', 'CmdOrCtrl+`'),
   c('Help', 1, 'help.shortcuts', 'Keyboard Shortcuts', 'CmdOrCtrl+/'),
   c('Help', 1, 'help.sample', 'Open Sample Script'),
   c('Help', 2, 'help.website', 'Goldenrod on GitHub'),

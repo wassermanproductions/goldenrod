@@ -10,6 +10,7 @@ const P: Record<string, ReactNode> = {
   tag: <><path d="M2.5 2.5h5l6 6-5 5-6-6z" /><circle cx="5.3" cy="5.3" r=".6" fill="currentColor" /></>,
   bookmark: <path d="M4 2.5h8v11L8 10.5l-4 3z" />,
   search: <><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3.25 3.25" /></>,
+  window: <><rect x="2" y="5" width="9" height="8.5" rx="1.5" /><path d="M5 5V4a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 4v5a1.5 1.5 0 0 1-1.5 1.5H11" /></>,
   split: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M8 3v10" /></>,
   panelLeft: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></>,
   panelRight: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M10 3v10" /></>,

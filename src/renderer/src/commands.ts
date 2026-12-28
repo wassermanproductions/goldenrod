@@ -1,10 +1,11 @@
 /** One place that carries out every command, whether it came from the menu, a key, a button or the palette. */
-import { COMMANDS } from '@core/commands'
+import type { MenuMarks } from '@core/bridge'
+import { COMMANDS, type CommandDef } from '@core/commands'
 import { sampleScript } from '@core/sample'
 import type { DialogId, View } from './state/store'
 import { useApp } from './state/store'
 import { setRevisionMode, toggleLockPages, toggleOmit, withEditor, newNote, deleteNote } from './state/actions'
-import { closeScript, newBlank, openDialog, IMPORT_KINDS, save, start } from './files'
+import { closeScript, exportBack, newBlank, openDialog, IMPORT_KINDS, save, start } from './files'
 import { matches } from './keys'
 import { closeMenu } from './ui/menu'
 
@@ -19,10 +20,12 @@ const DIALOGS: Record<string, [DialogId, unknown?]> = {
   'prod.revisions': ['revisions'], 'prod.reviewChanges': ['reviewChanges'], 'help.shortcuts': ['shortcuts'], 'app.about': ['about'], 'app.settings': ['settings'], 'ins.tag': ['tag'],
 }
 /** Usable with no script open. */
-const ANYWHERE = new Set(['file.new', 'file.newTemplate', 'file.open', 'file.home', 'file.close', 'file.import', 'edit.palette', 'edit.undo', 'edit.redo', 'help.shortcuts', 'help.sample',
+const ANYWHERE = new Set(['file.new', 'file.newWindow', 'window.next', 'file.newTemplate', 'file.open', 'file.home', 'file.close', 'file.import', 'edit.palette', 'edit.undo', 'edit.redo', 'help.shortcuts', 'help.sample',
   'help.website', 'help.support', 'help.updates', 'app.about', 'app.settings', 'view.theme.light', 'view.theme.dark', 'view.theme.midnight', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'])
 export const isEditorCommand = (id: string) => (id.startsWith('el.') || id.startsWith('fmt.') || id.startsWith('ins.') || id === 'edit.selectScene' || id === 'prod.markRevised' || id === 'prod.clearRevised') && !DIALOGS[id]
-export const canRun = (id: string) => ANYWHERE.has(id) || !!app().doc
+export const canRun = (id: string) => ANYWHERE.has(id) || (!!app().doc && (id !== 'file.exportBack' || !!app().linked))
+/** What a command is called right now. */
+export const labelOf = (c: CommandDef) => (c.id === 'file.exportBack' && app().linked ? `Export Back to ${app().linked!.name}` : c.label)
 
 const textField = (): HTMLInputElement | HTMLTextAreaElement | null => {
   const n = document.activeElement
@@ -67,8 +70,11 @@ export function runCommand(id: string, arg?: unknown): void {
   if (isEditorCommand(id)) return withEditor(ed => { ed.run(id, arg ?? (id === 'fmt.highlight' ? s.prefs.highlightColor : undefined)); if (!textField()) ed.focus() })
   switch (id) {
     case 'file.new': return void newBlank()
+    case 'file.newWindow': return void window.goldenrod.newWindow()
+    case 'window.next': return window.goldenrod.showWindow(null)
+    case 'file.exportBack': return void exportBack()
     case 'file.open': return void openDialog()
-    case 'file.home': case 'file.close': return void (id === 'file.home' && !s.doc ? null : closeScript())
+    case 'file.home': case 'file.close': return void (id === 'file.home' && !s.doc ? null : closeScript(id === 'file.home'))
     case 'file.save': return void save()
     case 'file.saveAs': return void save({ as: true })
     case 'file.import': return void openDialog(IMPORT_KINDS)
@@ -128,9 +134,9 @@ export async function checkUpdates(loud: boolean) {
 }
 
 /** Which commands are ticked in the menu. */
-export function menuState(): { checked: Record<string, boolean>; element: string | null } {
+export function menuState(): MenuMarks {
   const s = app(), p = s.prefs, d = s.doc
-  return { element: d ? s.selection.type : null, checked: {
+  return { disabled: s.linked ? [] : ['file.exportBack'], labels: s.linked ? { 'file.exportBack': `Export Back to ${s.linked.name}` } : {}, element: d ? s.selection.type : null, checked: {
     'view.split': !!s.split, 'view.splitScript': s.view === 'script' && s.split === 'script', 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
     'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
     'prod.revisionMode': !!d?.revisions.mode, 'prod.lockPages': !!d?.lockedPages.length, 'prod.trackChanges': !!d?.trackChanges,

@@ -7,7 +7,8 @@ import { useApp } from '../state/store'
 import { fromTemplate, openPath, recover, start } from '../files'
 import { runCommand } from '../commands'
 import { Icon } from '../icons'
-import { Button, Empty, plural } from './common'
+import { Button, Empty, IconButton, plural } from './common'
+import { openMenu } from './menu'
 
 const FEATURED = ['screenplay', 'short-film', 'drama-pilot', 'half-hour-single', 'stage-play', 'three-act']
 /** A tiny page drawn from the template itself: each bar is an element at its real indent. */
@@ -47,7 +48,13 @@ export function Home() {
     window.goldenrod.recents().then(setRecents, () => setRecents([]))
     window.goldenrod.recoveryList().then(l => setRecovery([...l].sort((a, b) => b.at.localeCompare(a.at))), () => setRecovery([]))
   }
-  useEffect(() => { refresh(); addEventListener('focus', refresh); return () => removeEventListener('focus', refresh) }, [])
+  useEffect(() => {
+    refresh(); addEventListener('focus', refresh)
+    const off = window.goldenrod.onShared(c => { if (c.recents || c.recovery) refresh() })
+    return () => { removeEventListener('focus', refresh); off() }
+  }, [])
+  const missing = (r: RecentFile) => toast(`“${r.name}” is no longer at ${r.path}. It may have been moved, renamed or deleted.`, 'error', { label: 'Find it…', run: () => runCommand('file.open') })
+  const open = (r: RecentFile, alone = false) => r.exists ? void openPath(r.path, alone) : missing(r)
   const history = useMemo(() => sessionHistory({ sessions: activity ?? [], goals: { dailyMinutes: 0, dailyPages: 0, dailyWords: 0, targetPages: 0 } }, new Date(), 7), [activity])
   const most = Math.max(1, ...history.days.map(d => d.words))
   const discard = async (r: RecoveryItem) => {
@@ -64,10 +71,10 @@ export function Home() {
       </div>
     </div>
 
-    {recovery.length > 0 && <section aria-labelledby="h-rec"><div className="g-home-h"><h2 id="h-rec">Recovered work</h2></div>
+    {recovery.length > 0 && <section aria-labelledby="h-rec"><div className="g-home-h"><h2 id="h-rec">Recovered work</h2>{recovery.length > 1 && <Button s="sm" v="primary" style={{ marginRight: 0 }} data-tip="Each script opens in its own window" onClick={() => void recover(...recovery)}>Recover all {recovery.length}</Button>}</div>
       <ul className="g-list" style={{ background: 'var(--panel)' }}>{recovery.map(r => <li key={r.id}><Icon name="history" style={{ color: 'var(--accent-text)', flex: 'none' }} />
         <div className="g-grow"><strong>{r.title}</strong><div className="g-hint g-ellipsis">Unsaved changes from {ago(r.at).replace(/^(Today|Yesterday|Just)/, m => m.toLowerCase())}{r.path && ` in ${r.path.split(/[\\/]/).pop()}`}</div></div>
-        <Button s="sm" v="quiet" onClick={() => void discard(r)}>Discard</Button><Button s="sm" v="primary" onClick={() => void recover(r)}>Recover</Button></li>)}</ul>
+        <Button s="sm" v="quiet" onClick={() => void discard(r)}>Discard</Button><Button s="sm" v={recovery.length > 1 ? undefined : 'primary'} aria-label={recovery.length > 1 ? `Recover ${r.title}` : undefined} onClick={() => void recover(r)}>Recover</Button></li>)}</ul>
     </section>}
 
     <section aria-labelledby="h-tpl"><div className="g-home-h"><h2 id="h-tpl">Start from a template</h2><Button s="sm" v="quiet" onClick={() => runCommand('file.newTemplate')}>All {TEMPLATES.length} templates<Icon name="chevronRight" size={13} /></Button></div>
@@ -77,10 +84,12 @@ export function Home() {
     <div className="g-home-cols">
       <section aria-labelledby="h-recents"><div className="g-home-h"><h2 id="h-recents">Recent scripts</h2>{!!recents?.length && <Button s="sm" v="quiet" onClick={() => void window.goldenrod.clearRecents().then(refresh)}>Clear</Button>}</div>
         {recents && !recents.length && <Empty icon="file" title="Nothing here yet" action={<Button s="sm" onClick={() => runCommand('help.sample')}>Open the sample script</Button>}>Scripts you save or open are listed here.</Empty>}
-        {recents?.map(r => <button key={r.path} type="button" className="g-recent" aria-disabled={!r.exists || undefined} style={r.exists ? undefined : { opacity: 0.6 }}
-          onClick={() => r.exists ? void openPath(r.path) : toast(`“${r.name}” is no longer at ${r.path}. It may have been moved, renamed or deleted.`, 'error', { label: 'Find it…', run: () => runCommand('file.open') })}>
+        {recents?.map(r => <div key={r.path} className="g-recent-row"><button type="button" className="g-recent" aria-disabled={!r.exists || undefined} style={r.exists ? undefined : { opacity: 0.6 }}
+          onClick={e => open(r, e.metaKey || e.ctrlKey)}
+          onContextMenu={e => { e.preventDefault(); openMenu(e.clientX || e.clientY ? e : e.currentTarget, [{ label: 'Open', run: () => open(r) }, { label: 'Open in New Window', run: () => open(r, true) }]) }}>
           <Icon name={r.exists ? 'file' : 'warning'} style={{ gridArea: '1 / 1 / 3 / 2' }} /><span className="g-ellipsis" style={{ fontWeight: 500 }}>{r.name.replace(/\.goldenrod$/i, '')}</span><small style={{ gridArea: '1 / 3 / 3 / 4' }}>{r.exists ? ago(r.at) : 'Missing'}</small>
-          <small className="g-ellipsis" style={{ gridArea: '2 / 2' }}>{r.path.replace(/[\\/][^\\/]*$/, '')}</small></button>)}
+          <small className="g-ellipsis" style={{ gridArea: '2 / 2' }}>{r.path.replace(/[\\/][^\\/]*$/, '')}</small></button>
+          {r.exists && <IconButton s="sm" icon="window" label={`Open ${r.name} in a new window`} onClick={() => open(r, true)} />}</div>)}
       </section>
       <aside className="g-stack" style={{ gap: 28 }}>
         <section aria-labelledby="h-streak"><div className="g-home-h"><h2 id="h-streak">{history.streak ? `${plural(history.streak, 'day')} in a row` : 'This week'}</h2></div>

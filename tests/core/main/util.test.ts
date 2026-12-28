@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolve } from 'node:path'
-import { backupDate, backupName, backupsToDrop, compareVersions, externalUrl, fileError, filesFromArgv, fitBounds, isBackupName, readRelease, resolveAsset, safeFileName, safeId, shellTheme, spellLanguages, withExtension } from '../../../src/main/util'
+import { addToHistory, backupDate, backupName, backupsToDrop, cascade, compareVersions, externalUrl, fileError, filesFromArgv, fitBounds, isBackupName, readRelease, resolveAsset, safeFileName, safeId, scriptId, shellTheme, spellLanguages, windowLabels, withExtension, type Rect } from '../../../src/main/util'
 
 describe('safeId', () => {
   it('keeps clean ids', () => expect(safeId('a1B2-_z')).toBe('a1B2-_z'))
@@ -102,4 +102,37 @@ it('falls back to the dark theme', () => {
 it('explains file errors', () => {
   const e = fileError(Object.assign(new Error('x'), { code: 'ENOSPC' }), 'save', '/a/My Script.goldenrod')
   expect(e.message).toBe('Could not save “My Script.goldenrod”. The disk is full. Free some space, or use Save As to choose another disk.')
+})
+
+describe('several windows', () => {
+  const screen = { x: 0, y: 25, width: 1600, height: 1000 }, size = { width: 1200, height: 800 }
+  it('steps each new window down and right, and starts over at the edge', () => {
+    expect(cascade({ x: 100, y: 100, ...size }, screen)).toEqual({ x: 128, y: 128, ...size })
+    const taken: Rect[] = [{ x: 100, y: 100, ...size }]
+    for (let i = 0; i < 12; i++) {
+      const next = cascade(taken.at(-1)!, screen, taken)
+      expect(next.x >= 0 && next.y >= 25 && next.x + next.width <= 1600 && next.y + next.height <= 1025).toBe(true)
+      expect(taken.some(t => t.x === next.x && t.y === next.y)).toBe(false)
+      taken.push(next)
+    }
+    // On a second display to the left, and when the window fills the screen.
+    expect(cascade({ x: -1500, y: 60, ...size }, { x: -1600, y: 0, width: 1600, height: 1000 })).toEqual({ x: -1472, y: 88, ...size })
+    expect(cascade({ x: 0, y: 25, width: 1600, height: 1000 }, screen)).toEqual({ x: 0, y: 25, width: 1600, height: 1000 })
+  })
+  it('names windows so that no two read the same', () => {
+    const w = (title: string, file: string | null = null) => ({ title, file })
+    expect(windowLabels([w('Tide', 'Tide.goldenrod'), w('Lamp'), w('Tide', 'Tide 2.goldenrod'), w('Lamp'), w('Home Screen')]))
+      .toEqual(['Tide (Tide.goldenrod)', 'Lamp', 'Tide (Tide 2.goldenrod)', 'Lamp (2)', 'Home Screen'])
+  })
+  it('adds up writing from every window', () => {
+    const day = { date: '2026-01-02', words: 10, pages: 1, minutes: 5 }
+    const once = addToHistory('damaged', day)
+    expect(once).toEqual([day])
+    expect(addToHistory([{ date: '2026-01-01', words: 1, pages: 0, minutes: 0 }, ...once], { ...day, words: -4 })).toEqual([{ date: '2026-01-01', words: 1, pages: 0, minutes: 0 }, { date: '2026-01-02', words: 6, pages: 2, minutes: 10 }])
+  })
+  it('reads the id of a saved script and nothing that only looks like one', () => {
+    expect(scriptId('{\n  "schema": 1,\n  "id": "dabc",\n  "title": "x"')).toBe('dabc')
+    expect(scriptId('\ufeff{"id":"d1"}')).toBe('d1')
+    expect(scriptId('{"elements":[{"id":"e1"}]}')).toBe(null)
+  })
 })
