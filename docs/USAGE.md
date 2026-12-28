@@ -23,10 +23,11 @@ Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board
 | Parenthetical | Dialogue | Dialogue |
 | Transition | Scene heading | Action |
 
-- Type `int.` or `ext.` at the start of a line and it becomes a scene heading.
+- Type `int` or `ext` at the start of a line, with or without the period, and it becomes a scene heading.
 - **Return** on an empty scene heading opens the element picker.
 - **Shift+Return** adds a line break inside an element.
 - `(` on an empty dialogue line starts a parenthetical.
+- In a note or any other side field, **Escape** keeps what you typed and goes back to the script.
 - **F6** and **Shift+F6** move the keyboard between the script and the panels around it.
 
 ### Suggestions
@@ -35,7 +36,7 @@ Goldenrod learns the names, places, and times in your script and offers them as 
 
 - On a scene heading you get INT./EXT., then locations, then times of day. On a character line you get names, then extensions such as (V.O.). Transitions have their own list.
 - A new character line starts with the person most likely to speak next.
-- **Return** accepts the highlighted suggestion and moves on. **Tab** accepts it and stays. The arrow keys choose another.
+- **Return** accepts the highlighted suggestion and moves on. After INT./EXT. or a location it stays on the line, ready for what comes next. **Tab** accepts it and stays. The arrow keys choose another.
 - **Escape** hides the list for that line and leaves the other kinds alone.
 - Turn any kind off in **Settings → Writing**. Edit the lists, or stop a word from being suggested, in **Tools → Autocomplete Lists**.
 
@@ -52,6 +53,8 @@ Goldenrod learns the names, places, and times in your script and offers them as 
 **Outline text** lets you plan inside the script: choose Outline 1, 2, 3, or Outline Text from **Format → Element**. It shows on the page but never prints and never changes the page count. **View → Show Outline Text** hides it.
 
 **Insert Script** in the File menu adds another script after the current scene or at the end. Characters, tags, notes, beats, and word lists join yours, and one undo takes it all back.
+
+**Zoom** with the slider at the bottom right. The page shrinks by itself when a panel needs the room. **View → Fit Page Width** keeps the whole page across the window, whatever its size.
 
 **Find & Replace** can also look for formatting: bold, italic, underlined, highlighted, revised, or noted text, with or without words.
 
@@ -78,7 +81,7 @@ The printer button on the Beat Board and the Outline Timeline prints them or sav
 
 ## Prepare for production
 
-- **Scene Numbers** adds numbers in either margin. Lock them and a new scene between 12 and 13 becomes 12A.
+- **Scene Numbers** adds numbers in either margin. Lock them and a new scene between 12 and 13 becomes 12A. A script that arrives with numbers such as 12A keeps them, already locked. Unlock them in the same place.
 - **Lock Pages** freezes page numbers. Added material makes A pages; cuts leave a page short.
 - **Omit Scene** prints OMITTED beside the number and keeps the scene so you can restore it.
 - **Production Tags** mark props, wardrobe, vehicles, and more. Select the text, then tag it.
@@ -87,6 +90,8 @@ The printer button on the Beat Board and the Outline Timeline prints them or sav
 ## Your files
 
 A `.goldenrod` file holds the script and everything around it: beats, outline, notes, tags, revisions, goals, and snapshots. Goldenrod saves an open file as you work, keeps dated backups, and offers to recover unsaved work after a crash. **Snapshots & Backups** in the File menu has both. To keep backups somewhere else, such as an external drive, choose a folder in **Settings → Files and you**.
+
+If a sync service or another program changes a script you have open, Goldenrod does not save over it. Autosave stops, and Save asks whether to replace the other version, which is kept as a backup, or to save yours under a new name.
 
 ### Working with a partner in .fdx
 
