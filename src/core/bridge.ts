@@ -57,7 +57,8 @@ export interface SpellingBridge {
   onChange(fn: (state: SpellingState) => void): () => void
 }
 /** What the right-click menu offers for the word under the pointer. */
-export interface ContextWord { word: string; groups: { title: string; words: string[] }[] }
+/** `groups` is null while the word list is still being read. */
+export interface ContextWord { word: string; groups: { title: string; words: string[] }[] | null }
 export type ContextPick = 'synonym' | 'fix' | 'thesaurus' | 'ignore' | 'spelling' | 'learned'
 
 export interface GoldenrodBridge {

@@ -127,8 +127,8 @@ test('right-click offers synonyms, and ignores a word in this script', async () 
     }, word)
     await page.mouse.click(at!.x, at!.y, { button: 'right' })
   }
-  // On a busy machine the first click can land before the page is ready for it.
-  await expect.poll(async () => { await rightClick('walked'); await page.waitForTimeout(400); return app!.evaluate(() => !!(globalThis as any).lastMenu) }).toBe(true)
+  // The first click may come before the word list is read; the menu then offers only the thesaurus itself.
+  await expect.poll(async () => { await rightClick('walked'); await page.waitForTimeout(400); return app!.evaluate(() => !!(globalThis as any).lastMenu?.items.find((i: any) => i.label === 'Synonyms')?.submenu.items.find((i: any) => i.label === 'marched')) }).toBe(true)
   await pick('Synonyms', 'marched')
   await expect.poll(() => text(1)).toContain('light marched along')
   // A correction is an edit like any other: tracked, and undone in one step.

@@ -83,7 +83,7 @@ function askPage(wc: WebContents): Promise<ContextWord | null> {
     const hear = (e: Electron.IpcMainEvent, reply: unknown, value: unknown) => {
       if (e.sender !== wc || reply !== id) return
       const v = value as ContextWord | null
-      finish(v && typeof v.word === 'string' && Array.isArray(v.groups) ? v : null)
+      finish(v && typeof v.word === 'string' && (v.groups === null || Array.isArray(v.groups)) ? v : null)
     }
     const timer = setTimeout(() => finish(null), 400)
     ipcMain.on('gr:contextWord', hear)
@@ -111,10 +111,10 @@ export async function wordItems(wc: WebContents, p: Electron.ContextMenuParams):
     ])
   }
   if (at?.word) {
-    const groups = at.groups.slice(0, 4)
+    const groups = (at.groups ?? []).slice(0, 4)
     out.push([{ label: 'Synonyms', submenu: [
       ...groups.flatMap((g): MenuItemConstructorOptions[] => [{ label: label(cut(g.title, 60)), enabled: false }, ...g.words.slice(0, 8).map(w => ({ label: label(w), click: pick('synonym', w) })), { type: 'separator' }]),
-      ...(groups.length ? [] : [{ label: 'No Synonyms Found', enabled: false }, { type: 'separator' as const }]),
+      ...(groups.length || !at.groups ? [] : [{ label: 'No Synonyms Found', enabled: false }, { type: 'separator' as const }]),
       { label: 'Open Thesaurus…', click: pick('thesaurus') },
     ] }])
   }

@@ -75,8 +75,9 @@ export function startWords(): () => void {
     window.goldenrod.onContext(async () => {
       const ed = app().editor
       if (!ed || !document.activeElement?.closest('.ProseMirror')) return null
-      at = ed.wordAt(true)
-      return { word: at?.text ?? '', groups: at ? (await thesaurus()).brief(at.text, wantsParticiple(at.before)) : [] }
+      const spot = at = ed.wordAt(true)
+      return { word: at?.text ?? '', // The first look-up reads the whole word list. The menu does not wait for that on a slow computer.
+        groups: spot ? await Promise.race([thesaurus().then(t => t.brief(spot.text, wantsParticiple(spot.before))), new Promise<null>(r => setTimeout(r, 200, null))]) : [] }
     }),
     window.goldenrod.onContextPick((action, value) => {
       if (action === 'learned') accept(plain(value))
