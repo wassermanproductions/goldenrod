@@ -11,12 +11,12 @@ export const tip = (label: string, command?: string) => ({
   'data-tip': label, 'data-keys': command ? keysFor(command) : undefined, 'aria-label': label,
 })
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'quiet' | 'danger'; s?: 'sm'; icon?: string }
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'quiet' | 'danger'; s?: 'sm'; icon?: string; ref?: React.Ref<HTMLButtonElement> }
 export function Button({ v, s, icon, children, className, ...rest }: BtnProps) {
   return <button type="button" className={cx('g-btn', className)} data-v={v} data-s={s} {...rest}>{icon && <Icon name={icon} />}{children}</button>
 }
 
-type IbProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; label: string; command?: string; s?: 'sm' }
+type IbProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string; label: string; command?: string; s?: 'sm'; ref?: React.Ref<HTMLButtonElement> }
 export function IconButton({ icon, label, command, s, children, className, ...rest }: IbProps) {
   return <button type="button" className={cx('g-ib', className)} data-s={s} {...tip(label, command)} {...rest}>{icon && <Icon name={icon} />}{children}</button>
 }

@@ -181,9 +181,9 @@ test('every dialog opens, holds focus and closes with Escape', async () => {
   await sample()
   for (const [id, title] of [
     ['file.newTemplate', 'New from template'], ['file.export', 'Export'], ['file.print', 'Print'], ['file.history', 'Snapshots and backups'], ['edit.goto', ''], ['edit.palette', ''],
-    ['fmt.elements', 'Page and element styles'], ['fmt.headers', 'Headers, footers and watermark'], ['ins.titlePage', 'Title page'], ['tools.reformat', 'Format check'],
+    ['fmt.elements', 'Page and element styles'], ['fmt.headers', 'Headers, footers and watermark'], ['ins.titlePage', 'Title page'],
     ['tools.smart', 'Autocomplete lists'], ['tools.macros', 'Shortcuts and autocorrect'], ['tools.renameCharacter', 'Rename character'], ['tools.reports', 'Reports'], ['tools.compare', 'Compare scripts'],
-    ['tools.goals', 'Writing goals'], ['tools.readAloud', 'Table read'], ['prod.sceneNumbers', 'Scene numbers'], ['prod.revisions', 'Revisions'], ['prod.reviewChanges', 'Review changes'],
+    ['tools.goals', 'Writing goals'], ['tools.readAloud', 'Table read'], ['prod.sceneNumbers', 'Scene numbers'], ['prod.revisions', 'Revisions'],
     ['help.shortcuts', 'Keyboard shortcuts'], ['app.about', 'About Goldenrod'], ['app.settings', 'Settings']]) {
     await menu(id)
     await expect(dialog(), id).toBeVisible()
@@ -195,6 +195,21 @@ test('every dialog opens, holds focus and closes with Escape', async () => {
     await expect(dialog(), id).toHaveCount(0)
   }
   await expect(state(page)).toContainText('Not saved yet')
+  expect(errors).toEqual([])
+})
+
+test('the review and format check bars open beside the script, hold focus and close with Escape', async () => {
+  await sample()
+  for (const [id, title] of [['tools.reformat', 'Format check'], ['prod.reviewChanges', 'Review changes']]) {
+    await menu(id)
+    const bar = page.getByRole('region', { name: title, exact: true })
+    await expect(bar, id).toBeVisible()
+    await expect(dialog(), id).toHaveCount(0)
+    expect(await bar.evaluate(d => d.contains(document.activeElement)), id).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(bar, id).toHaveCount(0)
+    await expect(page.locator('.ProseMirror').first(), id).toBeFocused()
+  }
   expect(errors).toEqual([])
 })
 

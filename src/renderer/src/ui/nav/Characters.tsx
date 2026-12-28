@@ -64,6 +64,7 @@ export function CharactersTab() {
           </div>
           {on && <div style={{ padding: '4px 12px 14px' }}><ProfileForm name={c.name} />
             <div className="g-row" style={{ marginTop: 12 }}><Button s="sm" icon="edit" onClick={() => runCommand('tools.renameCharacter', { name: c.name })}>Rename</Button>
+              <Button s="sm" onClick={() => runCommand('tools.arcs', c.name)}>Arc</Button>
               {!c.speeches && !c.scenes && <Button s="sm" v="danger" onClick={() => { useApp.getState().update(d => ({ ...d, characters: d.characters.filter(x => x.name !== c.name) })); setOpen(null) }}>Remove</Button>}</div></div>}
         </div>
       })}
@@ -74,5 +75,6 @@ export function CharactersTab() {
 const menu = (name: string, profile: () => void) => [
   { label: 'Next line', icon: 'chevronRight', run: () => nextLineOf(name) }, { label: 'Edit profile', icon: 'person', run: profile },
   { label: 'Rename…', icon: 'edit', run: () => runCommand('tools.renameCharacter', { name }) },
+  { label: 'Character arc', icon: 'scenes', run: () => runCommand('tools.arcs', name) },
   { label: 'Dialogue report', icon: 'table', run: () => runCommand('tools.reports', { report: 'dialogue', character: name }) },
 ]

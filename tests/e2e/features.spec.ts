@@ -122,7 +122,7 @@ test('production: scene numbers, omitting, revisions, locked pages and tracked c
   await menu('prod.revisionMode'); await menu('prod.trackChanges'); await expect.poll(async () => (await doc()).trackChanges).toBe(true)
   await press(end); await write(' Tracked.')
   await expect.poll(async () => (await last()).runs.length).toBeGreaterThan(1)
-  await menu('prod.reviewChanges'); await expect(dialog()).toContainText('Tracked')
+  await menu('prod.reviewChanges'); await expect(page.getByRole('region', { name: 'Review changes' })).toContainText('Tracked')
   await press('Escape')
 })
 

@@ -14,6 +14,7 @@ import { isMac } from './keys'
 import { Titlebar, VIEWS } from './ui/Titlebar'
 import { Toolbar } from './ui/Toolbar'
 import { FindBar } from './ui/FindBar'
+import { ReviewBar } from './ui/ReviewBar'
 import { Navigator } from './ui/Navigator'
 import { Inspector } from './ui/Inspector'
 import { StatusBar } from './ui/StatusBar'
@@ -56,6 +57,7 @@ function Workspace() {
   const nav = useApp(s => s.prefs.navigator), insp = useApp(s => s.prefs.inspector)
   const script = useApp(s => s.view === 'script' || s.split === 'script')
   const find = useApp(s => s.findOpen)
+  const review = useApp(s => s.review)
   const [near, setNear] = useState(false)
   return <>
     {focus ? <><div className="g-focus-drag" onPointerEnter={() => setNear(true)} />
@@ -63,6 +65,7 @@ function Workspace() {
       : <Titlebar />}
     {!focus && script && <Toolbar />}
     {find && script && <FindBar />}
+    {review && script && <ReviewBar key={review} kind={review} />}
     <div className="g-main">
       {!focus && nav && <Navigator />}
       <Center />
@@ -99,7 +102,7 @@ export function App({ browser }: { browser: boolean }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'F6' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return
-      const areas = [...document.querySelectorAll<HTMLElement>('.g-titlebar, .g-toolbar, .g-find, .g-main > *, .g-status')]
+      const areas = [...document.querySelectorAll<HTMLElement>('.g-titlebar, .g-toolbar, .g-find, .g-review, .g-main > *, .g-status')]
       const at = areas.findIndex(a => a.contains(document.activeElement)), step = e.shiftKey ? -1 : 1
       e.preventDefault()
       for (let i = 1; i <= areas.length; i++) {

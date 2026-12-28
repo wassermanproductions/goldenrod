@@ -48,7 +48,7 @@
 .pl-gap { flex: 1 }
 .pl-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); display: block; flex: none }
 .pl-float { display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--raised-c); border: 1px solid var(--line2-c); border-radius: 10px; box-shadow: var(--shadow-sm, 0 6px 20px rgba(0, 0, 0, .3)) }
-.pl-bar { display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px; border-bottom: 1px solid var(--line-c); background: var(--panel-c); flex: none }
+.pl-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 2px; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--line-c); background: var(--panel-c); flex: none }
 .pl-stat { color: var(--muted-c); white-space: nowrap; font-size: 12.5px }
 .pl-stat b { color: var(--ink-c); font-weight: 600 }
 .pl-inline { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 6px; color: var(--muted-c); font-size: 12.5px; white-space: nowrap }
@@ -378,15 +378,37 @@ div.bb-title:empty { display: none }
 .in-table td { padding: 5px 12px; border-top: 1px solid var(--line-c); font-variant-numeric: tabular-nums }
 @container (max-width: 880px) { .in-page { grid-template-columns: minmax(0, 1fr); padding: 22px 20px 50px } .in-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) } .pl-bar .pl-stat { display: none } }
 
+@container (max-width: 560px) { .pl-search { width: 150px } .pl-bar .pl-sep:has(+ .pl-keep) { display: none } }
 @container (max-width: 480px) {
   .in-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px } .in-tiles dd { font-size: 25px }
   .pl .ic-size { display: none } .pl-search { width: 100% } .ic-search { flex: 1; min-width: 0 }
 }
-@container (max-width: 560px) { .bb-bar { width: max-content } .bb-bar .pl-sep { display: none } .bb:has(.bb-bar) .bb-side { display: none } }
-@container (max-width: 380px) { .pl-bar:has(.pl-search) { flex-wrap: wrap; row-gap: 6px; padding-block: 8px } .ic-search { flex-basis: 100% } }
+/* Controls that belong together move to the next row together. */
+.pl-keep { display: flex; align-items: center; gap: 2px }
+@container (max-width: 560px) { .ot-inspect-text { flex-direction: column; align-items: stretch; gap: 4px } .pl .ot-inspect-title { flex: none } .pl .ic-size { margin-left: 6px } .bb-bar { width: max-content } .bb-bar .pl-sep { display: none } .bb:has(.bb-bar) .bb-side { display: none } }
+@container (max-width: 380px) { .ic-search { flex-basis: 100% } }
 
 @media (prefers-reduced-motion: reduce) { .pl *, .pl *::before, .pl *::after { transition: none !important; animation: none !important } }
 @media (forced-colors: active) { .bb-paper, .ic-card, .ot-item, .ot-scene { border: 1px solid CanvasText } .pl .s1, .pl .s2, .pl .s3, .pl .s4, .in-heat { forced-color-adjust: none } }
 .ic-static { white-space: pre-wrap; overflow-wrap: anywhere; cursor: text }
 .ic-static[data-blank] { color: var(--stock-soft) }
 div.ic-title { cursor: text }
+.pl-panel .pl-note { max-width: 230px; margin: 6px 8px 4px; font-size: 12px; line-height: 1.4; color: var(--ink2-c) }
+.in-panel > header:has(.in-pick) > div { flex: 1 }
+.in-pick { height: 30px; max-width: 200px; padding: 0 8px; border: 1px solid var(--line2-c); border-radius: 7px; background: var(--raised-c); color: var(--ink-c); font: inherit; font-size: 13px }
+.in-legend .in-hollow { height: 7px; border: 1px solid var(--muted-c) }
+.in-legend .in-round { width: 7px; height: 7px; border-radius: 50% }
+.in-arcs { scroll-margin-top: 16px }
+.in-arcs .in-chart + .pl-seg { margin: 16px 0 8px; width: max-content }
+.in-beats { max-height: 420px; overflow-y: auto; border-top: 1px solid var(--line-c); scrollbar-width: thin }
+.in-beats li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 16px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--line-c) }
+.in-beats button { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 8px; text-align: left; padding: 4px 6px; border-radius: 6px; color: var(--ink-c); font-size: 13px }
+.in-beats button:hover { background: color-mix(in srgb, var(--ink-c) 7%, transparent) }
+.in-beats button b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums }
+.in-beats button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.in-beats button em { grid-column: 2; font-style: normal; font-size: 12px; color: var(--muted-c) }
+.in-beats [data-away] button :is(b, span) { color: var(--muted-c); font-weight: 400 }
+.pl .in-beats textarea { width: 100%; min-height: 34px; max-height: 160px; field-sizing: content; resize: none; padding: 7px 10px; border: 1px solid var(--line-c); border-radius: 7px; background: transparent; color: var(--ink-c); font: inherit; font-size: 13px; line-height: 1.4; user-select: text }
+.pl .in-beats textarea:hover { border-color: var(--line2-c) }
+.in-none { padding: 14px 4px; color: var(--muted-c); font-size: 13px }
+@container (max-width: 620px) { .in-beats li { grid-template-columns: minmax(0, 1fr) } }

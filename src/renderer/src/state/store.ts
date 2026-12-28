@@ -14,9 +14,9 @@ export type View = 'script' | 'cards' | 'board' | 'outline' | 'stats'
 export type Theme = 'light' | 'dark' | 'midnight'
 export type NavTab = 'scenes' | 'characters' | 'notes' | 'tags' | 'marks'
 export type DialogId =
-  | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage' | 'check'
+  | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage'
   | 'smart' | 'macros' | 'renameCharacter' | 'reports' | 'compare' | 'goals' | 'readAloud' | 'sceneNumbers'
-  | 'revisions' | 'reviewChanges' | 'shortcuts' | 'about' | 'settings' | 'tag'
+  | 'revisions' | 'shortcuts' | 'about' | 'settings' | 'tag'
 
 export interface Prefs {
   theme: Theme
@@ -24,6 +24,8 @@ export interface Prefs {
   zoom: number
   mode: 'pages' | 'draft'
   typewriter: boolean
+  /** Leave script note marks out of the page. The notes themselves stay in the navigator. */
+  hideNotes: boolean
   navigator: boolean
   inspector: boolean
   navTab: NavTab
@@ -51,7 +53,7 @@ export interface Prefs {
   activity: DaySession[]
 }
 export const DEFAULT_PREFS: Prefs = {
-  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, navigator: true, inspector: false,
+  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, hideNotes: false, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
@@ -87,10 +89,14 @@ export interface EditorHandle {
   /** Track changes. */
   changes(): { id: string; kind: 'ins' | 'del'; author: string; at: string; text: string; elementId: string }[]
   resolveChange(id: string | 'all', accept: boolean): void
+  /** Outline one change or line for the review bar, and scroll to it or put the cursor there. */
+  spot(target: { change: string } | { line: string } | null, how?: 'mark' | 'show' | 'select'): void
   /** Flush pending edits into the store right now (before save/export). */
   flush(): void
 }
-export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolean; regex: boolean; types: ElementType[] | null }
+export type FindFormat = 'bold' | 'italic' | 'underline' | 'highlight' | 'revised' | 'note'
+/** `formats` narrows a search to words that have all of them. With no text, each stretch that has them is a match. */
+export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolean; regex: boolean; types: ElementType[] | null; formats?: FindFormat[] | null }
 export interface FindResult { count: number; index: number; error?: string }
 
 /** One undoable change: the document fields it touched, before and after. */
@@ -108,6 +114,8 @@ export interface AppState {
   focus: boolean
   dialog: { id: DialogId; arg?: any } | null
   findOpen: boolean
+  /** The review bar beside the script: tracked changes or the format check. */
+  review: 'changes' | 'check' | null
   selection: Selection
   editor: EditorHandle | null
   prefs: Prefs
@@ -137,7 +145,7 @@ export interface AppState {
    */
   undoDoc(): void
   redoDoc(): void
-  set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'selection' | 'editor' | 'sprint'>>): void
+  set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'review' | 'selection' | 'editor' | 'sprint'>>): void
   setPrefs(patch: Partial<Prefs>): void
   toast(text: string, kind?: 'info' | 'error' | 'success', action?: { label: string; run: () => void }): void
   dismissToast(id: number): void
@@ -174,7 +182,7 @@ function travel(doc: ScriptDocument, from: HistoryStep[], to: HistoryStep[], bac
 let toastId = 0
 let lastKey = ''
 let lastAt = 0
-const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, sprint: null, split: null, focus: false,
+const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, review: null, sprint: null, split: null, focus: false,
   saving: false, saveError: null, importedFrom: null }
 
 export const useApp = create<AppState>((set, get) => ({

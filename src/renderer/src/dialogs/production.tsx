@@ -4,9 +4,8 @@ import { clearSceneNumbers, renumberScenes } from '@core/numbering'
 import { REVISION_PRESETS, type RevisionState } from '@core/model'
 import { useApp } from '../state/store'
 import { useDerived } from '../state/derived'
-import { jumpTo, setRevisionMode, toggleLockPages } from '../state/actions'
+import { setRevisionMode, toggleLockPages } from '../state/actions'
 import { runCommand } from '../commands'
-import { ago } from '../ui/Home'
 import { Button, Check, Empty, Input, NumberInput, plural, Swatches, Toggle } from '../ui/common'
 import { openMenu } from '../ui/menu'
 import { closeDialog, Dialog } from './Dialog'
@@ -58,20 +57,5 @@ export function RevisionsDialog() {
     <section className="g-sect"><h3>Show</h3><Toggle label="Margin marks" checked={r.showMarks} onChange={showMarks => put({ showMarks })} /><Toggle label="Colored text" checked={r.showColors} onChange={showColors => put({ showColors })} /><Toggle label="Colored pages when printing and exporting" checked={r.showPageColor} onChange={showPageColor => put({ showPageColor })} /></section>
     <section className="g-sect"><div className="g-row"><div className="g-grow"><strong>{doc.lockedPages.length ? 'Pages are locked' : 'Pages are not locked'}</strong><p className="g-hint">{doc.lockedPages.length ? 'New material goes onto A pages, so printed copies stay in order.' : 'Lock them before the first revision goes out.'}</p></div><Button icon={doc.lockedPages.length ? 'unlock' : 'lock'} onClick={() => void toggleLockPages()}>{doc.lockedPages.length ? 'Unlock pages' : 'Lock pages'}</Button></div>
       <div className="g-row" style={{ marginTop: 10 }}><div className="g-grow"><strong>{doc.numbering.enabled ? (doc.numbering.locked ? 'Scene numbers are locked' : 'Scenes are numbered') : 'Scenes are not numbered'}</strong></div><Button onClick={() => runCommand('prod.sceneNumbers')}>Scene numbers…</Button></div></section>
-  </Dialog>
-}
-
-export function ReviewChangesDialog() {
-  const editor = useApp(s => s.editor), elements = useApp(s => s.doc!.elements), tracking = useApp(s => s.doc!.trackChanges)
-  const [, bump] = useState(0)
-  const list = useMemo(() => editor?.changes() ?? [], [editor, elements])
-  const act = (id: string | 'all', ok: boolean) => { editor!.resolveChange(id, ok); editor!.flush(); bump(n => n + 1) }
-  const authors = [...new Set(list.map(c => c.author).filter(Boolean))]
-  return <Dialog title="Review changes" about={list.length ? `${plural(list.length, 'change')}${authors.length ? ` by ${authors.join(', ')}` : ''}` : undefined} width={680} footer={list.length ? <><span className="g-grow" /><Button onClick={() => act('all', false)}>Reject all</Button><Button v="primary" onClick={() => act('all', true)}>Accept all</Button></> : <><span className="g-grow" /><Button v="primary" onClick={closeDialog}>Done</Button></>}>
-    <Toggle label="Track changes" checked={tracking} onChange={() => runCommand('prod.trackChanges')} />
-    {!editor ? <Empty icon="track" title="Open the script view to review changes" action={<Button onClick={() => { closeDialog(); runCommand('view.script') }}>Show script</Button>} /> : !list.length ? <Empty icon="track" title="Nothing to review">{tracking ? 'What you and others change from now on is listed here.' : 'Turn on tracking to keep a record of every edit.'}</Empty>
-      : <ul className="g-list" style={{ marginTop: 10 }}>{list.map(c => <li key={c.id}><button type="button" className="g-grow" data-tip="Go to change" onClick={() => { closeDialog(); setTimeout(() => jumpTo(c.elementId)) }}>
-        <span style={{ fontFamily: 'var(--font-script)', overflowWrap: 'anywhere', color: c.kind === 'ins' ? 'var(--ok)' : 'var(--danger)', textDecoration: c.kind === 'ins' ? 'underline' : 'line-through' }}>{c.text.trim() ? c.text.slice(0, 220) : 'Line break or space'}</span><span className="g-hint" style={{ display: 'block' }}>{c.kind === 'ins' ? 'Added' : 'Deleted'}{c.author && ` by ${c.author}`}, {ago(c.at).toLowerCase()}</span></button>
-        <Button s="sm" onClick={() => act(c.id, false)}>Reject</Button><Button s="sm" onClick={() => act(c.id, true)}>Accept</Button></li>)}</ul>}
   </Dialog>
 }

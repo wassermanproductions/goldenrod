@@ -1,39 +1,14 @@
-import { Fragment, useMemo, useState } from 'react'
-import { checkFormat, fixAll, type Issue } from '@core/check'
+import { useMemo, useState } from 'react'
 import { ELEMENT_LABELS, liveTextOf, uid, type ElementType, type Macro, type ScriptDocument, type SmartLists } from '@core/model'
 import { characterName, collectSmart } from '@core/smart'
 import { useApp } from '../state/store'
 import { useDerived } from '../state/derived'
-import { jumpTo, withEditor } from '../state/actions'
+import { withEditor } from '../state/actions'
 import { ELEMENT_ORDER } from '../ui/Toolbar'
 import { Button, Check, Empty, Field, IconButton, Input, plural, Select } from '../ui/common'
 import { Icon } from '../icons'
 import { closeDialog, Dialog } from './Dialog'
 import { asRevised } from './importDraft'
-
-/** How many of one kind of issue are listed before the rest are folded away. */
-const FEW = 4
-export function CheckDialog() {
-  const [open, setOpen] = useState<string[]>([])
-  const doc = useApp(s => s.doc!)
-  const update = useApp(s => s.update)
-  const pageOf = useDerived(s => s.layout?.pageOf)
-  const [ignored, setIgnored] = useState<string[]>([])
-  const issues = useMemo(() => checkFormat(doc).filter(i => !ignored.includes(i.id)), [doc, ignored])
-  const fixable = issues.filter(i => i.fix)
-  const rules = useMemo(() => [...new Set(issues.map(i => i.rule))].map(rule => [rule, issues.filter(i => i.rule === rule)] as const), [issues])
-  const jump = (i: Issue) => { closeDialog(); setTimeout(() => jumpTo(i.elementId)) }
-  const name = { error: 'Problem', warning: 'Check', info: 'Suggestion' }
-  return <Dialog title="Format check" about={issues.length ? `${plural(issues.length, 'thing')} to look at.` : undefined} width={680} footer={<><span className="g-grow">{fixable.length ? `${fixable.length} can be fixed for you` : ''}</span>
-    {fixable.length > 0 ? <Button v="primary" onClick={() => { update(d => asRevised(d, fixAll(d, fixable.map(i => i.id)))); useApp.getState().toast(`Fixed ${plural(fixable.length, 'issue')}`, 'success') }}>Fix all</Button> : <Button v="primary" onClick={closeDialog}>Done</Button>}</>}>
-    {!issues.length ? <Empty icon="check" title="The format looks right">Headings, cues, dialogue and spacing all follow the standard.</Empty>
-      : <ul className="g-list">{rules.map(([rule, list]) => <Fragment key={rule}>{(open.includes(rule) || list.length <= FEW + 1 ? list : list.slice(0, FEW)).map(i => <li key={i.id}>
-        <Icon name={i.severity === 'info' ? 'info' : 'warning'} aria-label={name[i.severity]} style={{ flex: 'none', color: i.severity === 'error' ? 'var(--danger)' : i.severity === 'warning' ? 'var(--accent-text)' : 'var(--muted)' }} />
-        <button type="button" className="g-grow" data-tip="Go to this line" onClick={() => jump(i)}>{i.message}<span className="g-hint" style={{ display: 'block' }}>{pageOf?.get(i.elementId) ? `Page ${pageOf.get(i.elementId)}` : ''}</span></button>
-        {i.fix && <Button s="sm" onClick={() => update(d => asRevised(d, i.fix!(d)))}>{i.fixLabel ?? 'Fix'}</Button>}<IconButton s="sm" icon="close" label="Ignore" onClick={() => setIgnored(l => [...l, i.id])} /></li>)}
-        {list.length > FEW + 1 && !open.includes(rule) && <li><button type="button" className="g-grow g-muted" onClick={() => setOpen(o => [...o, rule])}>Show {list.length - FEW} more like this</button></li>}</Fragment>)}</ul>}
-  </Dialog>
-}
 
 const LISTS: [keyof SmartLists, string, string][] = [
   ['characters', 'Characters', 'Names offered in cues, besides everyone who already speaks.'], ['locations', 'Locations', 'Places offered in scene headings, besides those already used.'], ['times', 'Times of day', 'The end of a scene heading.'],
@@ -74,7 +49,7 @@ export function MacrosDialog() {
   const add = (m: Partial<Macro> = {}) => setList(l => [...l, { id: uid('m'), trigger: '', text: '', ...m }])
   return <Dialog title="Shortcuts and autocorrect" about="Type the short form followed by a space and the full text takes its place." width={720}
     footer={<><span className="g-grow" style={problem ? { color: 'var(--danger)' } : undefined}>{problem}</span><Button onClick={closeDialog}>Cancel</Button><Button v="primary" disabled={!!problem} onClick={() => { useApp.getState().update(d => ({ ...d, macros: list.filter(m => m.trigger.trim() && m.text).map(m => ({ ...m, trigger: m.trigger.trim() })) })); closeDialog() }}>Save</Button></>}>
-    {!list.length ? <Empty icon="edit" title="No shortcuts yet" action={<div className="g-row"><Button onClick={() => add()}>Add shortcut</Button><Button v="quiet" onClick={() => { add({ trigger: 'cu', text: 'CLOSE ON ', element: 'shot' }); add({ trigger: 'teh', text: 'the' }); add({ trigger: 'ftb', text: 'FADE TO BLACK.', element: 'transition' }) }}>Start with examples</Button></div>}>For names you type all day, stock phrases and your own common typos.</Empty>
+    {!list.length ? <Empty icon="edit" title="No shortcuts yet" action={<div className="g-row"><Button onClick={() => add()}>Add shortcut</Button><Button v="quiet" onClick={() => { add({ trigger: 'cu', text: 'CLOSE ON', element: 'shot' }); add({ trigger: 'teh', text: 'the' }); add({ trigger: 'ftb', text: 'FADE TO BLACK.', element: 'transition' }) }}>Start with examples</Button></div>}>For names you type all day, stock phrases and your own common typos.</Empty>
       : <div className="g-stack" style={{ gap: 8 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr) 170px 28px', gap: 8 }} className="g-label"><span>Short form</span><span>Full text</span><span>Changes the element to</span><span /></div>
         {list.map(m => <div key={m.id} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr) 170px 28px', gap: 8, alignItems: 'start' }}>

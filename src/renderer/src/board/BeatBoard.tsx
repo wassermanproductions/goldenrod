@@ -2,9 +2,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
 import { liveTextOf, type Beat, type FlowLine } from '@core/model'
 import {
-  addFlowLine, arrangeGrid, BEAT_H, BEAT_MIN_H, BEAT_MIN_W, BEAT_W, boundsOf, cloneBeats, connector, deleteBeats, fitView, freeSpot,
+  addFlowLine, arrangeGrid, BEAT_H, BEAT_MIN_H, BEAT_MIN_W, BEAT_W, boundsOf, cloneBeats, connector, deleteBeats, fitView, freeSpot, laneOf,
   marqueeHits, newBeat, rectFrom, routeLine, sendBeatsToOutline, sendBeatsToScript, snapRect, zoomAt, type Guide, type Point, type Rect, type Viewport,
 } from '@core/planning'
+import { renderBoardHtml } from '@core/printPlan'
+import { PrintPlan } from './PrintPlan'
 import { withNumbers } from '../state/actions'
 import { useApp } from '../state/store'
 import { beatDrag, Btn, ColorButton, Empty, Field, Icon, isMac, isTyping, jumpToElement, layoutNow, MenuItem, MOD, modKey, NumberField, Popover, Portal, stockName, tint, useAnnouncer, useSize } from './shared'
@@ -96,7 +98,6 @@ const FlipGlyph = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="no
 
 // -------------------------------------------------------------- flow lines
 
-const laneOf = (i: number) => (i % 3 - 1) * 4
 const Line = memo(function Line({ line, a, b, cards, lane, selected, name, onPick }: { line: FlowLine; a: Rect; b: Rect; cards: Beat[]; lane: number; selected: boolean; name: string; onPick: (id: string) => void }) {
   const { d, end, angle } = useMemo(() => routeLine(a, b, cards.filter(c => c.id !== line.from && c.id !== line.to), lane), [a, b, cards, lane, line.from, line.to])
   const head = [0.42, -0.42].map(o => `${end.x - 9 * Math.cos(angle + o)},${end.y - 9 * Math.sin(angle + o)}`)
@@ -542,6 +543,7 @@ function Board() {
           <span className="pl-sep" />
           <Btn icon={<GridGlyph />} label={picked.size > 1 ? 'Arrange selection in a grid' : 'Arrange in a grid'} disabled={beats.length < 2} onClick={arrange} />
           <Btn icon={<SnapGlyph />} label="Snap to other beats" title="Snap to other beats (hold Alt to ignore)" on={snap} onClick={() => setSnap(snapOn = !snap)} />
+          <PrintPlan name="beat board" title={doc.title} align="start" disabled={!beats.length} make={fit => renderBoardHtml({ title: doc.title, beats, flowLines, sceneNumbers: sceneNo }, fit, doc.page)} />
         </div>
 
         <div className="bb-side" data-ui>

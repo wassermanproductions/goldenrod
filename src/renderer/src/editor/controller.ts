@@ -19,7 +19,8 @@ import * as edit from './edit'
 import { clearRevised, listChanges, markRevised, resolveChanges, trackTransaction, trackedDelete } from './changes'
 import { normalizePlugin, capitalize } from './normalize'
 import { buildDecorations, focusPlugin, layoutKey, layoutPlugin, type ChipActions } from './decorations'
-import { clearFindTr, findKey, findPlugin, findTr, replaceTr, revealMatch, type Match } from './find'
+import { clearFindTr, findKey, findPlugin, findTr, isEmptyQuery, replaceTr, revealMatch, type Match } from './find'
+import { placeOf, spotPlugin, spotTr, type SpotTarget } from './spot'
 import { cssInputs, editorCss, metricsFor, PX, type Metrics } from './metrics'
 import type { ScriptView } from './view'
 
@@ -70,7 +71,7 @@ export class Controller {
     this.state = EditorState.create({
       doc: first, schema,
       selection: TextSelection.atStart(first),
-      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
+      plugins: [history({ depth: 400, newGroupDelay: 600 }), normalizePlugin(this.env), layoutPlugin(), findPlugin(), spotPlugin(), focusPlugin(() => app().focus), dropCursor({ class: 'gr-drop', color: false, width: 2 })],
     })
   }
 
@@ -318,6 +319,8 @@ export class Controller {
     bookmark: id => { this.scrollTo(id, { select: true }); app().setPrefs({ navTab: 'marks', navigator: true }) },
   }
   openNote(id: string) {
+    // With the marks out of sight, a click on the words is only a click.
+    if (app().prefs.hideNotes) return
     app().set({ selection: { ...app().selection, noteId: id } })
     const { prefs, setPrefs } = app()
     if (prefs.navTab !== 'notes' || !prefs.navigator) setPrefs({ navTab: 'notes', navigator: true })
@@ -406,7 +409,7 @@ export class Controller {
   }
   find = (q: FindQuery): FindResult => {
     try {
-      if (!q.text) { this.clearFind(); return { count: 0, index: 0 } }
+      if (isEmptyQuery(q)) { this.clearFind(); return { count: 0, index: 0 } }
       this.dispatch(findTr(this.state, q))
       this.showMatch()
       return this.result()
@@ -451,6 +454,17 @@ export class Controller {
   }
   clearFind = () => { if (findKey.getState(this.state)!.query) this.dispatch(clearFindTr(this.state)) }
 
+  /** Point at one change or line. `show` scrolls to it, `select` also puts the cursor there. */
+  spot = (t: SpotTarget | null, how: 'mark' | 'show' | 'select' = 'mark') => {
+    const tr = spotTr(this.state, t)
+    if (tr) this.dispatch(tr)
+    const p = t && how !== 'mark' ? placeOf(this.state.doc, t) : null
+    if (!p) return
+    const at = p.line ? p.from + 1 : p.from
+    if (how === 'select') { this.dispatch(this.state.tr.setSelection(TextSelection.create(this.state.doc, at))); this.flush() }
+    this.active?.reveal(at)
+  }
+
   /* ── Notes and tags ────────────────────────────────────────────────── */
 
   private anchor(mark: MarkType, id: string): boolean {
@@ -494,6 +508,7 @@ export class Controller {
       const tr = resolveChanges(this.state, id, accept)
       if (tr) { this.dispatch(tr); this.flush() }
     },
+    spot: this.spot,
     flush: this.flush,
   }
 }

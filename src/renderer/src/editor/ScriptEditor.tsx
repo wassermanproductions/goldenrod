@@ -11,6 +11,7 @@ import './editor.css'
 export function ScriptEditor({ secondary = false }: { secondary?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const docId = useApp(s => s.doc?.id)
+  const hideNotes = useApp(s => s.prefs.hideNotes)
   useEffect(() => {
     if (!docId || !host.current) return
     const ctl = controllerFor(docId)
@@ -19,6 +20,6 @@ export function ScriptEditor({ secondary = false }: { secondary?: boolean }) {
     if (import.meta.env.DEV) (window as any).__editor = { ctl, view }
     return () => { ctl.detach(view); view.destroy() }
   }, [docId, secondary])
-  return docId ? <div className="gr-root" ref={host} data-secondary={secondary || undefined} /> : null
+  return docId ? <div className="gr-root" ref={host} data-secondary={secondary || undefined} data-hidenotes={hideNotes || undefined} /> : null
 }
 export default ScriptEditor

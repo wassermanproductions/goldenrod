@@ -293,11 +293,11 @@ function Cards() {
         {hasActs && <Btn icon="bookmark" label="Group by act" on={byAct} onClick={() => setByAct(settings.acts = !byAct)}>Acts</Btn>}
         <span className="pl-gap" />
         <span className="pl-stat"><b>{words ? `${visible.length} of ${scenes.length}` : scenes.length}</b> {scenes.length === 1 && !words ? 'scene' : 'scenes'}, <b>{eighthsLabel(words || !layout ? total : layout.eighths)}</b> pages</span>
-        <input className="ic-size" type="range" min={190} max={420} step={2} value={size} aria-label="Card size" title="Card size" onChange={e => setSize(settings.size = Number(e.target.value))} />
+        <span className="pl-keep"><input className="ic-size" type="range" min={190} max={420} step={2} value={size} aria-label="Card size" title="Card size" onChange={e => setSize(settings.size = Number(e.target.value))} />
         <Popover label="Print cards" align="end" button={<Icon name="printer" />}>{close => <>
           <h3>{picked.size ? `Print ${plural(picked.size, 'selected card')}` : `Print ${plural(visible.length, 'card')}`}</h3>
           {[2, 4, 6, 9].map(n => <MenuItem key={n} icon="printer" onPick={() => { close(); void print(n) }}>{n} on a page</MenuItem>)}
-        </>}</Popover>
+        </>}</Popover></span>
       </header>
       <div className="ic-scroll" ref={scroller} tabIndex={-1} data-dragging={!!drag || undefined} style={{ '--w': `${size}px` } as CSSProperties} onPointerDown={onPointerDown} onKeyDown={onKeyDown}
         onDoubleClick={e => { const t = e.target as HTMLElement, id = t.closest<HTMLElement>('[data-scene]')?.dataset.scene; if (id && !isTyping(t) && !t.closest('[data-edit],button')) jumpToElement(id) }}>
