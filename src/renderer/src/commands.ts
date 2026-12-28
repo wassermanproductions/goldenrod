@@ -81,6 +81,7 @@ export function runCommand(id: string, arg?: unknown): void {
       return void s.editor?.findStep(id === 'edit.findNext' ? 1 : -1)
     case 'view.script': case 'view.cards': case 'view.board': case 'view.outline': case 'view.stats': return show(id.slice(5) as View)
     case 'view.split': return s.set({ split: s.split ? null : s.view === 'script' ? 'cards' : 'script' })
+    case 'view.splitScript': return s.set(s.view === 'script' && s.split === 'script' ? { split: null } : { view: 'script', split: 'script' })
     case 'view.navigator': if (s.focus) s.set({ focus: false }); return s.setPrefs({ navigator: s.focus || !s.prefs.navigator })
     case 'view.inspector': if (s.focus) s.set({ focus: false }); return s.setPrefs({ inspector: s.focus || !s.prefs.inspector })
     case 'view.pages': return s.setPrefs({ mode: 'pages' })
@@ -130,7 +131,7 @@ export async function checkUpdates(loud: boolean) {
 export function menuState(): { checked: Record<string, boolean>; element: string | null } {
   const s = app(), p = s.prefs, d = s.doc
   return { element: d ? s.selection.type : null, checked: {
-    'view.split': !!s.split, 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
+    'view.split': !!s.split, 'view.splitScript': s.view === 'script' && s.split === 'script', 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
     'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
     'prod.revisionMode': !!d?.revisions.mode, 'prod.lockPages': !!d?.lockedPages.length, 'prod.trackChanges': !!d?.trackChanges,
   } }

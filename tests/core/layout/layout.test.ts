@@ -154,7 +154,7 @@ describe('page rules', () => {
     expect(l.pages[0].lines.filter(x => x.kind === 'text').map(x => x.rev)).toEqual([2, 3])
     expect(l.pages[0].rev).toBe(3)
   })
-  it('aligns right and centre inside the element box', () => {
+  it('aligns right and center inside the element box', () => {
     const l = layoutScript(docOf([el('transition', 'CUT TO:'), el('action', 'mid', { align: 'center' })]))
     const [a, , b] = l.pages[0].lines
     expect(a.col + 7).toBe(75)

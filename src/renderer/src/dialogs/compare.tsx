@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { compareScripts, mergeAsRevision, type CompareEntry } from '@core/compare'
+import { compareScripts, type CompareEntry } from '@core/compare'
 import { liveTextOf, type ScriptDocument, type ScriptElement } from '@core/model'
-import { startRevision } from '@core/revisions'
 import { useApp } from '../state/store'
 import { IMPORT_KINDS, parseFile } from '../files'
 import { Button, Check, Empty, plural, Select } from '../ui/common'
 import { closeDialog, Dialog } from './Dialog'
+import { importAsRevision } from './importDraft'
 
 const PAD: Partial<Record<ScriptElement['type'], [string, string]>> = { character: ['34%', '10%'], dialogue: ['17%', '20%'], parenthetical: ['25%', '30%'], lyrics: ['17%', '20%'], transition: ['60%', '0'] }
 function Cell({ e, entry, side }: { e?: ScriptElement; entry: CompareEntry; side: 'a' | 'b' }) {
@@ -29,7 +29,7 @@ export function CompareDialog({ arg }: { arg?: { snapshot?: string } }) {
   }
   const merge = () => {
     let color = ''
-    useApp.getState().update(d => { const r = startRevision(d); color = r.revisions.sets.find(s => s.id === r.revisions.active)!.name; return mergeAsRevision(r, src!.doc, r.revisions.active) })
+    useApp.getState().update(d => { const r = importAsRevision(d, src!.doc); color = r.revisions.sets.find(s => s.id === r.revisions.active)!.name; return r })
     closeDialog(); useApp.getState().toast(`Imported ${src!.name} as ${color} revisions`, 'success')
   }
   // Unchanged stretches are folded to one line of context on each side.
@@ -43,7 +43,7 @@ export function CompareDialog({ arg }: { arg?: { snapshot?: string } }) {
   const s = result?.summary
   const summary = s && [s.added && `${s.added} added`, s.removed && `${s.removed} removed`, s.changed && `${s.changed} changed`, s.movedScenes.length && `${plural(s.movedScenes.length, 'scene')} moved`].filter(Boolean).join(', ')
   return <Dialog title="Compare scripts" about={src ? undefined : 'See exactly what changed between this script and another version.'} width={src ? 1120 : 620} height={src ? 720 : undefined} flush={!!src}
-    footer={src && <><span className="g-grow">{s!.identical ? 'The two versions are identical.' : `${summary}. ${s!.wordsAdded.toLocaleString()} words in, ${s!.wordsRemoved.toLocaleString()} out.`}</span><Button onClick={() => setSrc(null)}>Choose another</Button>{!src.older && <Button v="primary" disabled={s!.identical} data-tip="Replaces this script with the other file and marks every change" onClick={merge}>Import as revision</Button>}</>}>
+    footer={src && <><span className="g-grow">{s!.identical ? 'The two versions are identical.' : `${summary}. ${s!.wordsAdded.toLocaleString()} words in, ${s!.wordsRemoved.toLocaleString()} out.`}</span><Button onClick={() => setSrc(null)}>Choose another</Button>{!src.older && <Button v="primary" disabled={s!.identical} data-tip="Brings in the other file’s text and marks every change. Page locks, scene numbers and snapshots stay." onClick={merge}>Import as revision</Button>}</>}>
     {!src ? <div className="g-stack">
       <Empty icon="compare" title="Choose what to compare with" action={<Button v="primary" onClick={() => void pick()}>Choose a file…</Button>}>Any script Goldenrod can open.</Empty>
       {!!doc.snapshots.length && <div className="g-field"><span className="g-label">Or one of your snapshots</span><Select aria-label="Snapshot" value="" options={[['', 'Choose a snapshot'], ...doc.snapshots.map(x => [x.id, x.name] as [string, string])]} onChange={id => setSrc(snap(id))} /></div>}

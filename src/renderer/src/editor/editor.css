@@ -1,7 +1,7 @@
-/* The page. Colours come from the app theme, with fallbacks so the editor can stand alone. */
+/* The page. Colors come from the app theme, with fallbacks so the editor can stand alone. */
 .gr-root {
   --gr-desk: var(--desk, #15130f); --gr-page: var(--paper, #1f1d1a); --gr-ink: var(--paper-ink, #e9e2d3); --gr-edge: var(--paper-edge, #322d24);
-  --gr-muted: color-mix(in srgb, var(--gr-ink) 58%, var(--gr-page)); --gr-accent: var(--accent, #e0a526);
+  --gr-muted: color-mix(in srgb, var(--gr-ink) 64%, var(--gr-page)); --gr-accent: var(--accent, #e0a526);
   --gr-sel: var(--selection, color-mix(in srgb, var(--gr-accent) 34%, transparent)); --gr-rev-mix: 72%;
   position: relative; height: 100%; width: 100%; overflow: auto; background: var(--gr-desk); color: var(--gr-ink); overscroll-behavior: contain;
   scrollbar-gutter: stable; cursor: default;
@@ -81,6 +81,7 @@
 .gr-gutter[data-type='action'], .gr-gutter[data-type='character'], .gr-gutter[data-type='transition'], .gr-gutter[data-type='shot'], .gr-gutter[data-type='general'] { --space: 1 }
 .gr-gutter:first-child { --space: 0 !important }
 .gr-gutter > div { position: absolute; top: calc(var(--space) * var(--lh)); display: flex; align-items: center; height: 16px; font: 500 11px/16px var(--font-ui, system-ui, sans-serif); color: var(--gr-muted) }
+.gr-gutter > .gr-alt { color: color-mix(in srgb, var(--gr-ink) 78%, var(--gr-page)) }
 .gr-alt { left: 10px; padding: 0 2px; border-radius: 5px; background: color-mix(in srgb, var(--gr-ink) 9%, var(--gr-page)); font-variant-numeric: tabular-nums }
 .gr-col .gr-alt { left: -8px; transform: translateX(-100%) }
 .gr-alt-b { width: 16px; height: 16px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; border-radius: 4px; cursor: pointer }
@@ -95,10 +96,10 @@
 /* Draft: one continuous sheet */
 .gr-root[data-mode='draft'] .gr-canvas { background: var(--gr-page); box-shadow: 0 0 0 1px var(--gr-edge); padding-bottom: 96px }
 .gr-draftmarks { position: static }
-.gr-turn { position: absolute; left: 24px; right: 24px; border-top: 1px solid color-mix(in srgb, var(--gr-ink) 16%, transparent); font: 500 10px/1 var(--font-ui, system-ui, sans-serif); color: var(--gr-muted); text-align: right; padding-top: 3px }
+.gr-turn { position: absolute; left: 24px; right: 24px; border-top: 1px solid color-mix(in srgb, var(--gr-ink) 16%, transparent); font: 500 11px/1 var(--font-ui, system-ui, sans-serif); color: var(--gr-muted); text-align: right; padding-top: 3px }
 
 /* Focus: everything but the paragraph being written steps back */
-.gr-root[data-focus='true'] .gr-line { color: color-mix(in srgb, var(--gr-ink) 30%, var(--gr-page)); transition: color .18s }
+.gr-root[data-focus='true'] .gr-line { color: color-mix(in srgb, var(--gr-ink) 54%, var(--gr-page)); transition: color .18s }
 .gr-root[data-focus='true'] .gr-line.gr-now { color: var(--gr-ink) }
 .gr-root[data-focus='true'] .gr-line:not(.gr-now) mark { opacity: .35 }
 .gr-root[data-focus='true'] .gr-sheets > * > :not(.gr-tint) { opacity: .4 }

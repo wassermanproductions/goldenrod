@@ -16,7 +16,7 @@ export function Sheet({ id }: { id: string }) {
     const t = TEMPLATES.find(t => t.id === id)
     if (!t) return []
     const doc = t.create(), w = doc.page.width - 2.2
-    // Short templates are filled out with typical lines so the page shape can be recognised.
+    // Short templates are filled out with typical lines so the page shape can be recognized.
     const typical = ([['scene', 26], ['action', 58], ['action', 41], ['character', 8], ['dialogue', 33], ['dialogue', 24], ['action', 60], ['character', 7], ['dialogue', 30], ['action', 47], ['action', 22]] as const).map(([type, len]) => el(type, 'x'.repeat(len)))
     const own = doc.elements.filter(e => e.runs.length)
     return [...own, ...(own.length < 4 ? typical : [])].slice(0, 12).map((e, i) => {
@@ -87,7 +87,7 @@ export function Home() {
           <div className="g-week">{history.days.slice(-7).map(d => <div key={d.date} data-tip={`${plural(d.words, 'word')}, ${plural(d.minutes, 'minute')}`}><i data-on={d.words > 0 || d.minutes > 0 || undefined} style={{ height: `${d.words ? Math.max(8, d.words / most * 100) : d.minutes ? 8 : 0}%` }} />{new Date(d.date + 'T12:00').toLocaleDateString([], { weekday: 'narrow' })}</div>)}</div>
           <p className="g-hint" style={{ marginTop: 10 }}>{history.totalWords ? `${plural(history.days.slice(-7).reduce((n, d) => n + d.words, 0), 'word')} this week` : 'Write a little today and your streak starts here.'}</p>
         </section>
-        <section><Button v="quiet" style={{ marginLeft: -12 }} icon="page" onClick={() => runCommand('help.sample')}>Open the sample script</Button><br />
+        <section>{!!recents?.length && <><Button v="quiet" style={{ marginLeft: -12 }} icon="page" onClick={() => runCommand('help.sample')}>Open the sample script</Button><br /></>}
           <Button v="quiet" style={{ marginLeft: -12 }} icon="import" onClick={() => runCommand('file.import')}>Import a script</Button><br />
           <Button v="quiet" style={{ marginLeft: -12 }} icon="gear" onClick={() => runCommand('app.settings')}>Settings</Button></section>
       </aside>

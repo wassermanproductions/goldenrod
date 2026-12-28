@@ -34,11 +34,11 @@ export function Toolbar() {
     <IconButton label="Highlight" command="fmt.highlight" disabled={off} {...keep} onClick={() => runCommand('fmt.highlight', hl)} style={{ paddingRight: 2 }}>
       <span style={{ display: 'grid', justifyItems: 'center' }}><Icon name="highlight" size={15} /><i style={{ width: 14, height: 3, borderRadius: 1, background: hl, marginTop: -2 }} /></span>
     </IconButton>
-    <button type="button" className="g-ib" style={{ minWidth: 16, padding: 0 }} disabled={off} {...keep} {...tip('Highlight and text colour')} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, [
+    <button type="button" className="g-ib" style={{ minWidth: 24, padding: 0 }} disabled={off} {...keep} {...tip('Highlight and text color')} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, [
       { head: 'Highlight' },
-      { node: close => <Swatches label="Highlight colour" custom={false} colors={HIGHLIGHTS} value={hl} onChange={c => { if (!c) return; useApp.getState().setPrefs({ highlightColor: c }); close(); runCommand('fmt.highlight', c) }} /> },
-      { head: 'Text colour' },
-      { node: close => <Swatches label="Text colour" custom={false} none="Default colour" colors={PALETTE.slice(1, 9)} value={undefined} onChange={c => { close(); withEditor(ed => { ed.run('fmt.color', c ?? null); ed.focus() }) }} /> },
+      { node: close => <Swatches label="Highlight color" custom={false} colors={HIGHLIGHTS} value={hl} onChange={c => { if (!c) return; useApp.getState().setPrefs({ highlightColor: c }); close(); runCommand('fmt.highlight', c) }} /> },
+      { head: 'Text color' },
+      { node: close => <Swatches label="Text color" custom={false} none="Default color" colors={PALETTE.slice(1, 9)} value={undefined} onChange={c => { close(); withEditor(ed => { ed.run('fmt.color', c ?? null); ed.focus() }) }} /> },
       { sep: true }, { label: 'Clear formatting', hint: keysFor('fmt.clear'), run: () => runCommand('fmt.clear') }])}><Icon name="chevronDown" size={11} /></button>
     <i className="g-tsep" />
     <IconButton icon={align === 'center' ? 'alignCenter' : align === 'right' ? 'alignRight' : 'alignLeft'} label="Alignment" disabled={off} {...keep} aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, [

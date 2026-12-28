@@ -132,7 +132,7 @@ const pct = (n: number, of: number) => of ? Math.round(n / of * 100) + '%' : '0%
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const pageCount = (doc: ScriptDocument, layout: Layout) => doc.elements.some(e => liveTextOf(e).trim()) ? layout.pages.length : 0
 
-export interface SceneReportOptions { /** Add card colour, title and arc beats. */ cards?: boolean }
+export interface SceneReportOptions { /** Add card color, title and arc beats. */ cards?: boolean }
 export function sceneReport(doc: ScriptDocument, layout: Layout = layoutScript(doc), opts: SceneReportOptions = {}): Report {
   const scenes = analyzeScenes(doc, layout)
   const live = scenes.filter(s => !s.omitted)
@@ -140,7 +140,7 @@ export function sceneReport(doc: ScriptDocument, layout: Layout = layoutScript(d
     id: 'scenes', title: 'Scene Report', subtitle: title(doc),
     columns: [num('number', 'No.', 0.5), col('heading', 'Scene', 3), num('page', 'Page', 0.5), num('length', 'Length'),
       col('cast', 'Cast', 2.2), col('summary', 'Summary', 3),
-      ...(opts.cards ? [col('cardTitle', 'Card title', 1.5), col('color', 'Colour'), col('arcs', 'Character arcs', 2.5)] : [])],
+      ...(opts.cards ? [col('cardTitle', 'Card title', 1.5), col('color', 'Color'), col('arcs', 'Character arcs', 2.5)] : [])],
     rows: scenes.map(s => ({
       number: s.number, heading: s.omitted ? 'OMITTED' : s.heading || '(untitled scene)', page: s.page, length: eighthsLabel(s.eighths),
       cast: [...s.cast, ...s.silent.map(n => n + ' (silent)')].join(', '), summary: s.element.scene?.summary ?? '',

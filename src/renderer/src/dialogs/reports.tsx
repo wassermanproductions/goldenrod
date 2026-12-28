@@ -30,7 +30,7 @@ export function ReportsDialog({ arg }: { arg?: { report?: string; character?: st
   }
   const pdf = () => writeExport(file, 'pdf', () => {
     const { width, height } = doc.page, landscape = report!.columns.length > 6
-    return window.goldenrod.toPdf(renderTableHtml(report!.title, [report!.subtitle, report!.summary.map(s => `${s.label}: ${s.value}`).join('   ')].filter(Boolean).join('\n'), report!.columns.map(c => c.label), rows, { width, height, landscape }), { width: landscape ? height : width, height: landscape ? width : height, outline: false })
+    return window.goldenrod.toPdf(renderTableHtml(report!.title, [report!.subtitle, report!.summary.map(s => `${s.label}: ${s.value}`).join('  \u00b7  ')].filter(Boolean).join('\n'), report!.columns.map(c => c.label), rows, { width, height, landscape }), { width: landscape ? height : width, height: landscape ? width : height, outline: false })
   })
   return <Dialog title="Reports" width={1040} height={700} flush footer={<><span className="g-grow">{rows.length ? 'Click a column to sort. Double-click a row to go there.' : ''}</span><Button icon="copy" disabled={!rows.length} onClick={() => void copy()}>Copy</Button><Button disabled={!rows.length} onClick={() => void writeExport(file, 'csv', () => '\uFEFF' + reportToCsv(report!))}>Export CSV…</Button><Button v="primary" disabled={!rows.length} onClick={() => void pdf()}>Export PDF…</Button></>}>
     <div className="g-side" style={{ gridTemplateColumns: '180px minmax(0,1fr)' }}><nav aria-label="Reports">{REPORTS.map(([k, n]) => <button key={k} type="button" className="g-item" aria-current={k === id} onClick={() => setId(k)}>{n}</button>)}</nav>

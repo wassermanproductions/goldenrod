@@ -18,6 +18,8 @@ export function headTokens(doc: ScriptDocument, page: LaidPage, scene: string): 
     date: doc.titlePage.date || shortDate(new Date().toISOString()), scene, draft: doc.titlePage.draft,
   }
 }
+/** Clear of the scene number in the right margin, where the printed page has it too. */
+const starAt = (doc: ScriptDocument) => Math.min(doc.page.width - 0.35, doc.styles.action.right + 0.65) * PX
 const fill = (t: string, tokens: Record<string, string>) => t.replace(/\{(\w+)\}/g, (all, k: string) => tokens[k.toLowerCase()] ?? all).trim()
 
 interface PageModel { sig: string; build(): HTMLElement[] }
@@ -43,7 +45,7 @@ function pageModel(doc: ScriptDocument, layout: Layout, page: LaidPage, m: Metri
   }
   for (const [rev, rows] of marks) {
     const set = doc.revisions.sets.find(s => s.id === rev)
-    for (const row of rows) lines.push({ cls: 'gr-star', text: set?.mark || '*', style: `top:${y(row)}px;left:${doc.styles.action.right * PX + 2.5 * COL}px${set ? `;--rev:${set.color}` : ''}` })
+    for (const row of rows) lines.push({ cls: 'gr-star', text: set?.mark || '*', style: `top:${y(row)}px;left:${starAt(doc)}px${set ? `;--rev:${set.color}` : ''}` })
   }
   const paper = page.rev && doc.revisions.showPageColor ? doc.revisions.sets.find(s => s.id === page.rev)?.page ?? '' : ''
   const mark = doc.watermark.enabled && doc.watermark.text ? doc.watermark : null
@@ -103,7 +105,7 @@ export class Sheets {
         if (!started) { const e = h('gr-turn', p.label, `top:${y.toFixed(2)}px`); parts.push(e); sig += `|${p.label}:${y.toFixed(1)}`; started = true }
         if (rev) {
           const set = doc.revisions.sets.find(s => s.id === rev)
-          parts.push(h('gr-star', set?.mark || '*', `top:${y.toFixed(2)}px;left:${doc.styles.action.right * PX + 2.5 * COL}px${set ? `;--rev:${set.color}` : ''}`))
+          parts.push(h('gr-star', set?.mark || '*', `top:${y.toFixed(2)}px;left:${starAt(doc)}px${set ? `;--rev:${set.color}` : ''}`))
           sig += `*${rev}:${y.toFixed(1)}`
         }
       }

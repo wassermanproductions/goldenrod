@@ -157,7 +157,7 @@ describe('fdx round trip', () => {
     expect(textOf(d.elements[0])).toBe('ab <Text> & "x" \'y\' ]]> \ud83d\ude80  end\ttab\nline  two  ')
   })
 
-  it('converts sixteen-bit colours both ways', () => {
+  it('converts sixteen-bit colors both ways', () => {
     expect(colorOut('#1f6fd6')).toBe('#1F1F6F6FD6D6')
     expect(colorOut('#fa0')).toBe('#FFFFAAAA0000')
     expect(colorIn('#1F1F6F6FD6D6')).toBe('#1f6fd6')

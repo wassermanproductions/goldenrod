@@ -62,7 +62,7 @@ export function fitView(bounds: Rect | null, width: number, height: number, pad 
   return { x: (width - bounds.w * z) / 2 - bounds.x * z, y: (height - bounds.h * z) / 2 - bounds.y * z, z }
 }
 
-/** Align a moving rectangle with its neighbours' edges and centres. Returns the correction and the guides to draw. */
+/** Align a moving rectangle with its neighbours' edges and centers. Returns the correction and the guides to draw. */
 export function snapRect(moving: Rect, others: Rect[], threshold: number): { dx: number; dy: number; guides: Guide[] } {
   const axis = (k: 'x' | 'y') => {
     const size = k === 'x' ? 'w' : 'h'
@@ -86,7 +86,7 @@ export function snapRect(moving: Rect, others: Rect[], threshold: number): { dx:
       const all = [...hits, placed]
       found.push({ axis: k, at: m, from: Math.min(...all.map(r => r[other])), to: Math.max(...all.map(r => r[other] + r[otherSize])) })
     }
-    // Matching edges say it all; a centre line on top of them is noise.
+    // Matching edges say it all; a center line on top of them is noise.
     if (found[0] && found[2]) found[1] = null
     guides.push(...found.filter(g => g !== null))
   }
@@ -379,7 +379,7 @@ const isBlankScript = (doc: ScriptDocument): boolean => doc.elements.every(e => 
 
 export interface Sendable { title: string; text: string; color?: string; page?: number }
 
-/** Insert a scene heading (with title, summary and colour) or an act break. */
+/** Insert a scene heading (with title, summary and color) or an act break. */
 export function insertPlanned(doc: ScriptDocument, source: Sendable, kind: 'scene' | 'act', layout: Layout | null): { doc: ScriptDocument; elementId: string } {
   const title = source.title.trim() || source.text.trim().split('\n')[0].slice(0, 60) || (kind === 'act' ? 'New act' : 'New scene')
   const made: ScriptElement = kind === 'act' ? el('act', title.toUpperCase())

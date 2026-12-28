@@ -20,7 +20,7 @@ import { clearRevised, listChanges, markRevised, resolveChanges, trackTransactio
 import { normalizePlugin, capitalize } from './normalize'
 import { buildDecorations, focusPlugin, layoutKey, layoutPlugin, type ChipActions } from './decorations'
 import { clearFindTr, findKey, findPlugin, findTr, replaceTr, revealMatch, type Match } from './find'
-import { cssInputs, editorCss, metricsFor, type Metrics } from './metrics'
+import { cssInputs, editorCss, metricsFor, PX, type Metrics } from './metrics'
 import type { ScriptView } from './view'
 
 const app = () => useApp.getState()
@@ -52,12 +52,14 @@ export class Controller {
   private cssKey: unknown[] = []
   private off: (() => void) | null = null
   private corrections = 0
+  /** Views that have not been drawn yet. */
+  private arriving = new Set<ScriptView>()
 
   constructor(readonly docId: string) {
     const doc = app().doc!
     this.pushed = doc.elements
     this.rev = app().externalRev
-    this.metrics = metricsFor(doc, app().prefs.zoom)
+    this.metrics = metricsFor(doc, this.zoom())
     this.env = {
       doc: () => app().doc ?? doc,
       prefs: () => app().prefs,
@@ -83,6 +85,8 @@ export class Controller {
       app().set({ editor: this.handle })
     }
     this.views.add(v)
+    this.resized.observe(v.root)
+    this.arriving.add(v)
     this.active ??= v
     this.painted = null
     this.scheduleLayout(true)
@@ -92,6 +96,8 @@ export class Controller {
   detach(v: ScriptView) {
     this.flush()
     this.views.delete(v)
+    this.resized.unobserve(v.root)
+    this.arriving.delete(v)
     if (this.active === v) this.active = [...this.views][0] ?? null
     if (this.views.size) return
     cancelAnimationFrame(this.frame); clearTimeout(this.layoutTimer)
@@ -136,7 +142,11 @@ export class Controller {
       this.scheduleLayout()
     }
   }
-  flush = () => { if (this.syncDue) this.sync() }
+  flush = () => {
+    if (this.syncDue) this.sync()
+    // Commands act on the scene and text the cursor is in now, not where it was a frame ago.
+    if (this.selectionDue) this.publishSelection()
+  }
 
   /** Apply what other surfaces did to the script. */
   private pullStore() {
@@ -161,17 +171,35 @@ export class Controller {
       if (!same(paperInputs(s.doc), paperInputs(p.doc))) this.scheduleLayout(true)
     }
     if (s.prefs !== p.prefs) {
-      if (s.prefs.zoom !== p.prefs.zoom || s.prefs.mode !== p.prefs.mode) { this.adjust = []; this.refreshCss(); this.paint(true) }
+      if (s.prefs.zoom !== p.prefs.zoom || s.prefs.mode !== p.prefs.mode) this.rescale()
       for (const v of this.views) v.refresh()
     }
     if (s.focus !== p.focus) for (const v of this.views) { v.refresh(); v.view.setProps({}) }
   }
+  private rescale() { this.adjust = []; this.refreshCss(); this.paint(true) }
+  /** The zoom to draw at. Beside another pane the text column shrinks to fit, unless the writer has zoomed in on purpose. */
+  private zoom(): number {
+    const { prefs, split, doc } = app(), want = prefs.zoom
+    const room = Math.min(...[...this.views ?? []].map(v => v.root.clientWidth).filter(w => w > 0))
+    if (!split || !doc || want > 1 || !Number.isFinite(room)) return want
+    const { left, right } = doc.styles.action
+    const { enabled, left: l, right: r } = doc.numbering
+    const inches = right - left + (enabled && l ? 0.85 : 0.3) + (enabled && r ? 0.85 : 0.3)
+    return Math.min(want, Math.max(0.6, room / (inches * PX)))
+  }
+  /** A pane changed width. */
+  private resized = new ResizeObserver(() => {
+    const doc = app().doc
+    if (doc?.id !== this.docId || !this.views.size) return
+    if (metricsFor(doc, this.zoom()).zoom !== this.metrics.zoom) this.rescale()
+    if (app().split) for (const v of this.views) v.centerText()
+  })
   private refreshCss() {
     const s = app()
-    const key = [...cssInputs(s.doc!), s.prefs.zoom]
+    const zoom = this.zoom(), key = [...cssInputs(s.doc!), zoom]
     if (same(key, this.cssKey)) return
     this.cssKey = key
-    this.metrics = metricsFor(s.doc!, s.prefs.zoom)
+    this.metrics = metricsFor(s.doc!, zoom)
     this.css.textContent = editorCss(s.doc!, this.metrics)
     for (const v of this.views) v.refresh()
   }
@@ -199,6 +227,8 @@ export class Controller {
     this.painted = { doc, layout }
     app().setLayout(layout)
     this.paint()
+    for (const v of this.arriving) v.arrive()
+    this.arriving.clear()
   }
   /** Scenes added or moved while numbering is on take their number straight away. */
   private renumber(doc: ScriptDocument): boolean {
@@ -212,7 +242,10 @@ export class Controller {
     const tr = externalTransaction(this.state, next)
     if (!tr) return false
     this.dispatch(tr.setMeta('addToHistory', false))
+    // Numbers worked out on opening are not the writer's changes, so there is nothing to save yet.
+    const { dirty } = app()
     this.sync()
+    if (!dirty) useApp.setState({ dirty: false })
     return true
   }
   paint(force = false) {
@@ -350,8 +383,9 @@ export class Controller {
     if (!l || !v) return
     const size = l.node.content.size
     if (opts.select || opts.from !== undefined) {
-      const a = l.pos + 1 + Math.min(size, opts.from ?? 0), b = l.pos + 1 + Math.min(size, opts.to ?? opts.from ?? (opts.select ? size : 0))
+      const a = l.pos + 1 + Math.min(size, opts.from ?? 0), b = l.pos + 1 + Math.min(size, opts.to ?? opts.from ?? 0)
       this.dispatch(this.state.tr.setSelection(TextSelection.create(this.state.doc, a, b)))
+      this.flush()
     }
     v.reveal(l.pos + 1 + Math.min(size, opts.from ?? 0))
   }

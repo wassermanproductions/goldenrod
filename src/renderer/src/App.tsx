@@ -10,6 +10,7 @@ import { startDerived } from './state/derived'
 import { startSessions } from './state/session'
 import { checkUpdates, runCommand, startCommands } from './commands'
 import { startFiles } from './files'
+import { isMac } from './keys'
 import { Titlebar, VIEWS } from './ui/Titlebar'
 import { Toolbar } from './ui/Toolbar'
 import { FindBar } from './ui/FindBar'
@@ -36,7 +37,7 @@ function Center() {
   const width = box?.clientWidth ?? 1000
   const set = (splitRatio: number, done: boolean) => done ? useApp.getState().setPrefs({ splitRatio }) : useApp.setState(s => ({ prefs: { ...s.prefs, splitRatio } }))
   const name = (v: View) => VIEWS.find(x => x[0] === v)![1].toLowerCase()
-  const First = PANES[view], Second = split && split !== view ? PANES[split] : null
+  const First = PANES[view], Second = split ? PANES[split] : null
   return <main className="g-center" ref={setBox}>
     <section className="g-pane" data-pane="1" aria-label={name(view)} style={{ flex: Second ? `${ratio} 1 0` : '1 1 0' }}>
       <ErrorBoundary name={`${name(view)} view`} resetKey={docId + view}><First key={docId + view} /></ErrorBoundary>
@@ -84,6 +85,33 @@ export function App({ browser }: { browser: boolean }) {
     const t = useApp.getState().prefs.checkUpdates ? setTimeout(() => void checkUpdates(false), 4000) : undefined
     return () => { clearTimeout(t); offs.forEach(f => f()) }
   }, [browser])
+  // Ctrl+Y is the other redo on Windows and Linux. The script and text boxes answer it themselves.
+  useEffect(() => {
+    if (isMac) return
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyY' || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.defaultPrevented || (e.target as HTMLElement).closest?.('input, textarea, [contenteditable=true]')) return
+      e.preventDefault(); runCommand('edit.redo')
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
+  // Tab belongs to the script on the page, so F6 is the way between the parts of the window.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'F6' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return
+      const areas = [...document.querySelectorAll<HTMLElement>('.g-titlebar, .g-toolbar, .g-find, .g-main > *, .g-status')]
+      const at = areas.findIndex(a => a.contains(document.activeElement)), step = e.shiftKey ? -1 : 1
+      e.preventDefault()
+      for (let i = 1; i <= areas.length; i++) {
+        const area = areas[((at < 0 && step < 0 ? 0 : at) + step * i + areas.length * 2) % areas.length]
+        const stops = [...area.querySelectorAll<HTMLElement>('.ProseMirror, button, input, select, textarea, [tabindex]')].filter(x => (x.isContentEditable || x.tabIndex >= 0) && !x.matches(':disabled, [role=separator]') && x.getClientRects().length)
+        const to = stops.find(x => x.matches('.ProseMirror')) ?? stops[0]
+        if (to) { to.focus(); return }
+      }
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
   useEffect(() => {
     if (!focus) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !useApp.getState().dialog) useApp.getState().set({ focus: false }) }

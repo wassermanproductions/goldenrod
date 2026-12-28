@@ -7,7 +7,7 @@ import {
 } from '@core/planning'
 import { withNumbers } from '../state/actions'
 import { useApp } from '../state/store'
-import { beatDrag, Btn, ColorButton, Empty, Field, Icon, isTyping, jumpToElement, layoutNow, MenuItem, MOD, modKey, NumberField, Popover, Portal, stockName, tint, useAnnouncer, useSize } from './shared'
+import { beatDrag, Btn, ColorButton, Empty, Field, Icon, isMac, isTyping, jumpToElement, layoutNow, MenuItem, MOD, modKey, NumberField, Popover, Portal, stockName, tint, useAnnouncer, useSize } from './shared'
 
 type Gesture =
   | { kind: 'pan' }
@@ -19,6 +19,8 @@ type Gesture =
 const CLIP = 'application/x-goldenrod-beats'
 const NONE: ReadonlySet<string> = new Set()
 const views = new Map<string, Viewport>()
+/** Boards the writer has panned or zoomed. Until then the view keeps fitting its pane. */
+const placed = new Set<string>()
 let snapOn = true
 let mapOn = true
 let clipboard: { beats: Beat[]; flowLines: FlowLine[] } | null = null
@@ -123,7 +125,9 @@ function Board() {
   const { beats, flowLines } = doc
   const [root, size] = useSize<HTMLDivElement>()
   const file = useRef<HTMLInputElement>(null)
-  const [view, setView] = useState<Viewport>(() => views.get(doc.id) ?? { x: 0, y: 0, z: 1 })
+  const [view, show] = useState<Viewport>(() => views.get(doc.id) ?? { x: 0, y: 0, z: 1 })
+  /** The writer moves the view, which ends the automatic fit. */
+  const setView = useCallback((v: Viewport | ((v: Viewport) => Viewport)) => { placed.add(doc.id); show(v) }, [doc.id])
   const [picked, setPicked] = useState<ReadonlySet<string>>(NONE)
   const [line, setLine] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; field: 'title' | 'text' } | null>(null)
@@ -151,9 +155,10 @@ function Board() {
     const r = root.current
     if (!r) return
     if (animate) { setGlide(true); setTimeout(() => setGlide(false), 260) }
-    setView(fitView(boundsOf(only?.length ? only : now.current.beats), r.clientWidth, r.clientHeight, 72))
-  }, [root])
-  useLayoutEffect(() => { if (!views.has(doc.id) || (view.x === 0 && view.y === 0 && view.z === 1)) fit(false) }, [])
+    if (only?.length) placed.add(doc.id); else placed.delete(doc.id)
+    show(fitView(boundsOf(only?.length ? only : now.current.beats), r.clientWidth, r.clientHeight, 72))
+  }, [root, doc.id])
+  useLayoutEffect(() => { if (!placed.has(doc.id)) fit(false) }, [size.w, size.h])
 
   // The wheel must be a non-passive native listener to stop the page itself zooming.
   useEffect(() => {
@@ -553,7 +558,7 @@ function Board() {
 
         {selected.length > 0 && !g && <div className="pl-float bb-bar" data-ui role="toolbar" aria-label="Selected beats">
           {selected.length > 1 && <b>{selected.length} beats</b>}
-          <ColorButton value={selected[0].color} onPick={color => patchPicked({ color }, 'color')} label="Card colour" />
+          <ColorButton value={selected[0].color} onPick={color => patchPicked({ color }, 'color')} label="Card color" />
           {one && <Btn icon="edit" label="Edit" title="Edit (Enter)" onClick={() => setEditing({ id: one.id, field: 'title' })} />}
           {one && (one.image
             ? <Popover label="Image" button={<ImageGlyph />}>{close => <><MenuItem icon="swap" onPick={() => { close(); file.current!.click() }}>Replace image</MenuItem><MenuItem icon="trash" danger onPick={() => { close(); patch(one.id, { image: undefined }, 'image') }}>Remove image</MenuItem></>}</Popover>
@@ -574,12 +579,12 @@ function Board() {
             {!doc.lanes.length && <MenuItem icon="plus" onPick={() => { close(); toOutline() }}>New lane</MenuItem>}
           </>}</Popover>
           <Btn icon="copy" label="Duplicate" title={`Duplicate (${MOD}D)`} onClick={duplicate} />
-          <Btn icon="trash" label="Delete" title="Delete (⌫)" danger onClick={remove} />
+          <Btn icon="trash" label="Delete" title={`Delete (${isMac ? '⌫' : 'Del'})`} danger onClick={remove} />
         </div>}
         {activeLine && !g && <div className="pl-float bb-bar" data-ui role="toolbar" aria-label="Selected connection">
           <input className="pl-text" aria-label="Connection label" placeholder="Label this connection" value={activeLine.label ?? ''} onKeyDown={e => { if (!modKey(e)) e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') root.current?.focus({ preventScroll: true }) }}
             onChange={e => { const label = e.target.value || undefined; update(d => ({ ...d, flowLines: d.flowLines.map(l => (l.id === activeLine.id ? { ...l, label } : l)) }), { key: `line:${activeLine.id}` }) }} />
-          <ColorButton value={activeLine.color} label="Line colour" onPick={color => update(d => ({ ...d, flowLines: d.flowLines.map(l => (l.id === activeLine.id ? { ...l, color } : l)) }), { key: `line-color:${activeLine.id}` })} />
+          <ColorButton value={activeLine.color} label="Line color" onPick={color => update(d => ({ ...d, flowLines: d.flowLines.map(l => (l.id === activeLine.id ? { ...l, color } : l)) }), { key: `line-color:${activeLine.id}` })} />
           <Btn icon={<FlipGlyph />} label="Reverse direction" onClick={() => update(d => ({ ...d, flowLines: d.flowLines.map(l => (l.id === activeLine.id ? { ...l, from: l.to, to: l.from } : l)) }))} />
           <Btn icon="trash" label="Delete connection" danger onClick={remove} />
         </div>}

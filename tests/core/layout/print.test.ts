@@ -26,7 +26,7 @@ describe('renderPrintHtml', () => {
       expect(count(html, /<\/style>/g)).toBe(1)
     }
   })
-  it('prints numbers, marks and paper colours on request', () => {
+  it('prints numbers, marks and paper colors on request', () => {
     let d = docOf([el('scene', 'int. a', { scene: { number: '12A' } }), el('action', 'x')])
     d = startRevision(d, 0, '2026-12-05')
     d.elements = [d.elements[0], reviseElement(d.elements[1], 1)]
@@ -89,7 +89,7 @@ describe('tables and cards', () => {
 })
 
 describe('revisions', () => {
-  it('starts sets in colour order and accepts custom ones', () => {
+  it('starts sets in color order and accepts custom ones', () => {
     let d = startRevision(docOf([]), undefined, '2026-01-02')
     expect(d.revisions).toMatchObject({ active: 1, mode: true, sets: [{ name: 'Blue', date: '2026-01-02' }] })
     d = startRevision(d)

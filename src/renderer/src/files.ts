@@ -5,6 +5,8 @@ import { normalizeDocument, uid } from '@core/model'
 import { EXPORTS, exportFile, importFile, setPdfWorker, type ExportFormat } from '@core/formats/index'
 import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url'
 import { renderPrintHtml, type PrintFonts, type PrintOptions } from '@core/print'
+import { layoutScript } from '@core/layout'
+import { revisedPages } from '@core/revisions'
 import { templateById } from '@core/templates'
 import { freshDocument, useApp } from './state/store'
 import { pushActivity, rootOf } from './state/session'
@@ -210,9 +212,16 @@ export function embeddedFonts(): Promise<PrintFonts> {
     .then(([regular, bold, italic, boldItalic]) => ({ regular, bold, italic, boldItalic })).catch(e => { fonts = null; throw e })
   return fonts
 }
-export type PdfChoices = Omit<PrintOptions, 'fonts' | 'layout'>
-export async function printHtml(choices: PdfChoices, doc = app().doc!): Promise<string> {
-  return renderPrintHtml(doc, { ...choices, fonts: await embeddedFonts() })
+/** `set` narrows revised pages to those one revision set touched. */
+export type PdfChoices = Omit<PrintOptions, 'fonts' | 'layout'> & { set?: number }
+export async function printHtml({ set, ...choices }: PdfChoices, doc = app().doc!): Promise<string> {
+  let layout: PrintOptions['layout']
+  if (set !== undefined && choices.pages === 'revised') {
+    layout = layoutScript(doc)
+    const wanted = new Set(revisedPages(layout, set))
+    layout = { ...layout, pages: layout.pages.map(p => (wanted.has(p) ? p : { ...p, rev: 0 })) }
+  }
+  return renderPrintHtml(doc, { ...choices, layout, fonts: await embeddedFonts() })
 }
 /** Ask where, write, and offer to show the file. False when cancelled. */
 export async function writeExport(name: string, kind: FileKind, make: () => Promise<string | Uint8Array> | string | Uint8Array): Promise<boolean> {

@@ -228,11 +228,19 @@ export const deleteRange: Command = (state, dispatch) => {
   if (!dispatch) return true
   const tr = state.tr
   const a = lineAt($from), b = lineAt($to)
+  const { lines } = indexDoc(state.doc)
+  const after = b && lines[b.index + 1]
+  if (a && b && a.pos !== b.pos && a.type === 'scene' && a.offset === 0 && to === b.pos + 1 + b.node.content.size &&
+    (!after || ['scene', 'act'].includes(lineAttrs(after.node).type)) && $to.after(1) - a.pos < state.doc.content.size) {
+    // Whole scenes go completely; an empty heading would keep a number and a place on the page.
+    tr.delete(a.pos, $to.after(1))
+    dispatch(ownStep(TextOrNothing(tr, Math.min(a.pos + 1, tr.doc.content.size))).scrollIntoView())
+    return true
+  }
   const crossesDual = !!a && !!b && dualAround($from) !== dualAround($to) || (!!a && !!b && a.dual !== b.dual)
   if (a && b && a.pos !== b.pos && crossesDual) {
     // Columns cannot be joined with text outside them: clear each line, dropping the ones fully covered.
-    const lines = indexDoc(state.doc).lines.slice(a.index, b.index + 1)
-    for (const l of lines.reverse()) {
+    for (const l of lines.slice(a.index, b.index + 1).reverse()) {
       const f = Math.max(from, l.pos + 1), t = Math.min(to, l.pos + 1 + l.node.content.size)
       if (l.index !== a.index && f === l.pos + 1 && t === l.pos + 1 + l.node.content.size) removeLine(tr, l.pos)
       else if (t > f) tr.delete(f, t)

@@ -54,7 +54,7 @@ Any other client: run `node goldenrod-mcp.mjs` over stdio. Set `GOLDENROD_SCRIPT
 | `insert_elements` | Insert elements after a given element, or at the end. |
 | `update_element` | Replace the text and/or type of one element. Inline formatting on it is reset when the text changes. |
 | `delete_elements` | Delete elements by id. |
-| `set_scene_card` | Set a scene's title, summary or colour. |
+| `set_scene_card` | Set a scene's title, summary or color. |
 | `move_scene` | Move a scene before another scene, or to the end. |
 | `omit_scene` | Omit a scene (its number is kept) or restore it. |
 | `number_scenes` | Number scenes. Locked scripts give new scenes A/B numbers. |

@@ -102,12 +102,12 @@ export function classifyLines(lines: SourceLine[], opts: ClassifyOptions): Scrip
     let type: ElementType | null = line.type ?? null
     const fresh = line.gap > 0 || !!line.pageTop || !last || last.line.dual !== line.dual
     const right = line.right ?? line.x + text.length * 0.1
-    const centred = Math.abs((line.x + right) / 2 - (opts.width / 2 + 0.25)) < 0.42 && line.x > col.margin + 0.7
+    const centered = Math.abs((line.x + right) / 2 - (opts.width / 2 + 0.25)) < 0.42 && line.x > col.margin + 0.7
     const atMargin = line.x < col.margin + 0.55
 
     if (!type) {
       if (!line.dual && atMargin && SCENE_RE.test(text) && (isCaps(text.slice(0, 5)) || fresh)) type = 'scene'
-      else if (fresh && !line.dual && ACT_RE.test(text) && (centred || atMargin)) type = 'act'
+      else if (fresh && !line.dual && ACT_RE.test(text) && (centered || atMargin)) type = 'act'
       else if (speaking && !fresh && text.startsWith('(') && !(last?.type === 'parenthetical' && last.cont)) type = 'parenthetical'
       else if (speaking && !fresh && last?.type === 'parenthetical' && last.cont) type = 'parenthetical'
       else if (!atMargin && isCue(text) && !TRANSITION_RE.test(text) && next && (fresh || !speaking || near(line.x, c.character)) &&
@@ -153,7 +153,7 @@ export function classifyLines(lines: SourceLine[], opts: ClassifyOptions): Scrip
       if (line.dual) e.dual = line.dual
       if (type === 'scene') takeNumber(e, line.number)
       if (type === 'transition' && atMargin) e.align = 'left'
-      if (type === 'action' && centred && line.gap > 0 && text.length < 45 && !opts.paragraphs) e.align = 'center'
+      if (type === 'action' && centered && line.gap > 0 && text.length < 45 && !opts.paragraphs) e.align = 'center'
       out.push(e)
     }
     speaking = type === 'character' || type === 'parenthetical' || type === 'dialogue'
@@ -234,7 +234,7 @@ export function classifyFlat(lines: SourceLine[], paragraphs = false): ScriptEle
   const out: ScriptElement[] = []
   const heading = (t: string) => SCENE_RE.test(t.replace(/^[A-Z]{0,2}\d+[A-Z]{0,2}[.)]?\s+/, ''))
   const plainCue = (t: string) => isCue(t) && !heading(t) && !TRANSITION_RE.test(t) && !ACT_RE.test(t) && !SHOT_RE.test(t) && !/^\(/.test(t)
-  // When every line stands alone, blank lines carry no meaning and cues must be recognised by their shape.
+  // When every line stands alone, blank lines carry no meaning and cues must be recognized by their shape.
   const hugging = rows.filter((l, i) => plainCue(textOfLine(l)) && rows[i + 1]?.gap === 0).length
   const loose = paragraphs || !hugging
   let speaking = false

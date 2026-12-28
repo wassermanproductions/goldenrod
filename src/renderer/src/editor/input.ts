@@ -91,9 +91,9 @@ const FADE_DOT = /^(?:FADE (?:IN|OUT|TO BLACK|TO WHITE))\.$/
 
 /** The element a line has just become by typing its last character. */
 export function conversionFor(l: Pick<Here, 'type' | 'dual'>, text: string, after: string): 'scene' | 'transition' | null {
-  if (l.dual || (l.type !== 'action' && l.type !== 'general')) return null
+  if (l.dual || !['action', 'general', 'scene'].includes(l.type)) return null
   const t = text.replace(/^\s+/, '')
-  if (HEADING.test(t) || HEADING_SPACE.test(t)) return 'scene'
+  if (l.type !== 'scene' && (HEADING.test(t) || HEADING_SPACE.test(t))) return 'scene'
   if (!after.trim() && (CUT.test(t) || FADE_DOT.test(t))) return 'transition'
   return null
 }

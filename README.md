@@ -75,7 +75,7 @@ xattr -cr "/Applications/Goldenrod.app"
 - **Dual dialogue, alternate lines, title page, lyrics, act breaks**, and custom element styles.
 - **Text shortcuts and autocorrect**, spell check, find and replace with element filters and regular expressions.
 - **Focus Mode, typewriter scrolling, split view**, and Daylight, Night, and Midnight themes.
-- **27 templates** for features, TV, stage, audio, comics, commercials, and short form, plus eight story structures.
+- **27 templates**: 19 formats for features, TV, stage, audio, comics, commercials, and short form, and eight story structures.
 
 ### Shape
 - **Beat Board, Index Cards, and Outline Timeline**, all tied to the same script.

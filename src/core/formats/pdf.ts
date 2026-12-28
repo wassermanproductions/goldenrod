@@ -221,8 +221,8 @@ function coverOf(pages: { rows: Row[]; width: number; height: number }[]): Title
   const words = p.rows.map(wordsOf)
   if (p.rows.some(r => [wordsOf(r), ...r.segments.map(s => s.text)].some(w => SCENE_RE.test(w) || TRANSITION_RE.test(w)))) return null
   const by = words.some(w => /\bby\b/i.test(w))
-  const centred = p.rows.filter(r => { const s = r.segments; return Math.abs((s[0].x + s[s.length - 1].right) / 2 - p.width / 2) < 0.6 }).length
-  if (!by && (p.rows[0].y < 2 || centred < p.rows.length / 3)) return null
+  const centered = p.rows.filter(r => { const s = r.segments; return Math.abs((s[0].x + s[s.length - 1].right) / 2 - p.width / 2) < 0.6 }).length
+  if (!by && (p.rows[0].y < 2 || centered < p.rows.length / 3)) return null
   const lines: TitleLine[] = []
   p.rows.forEach((r, i) => {
     const gap = i ? Math.round((r.y - p.rows[i - 1].y) / 0.1667) - 1 : 0

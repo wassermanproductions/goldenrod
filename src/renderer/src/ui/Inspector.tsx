@@ -72,7 +72,7 @@ function SceneSection({ id }: { id: string | null }) {
       <Field label="Card title"><CommitInput value={props.title ?? ''} onCommit={v => setScene(id, { title: v.trim() || undefined })} /></Field>
     </div>
     <Field label="Summary"><CommitInput multiline spellCheck style={{ minHeight: 84 }} value={props.summary ?? ''} placeholder="What changes in this scene?" onCommit={v => setScene(id, { summary: v.trim() || undefined })} /></Field>
-    <div className="g-field"><span className="g-label">Colour</span><Swatches value={props.color} none="No colour" onChange={color => setScene(id, { color }, 'scenecolor' + id)} /></div>
+    <div className="g-field"><span className="g-label">Color</span><Swatches value={props.color} none="No color" onChange={color => setScene(id, { color }, 'scenecolor' + id)} /></div>
     <div className="g-field">
       <div className="g-row"><span className="g-label g-grow">Cast and arcs</span><IconButton s="sm" icon="plus" label="Add a silent character" aria-haspopup="menu" onClick={e => openMenu(e.currentTarget, others.length ? [{ head: 'Present without lines' }, ...others.map(n => ({ label: n, run: () => setSilent([...scene.silent, n]) }))] : [{ head: 'Everyone is already here' }])} /></div>
       {!cast.length && <span className="g-hint">No one speaks in this scene.</span>}

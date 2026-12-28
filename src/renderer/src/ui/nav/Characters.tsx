@@ -14,7 +14,7 @@ export function ProfileForm({ name }: { name: string }) {
   const put = (k: 'age' | 'gender' | 'role' | 'want' | 'need' | 'notes') => (v: string) => setProfile(name, { [k]: v || undefined })
   return <div className="g-stack">
     <Toggle label="Highlight dialogue" checked={!!p.highlight} onChange={highlight => setProfile(name, { highlight, color: p.color ?? '#4a86e0' })} />
-    <Swatches value={p.color} none="No colour" onChange={color => setProfile(name, color ? { color } : { color, highlight: false }, 'charcolor' + name)} />
+    <Swatches value={p.color} none="No color" onChange={color => setProfile(name, color ? { color } : { color, highlight: false }, 'charcolor' + name)} />
     <div className="g-grid2">
       <Field label="Age"><CommitInput value={p.age ?? ''} onCommit={put('age')} /></Field>
       <Field label="Gender"><CommitInput value={p.gender ?? ''} onCommit={put('gender')} /></Field>

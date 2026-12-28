@@ -27,6 +27,8 @@ export function Dialog({ title, about, width = 560, height, footer, children, fl
       else useApp.getState().editor?.focus()
     }) }
   }, [])
+  // A button that removes its own row takes the focus with it. Keep it here, or Escape and Tab stop working.
+  useLayoutEffect(() => { const now = document.activeElement; if (!now || now === document.body) ref.current!.focus({ preventScroll: true }) })
   return <div className="g-scrim" onPointerDown={e => { if (e.target === e.currentTarget) { e.preventDefault(); closeRef.current() } }}>
     <div ref={ref} className="g-dialog" role="dialog" aria-modal="true" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label} tabIndex={-1}
       style={{ maxWidth: width, height }} onKeyDown={e => {

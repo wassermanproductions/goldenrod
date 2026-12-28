@@ -19,7 +19,7 @@ export function GoalsDialog() {
   const pages = (layout?.eighths ?? 0) / 8, left = Math.max(0, g.targetPages - pages)
   const days = g.deadline ? Math.round((new Date(g.deadline + 'T12:00').getTime() - new Date(dayKey(new Date()) + 'T12:00').getTime()) / 864e5) + 1 : 0
   const pace = !g.targetPages ? '' : left < 0.125 ? 'You have reached the target length.' : !g.deadline ? `${plural(Math.ceil(left), 'page')} to go.` : days <= 0 ? `The deadline has passed with ${plural(Math.ceil(left), 'page')} to go.`
-    : `${plural(Math.ceil(left), 'page')} in ${plural(days, 'day')}. That is ${(Math.ceil(left / days * 10) / 10).toLocaleString()} pages a day.`
+    : `${plural(Math.ceil(left), 'page')} to go in ${plural(days, 'day')}${left / days >= 1 ? `, about ${plural(Math.ceil(left / days * 10) / 10, 'page')} a day` : Math.floor(days / left) > 1 ? `, about a page every ${Math.floor(days / left)} days` : ', about a page a day'}.`
   const most = Math.max(1, ...h.days.map(d => d.words))
   return <Dialog title="Writing goals" width={640} footer={<><span className="g-grow" /><Button v="primary" onClick={closeDialog}>Done</Button></>}>
     <section className="g-sect"><div className="g-row" style={{ gap: 18 }}><Ring ratio={progress?.ratio ?? 0} size={64} width={7} /><div className="g-grow"><div style={{ font: '600 18px var(--font-display)' }}>{progress ? (progress.ratio >= 1 ? 'Goal met today' : progress.text) : 'No daily goal'}</div>

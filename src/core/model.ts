@@ -27,7 +27,7 @@ export interface Run {
   i?: boolean
   u?: boolean
   s?: boolean
-  /** CSS hex colours. */
+  /** CSS hex colors. */
   color?: string
   highlight?: string
   /** Revision set id that last touched this text (0/undefined = original). */
@@ -43,7 +43,7 @@ export interface Run {
 export interface SceneProps {
   /** Printed scene number, e.g. "12" or "12A". Empty = unnumbered. */
   number?: string
-  /** Card / navigator colour. */
+  /** Card / navigator color. */
   color?: string
   title?: string
   summary?: string
@@ -141,15 +141,15 @@ export interface SceneNumbering {
 export interface RevisionSet {
   id: number
   name: string
-  /** Text colour on screen. */
+  /** Text color on screen. */
   color: string
-  /** Paper colour. */
+  /** Paper color. */
   page: string
   mark: string
   date: string
 }
 
-/** Paper colours in standard industry order. */
+/** Paper colors in standard industry order. */
 export const REVISION_PRESETS: Omit<RevisionSet, 'date'>[] = [
   { id: 1, name: 'Blue', color: '#1f6fd6', page: '#cfe3fb', mark: '*' },
   { id: 2, name: 'Pink', color: '#d1408a', page: '#fbd3e3', mark: '*' },
@@ -172,7 +172,7 @@ export interface RevisionState {
   sets: RevisionSet[]
   showMarks: boolean
   showColors: boolean
-  /** Print and export revised pages on their paper colour. */
+  /** Print and export revised pages on their paper color. */
   showPageColor: boolean
 }
 

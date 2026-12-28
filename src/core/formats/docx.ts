@@ -107,7 +107,7 @@ export function parseDocx(bytes: Uint8Array): ScriptDocument {
       if (own.caps ?? cs?.caps ?? false) text = text.toUpperCase()
       const run: Run = { text }
       const typed = type !== undefined
-      // Formatting that comes from a recognised element style belongs to the element, not the words.
+      // Formatting that comes from a recognized element style belongs to the element, not the words.
       if (own.b ?? cs?.b ?? (!typed && style.b)) run.b = true
       if (own.i ?? cs?.i ?? (!typed && style.i)) run.i = true
       if (own.u ?? cs?.u ?? (!typed && style.u)) run.u = true

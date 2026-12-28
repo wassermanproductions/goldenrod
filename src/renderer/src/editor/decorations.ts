@@ -1,6 +1,6 @@
 /**
  * Decorations derived from the layout: page breaks, automatic (CONT'D), margin
- * chips, dialogue colours. They are rebuilt after layout and merely mapped
+ * chips, dialogue colors. They are rebuilt after layout and merely mapped
  * while typing.
  */
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'

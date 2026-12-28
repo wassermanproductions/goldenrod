@@ -32,7 +32,7 @@ export function TagsTab() {
       {!groups.length && (tags.length ? <Empty icon="search" title="No tags match" /> : <Empty icon="tag" title="Nothing tagged yet" action={<Button s="sm" onClick={() => runCommand('ins.tag')}>Tag selection</Button>}>Select a prop, a vehicle or an extra in the script and tag it for the breakdown.</Empty>)}
       {groups.map(({ c, tags }) => <section key={c.id}>
         <div className="g-group">
-          <button type="button" aria-label={`Colour of ${c.name}`} data-tip="Change colour" onClick={e => openMenu(e.currentTarget, [{ node: () => <Swatches value={c.color} onChange={v => { if (v) setCat(c.id, { color: v }) }} /> }])}><i className="g-dot" style={{ background: c.color, width: 11, height: 11 }} /></button>
+          <button type="button" aria-label={`Color of ${c.name}`} data-tip="Change color" style={{ width: 24, height: 24, margin: '-4px -6px', display: 'grid', placeItems: 'center', flex: 'none' }} onClick={e => openMenu(e.currentTarget, [{ node: () => <Swatches value={c.color} onChange={v => { if (v) setCat(c.id, { color: v }) }} /> }])}><i className="g-dot" style={{ background: c.color, width: 11, height: 11 }} /></button>
           {editing === c.id ? <CommitInput autoFocus aria-label="Category name" value={c.name} onFocus={e => e.target.select()} onBlurCapture={() => setTimeout(() => setEditing(null))} onCommit={v => v.trim() && setCat(c.id, { name: v.trim() })} />
             : <span className="g-grow g-ellipsis" onDoubleClick={() => setEditing(c.id)}>{c.name}</span>}
           <span className="g-hint">{tags.length || ''}</span>

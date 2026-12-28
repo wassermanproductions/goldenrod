@@ -63,7 +63,7 @@ describe('word documents', () => {
       expect(b.elements.map(e => [e.align, !!e.pageBreak])).toEqual(a.elements.map(e => [e.align, !!e.pageBreak]))
     }
   })
-  it('keeps the title page, colours and highlights', () => {
+  it('keeps the title page, colors and highlights', () => {
     const a = newDocument({ titlePage: { title: 'Night Ferry', credit: 'Written by', author: 'R. Vale', basedOn: '', draft: 'Second', date: '2031', contact: 'a\nb', copyright: '', notes: '', visible: true }, elements: [el('scene', 'INT. X'), el('action', '', { runs: [{ text: 'red', color: '#cc0000', s: true }, { text: 'lit', highlight: '#ffee00' }] })] })
     const b = parseDocx(serializeDocx(a))
     expect(b.titlePage).toEqual(a.titlePage)

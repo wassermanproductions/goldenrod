@@ -106,7 +106,7 @@ test.describe('paper', () => {
     expect(await copied()).toMatchObject({ text: 'word--xword' })
   })
 
-  test('numbers, (MORE), revision stars and coloured paper', async () => {
+  test('numbers, (MORE), revision stars and colored paper', async () => {
     await open('?blank')
     const speech = Array.from({ length: 90 }, (_, i) => `Sentence number ${i} goes on.`).join(' ')
     await load([['scene', 'INT. A', { scene: { number: '7A' } }], ['character', 'IDA'], ['dialogue', [{ text: speech }, { text: ' New.', rev: 1 }]]], {

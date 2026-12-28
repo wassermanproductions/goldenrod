@@ -105,7 +105,7 @@ export function ReadAloudDialog() {
     </div>
     <div className="g-grid2" style={{ margin: '16px 0', alignItems: 'start' }}><Field label={`Speed, ${rate.toFixed(1)}×`}><input type="range" min={0.5} max={2} step={0.1} value={rate} onChange={e => setRate(+e.target.value)} /></Field>
       <div className="g-stack" style={{ gap: 2 }}><Check label="Read scene headings and action" checked={action} onChange={setAction} /><Check label="Say each character’s name" checked={names} onChange={setNames} /><Check label="Skip parentheticals" checked={skipParens} onChange={setSkip} /></div></div>
-    <section className="g-sect"><button type="button" className="g-row" aria-expanded={setup} onClick={() => setSetup(!setup)} style={{ fontWeight: 600 }}>Voices</button>
+    <section className="g-sect"><button type="button" className="g-row" aria-expanded={setup} onClick={() => setSetup(!setup)} style={{ fontWeight: 600, minHeight: 32 }}>Voices</button>
       {setup && (options.length ? <div className="g-grid2" style={{ marginTop: 10 }}><Field label="Narrator"><Select value={narrator} options={[['', 'Automatic'], ...options]} onChange={v => { setNarrator(v); if (v) localStorage.setItem('narrator-voice', v); else localStorage.removeItem('narrator-voice') }} /></Field>
         {people.filter(p => p.speeches).map(p => <Field key={p.name} label={p.name}><Select value={doc.characters.find(c => c.name === p.name)?.voice ?? ''} options={[['', `Automatic${voiceOf(p.name) ? `, ${voiceOf(p.name)!.name.replace(/\s*\(.*\)$/, '')}` : ''}`], ...options]} onChange={v => setProfile(p.name, { voice: v || undefined })} /></Field>)}</div> : <p className="g-muted" style={{ marginTop: 8 }}>No voices are installed. Add some in your system’s speech settings.</p>)}</section>
   </Dialog>

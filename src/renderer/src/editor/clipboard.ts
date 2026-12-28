@@ -113,25 +113,49 @@ export function classify(lines: { runs: Run[]; blankBefore: boolean }[], start: 
   return out
 }
 
-/** Plain text → elements. Screenplay-shaped text goes through the importer; prose becomes paragraphs. */
+/** Marks with no width that web pages leave in copied text. The joiners emoji and some scripts need are kept. */
+const INVISIBLE = /[\u200b\u2060\ufeff]/g
+
+/** Mail programs and page layouts end every line early. Undo that, but only where each break falls exactly where a wrap would. */
+function unwrap(groups: string[][]): string[] {
+  const width = Math.max(0, ...groups.flat().map(l => l.length))
+  const wrapped = (g: string[]) => width >= 25 && width <= 90 && g.every((l, i) => i === g.length - 1 || l.length + 1 + g[i + 1].split(' ')[0].length > width)
+  return groups.map(g => g.join(wrapped(g) ? ' ' : '\n'))
+}
+
+/** Plain text → elements. Screenplay-shaped text goes through the importers; prose becomes paragraphs. */
 export async function textToElements(text: string, type: ElementType): Promise<ScriptElement[]> {
-  const rows = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').split('\n')
+  const rows = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(INVISIBLE, '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').split('\n')
   const shaped = rows.some(r => detectType(r.trim() + ' ')) || rows.some((r, i) => isCue(r.trim()) && !!rows[i + 1]?.trim())
   if (shaped) {
     try {
       const { parseFountain } = await import('@core/formats/fountain')
       const els = parseFountain(rows.map(r => r.trim()).join('\n')).elements.filter(e => e.runs.length)
+      const filled = rows.filter(r => r.trim()), indent = (r: string) => r.length - r.trimStart().length
+      const margin = Math.min(...filled.map(indent)), cues = (list: ScriptElement[]) => list.filter(e => e.type === 'character').length
+      if (filled.some(r => indent(r) - margin >= 8)) {
+        // Laid out like a page: the columns say what each line is and where it was wrapped. A lone speech has no margin to measure from.
+        const { parseText } = await import('@core/formats/text')
+        const doc = parseText(rows.join('\n'))
+        const page = doc.elements.filter(e => e.runs.length)
+        if (page.length && !doc.titlePage.visible && cues(page) >= cues(els)) return page.map(e => ({ ...e, id: uid('e') }))
+      }
+      for (const t of new Set(els.map(e => e.type))) {
+        // Styled lines arrive in several runs; those keep their breaks.
+        const plain = els.filter(e => e.type === t && e.runs.length === 1)
+        unwrap(plain.map(e => e.runs[0].text.split('\n'))).forEach((s, i) => { plain[i].runs = [{ ...plain[i].runs[0], text: s }] })
+      }
       if (els.length) return els.map(e => ({ ...e, id: uid('e') }))
     } catch { /* fall back to our own reading below */ }
   }
-  const lines: { runs: Run[]; blankBefore: boolean }[] = []
-  let blank = false
+  const blocks: string[][] = []
+  let blank = true
   for (const r of rows) {
     if (!r.trim()) { blank = true; continue }
-    lines.push({ runs: [{ text: r.trim() }], blankBefore: blank })
-    blank = false
+    if (blank) blocks.push([]); blank = false
+    blocks[blocks.length - 1].push(r.trim())
   }
-  return classify(lines, type)
+  return classify(unwrap(blocks).flatMap((b, i) => b.split('\n').map((t, k) => ({ runs: [{ text: t }], blankBefore: i > 0 && !k }))), type)
 }
 
 const BLOCK = /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE|TR|TD|TH|SECTION|ARTICLE|UL|OL|TABLE|TBODY|HEADER|FOOTER|MAIN)$/

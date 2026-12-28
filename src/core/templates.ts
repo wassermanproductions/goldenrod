@@ -101,7 +101,7 @@ const FOUR_ACT = () => structure('four-act', 110, 4, [
     b(0.3, 'First attempt', 'They use the tools they already have. Show exactly why those are not enough.'),
     b(0.37, 'The other side', 'Give the opposition a scene of its own, with a reason we can respect.'),
     b(0.44, 'A trust is formed', 'Two people share something they would rather not have.'),
-    b(0.5, 'The truth at the centre', 'New information makes everything before it mean something else.')),
+    b(0.5, 'The truth at the center', 'New information makes everything before it mean something else.')),
   move('Act Three: Attacking', 0.5, 0.75, 'They stop defending and go forward, with mistakes of their own.',
     b(0.55, 'Taking the lead', 'The first plan that is truly theirs. Let us enjoy it.'),
     b(0.62, 'It works, mostly', 'Success with a crack in it. Only one person notices.'),
@@ -222,7 +222,7 @@ const HORROR = () => structure('horror-escalation', 95, 4, [
     b(0.14, 'The place', 'Walk us through it in daylight. We will need the map later.'),
     b(0.22, 'Something small', 'A sound, an object out of place. A sensible person explains it.')),
   move('Proof', 0.25, 0.5, 'Explanations run out.',
-    b(0.29, 'The one who knows', 'Someone recognises it and will not talk.'),
+    b(0.29, 'The one who knows', 'Someone recognizes it and will not talk.'),
     b(0.36, 'Alone with it', 'The first real encounter. Show less than you want to.'),
     b(0.43, 'Not believed', 'The witness has a history that makes doubt reasonable.'),
     b(0.5, 'Everyone sees', 'Now there is no argument about whether. Only about what to do.')),
@@ -250,7 +250,7 @@ const AV: StylePatch = {
 
 function commercial(id: string, seconds: 30 | 60): ScriptDocument {
   const frames: [string, string, string][] = seconds === 30
-    ? [['0:00 - 0:05', 'Open on a problem anyone would recognise.', 'One line. No product yet.'], ['0:05 - 0:20', 'The product in use. One idea, seen from up close.', 'What changes, said the way a friend would say it.'], ['0:20 - 0:30', 'The better version of the first shot. Then the logo.', 'The line you want repeated at dinner.']]
+    ? [['0:00 - 0:05', 'Open on a problem anyone would recognize.', 'One line. No product yet.'], ['0:05 - 0:20', 'The product in use. One idea, seen from up close.', 'What changes, said the way a friend would say it.'], ['0:20 - 0:30', 'The better version of the first shot. Then the logo.', 'The line you want repeated at dinner.']]
     : [['0:00 - 0:08', 'Open in the middle of something.', 'Let the picture work. Speak late.'], ['0:08 - 0:25', 'A person we like has a problem we understand.', 'Their voice, not the brand\u2019s.'], ['0:25 - 0:45', 'The turn. The product earns its place in the story.', 'One claim. Leave the others for the website.'], ['0:45 - 0:55', 'The pay-off to the opening shot.', 'A beat of silence, or a laugh.'], ['0:55 - 1:00', 'Logo and address.', 'The line.']]
   return newDocument({
     template: id, goals: goals(seconds / 30, 1), styles: styles(AV),
@@ -295,7 +295,7 @@ export const TEMPLATES: Template[] = [
     create: () => newDocument({ template: 'limited-series', goals: goals(56), header: { left: '{title}', center: '', right: '{page}.', visible: true, onFirstPage: false },
       elements: [el('act', 'EPISODE ONE'), el('general', 'Episode title', { align: 'center' }), fadeIn(), scene()] }) },
 
-  { id: 'stage-play', name: 'Stage play', group: 'Stage & Audio', icon: 'theatre', blurb: 'Centred names, full-width dialogue, indented stage directions.',
+  { id: 'stage-play', name: 'Stage play', group: 'Stage & Audio', icon: 'theatre', blurb: 'Centered names, full-width dialogue, indented stage directions.',
     create: () => newDocument({ template: 'stage-play', goals: goals(90), styles: styles({
       scene: { align: 'center', next: 'action' }, action: { left: 3.5, right: 7.5 }, character: { left: 1.5, right: 7.5, align: 'center' }, dialogue: { ...WIDE, next: 'character' }, parenthetical: { left: 3.5, right: 7 }, act: { startsPage: true }, castlist: { caps: false } }),
       elements: [el('act', 'ACT ONE'), scene('SCENE 1'), el('action', 'The setting: only what the actors use and the audience must know. Lights up.'), el('character', 'FIRST CHARACTER'), el('dialogue', 'A first line that could only be said in this room.')] }) },

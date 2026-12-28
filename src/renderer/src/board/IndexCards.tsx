@@ -1,5 +1,5 @@
 /** Index cards: the script as a deck you can shuffle. */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, useLayoutEffect } from 'react'
 import { liveTextOf, type ScriptElement } from '@core/model'
 import { sceneList, type SceneInfo } from '@core/numbering'
 import { eighthsLabel, fitNames, insertSceneAfter, isActEnd, moveScenes, removeScenes } from '@core/planning'
@@ -37,7 +37,8 @@ const Card = memo(function Card({ s, room, body, selected, dragged, drop, editin
   onDone: () => void; onAdd: (id: string) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  // Before the next key arrives, so nothing typed straight after opening a field is lost.
+  useLayoutEffect(() => {
     if (!editing) return
     const f = box.current!.querySelector<HTMLTextAreaElement>(`textarea[data-f="${editing}"]`)
     f?.focus(); f?.setSelectionRange(f.value.length, f.value.length)
@@ -305,12 +306,12 @@ function Cards() {
           <div className="ic-grid" role="list">{g.scenes.map(card)}</div>
         </section>) : <div className="ic-grid" role="list">{visible.map(card)}</div>}
         {!visible.length && (words
-          ? <Empty title="No scenes match" action={<button type="button" className="pl-btn pl-strong" onClick={() => setQuery('')}>Clear the filter</button>}>Search looks at headings, titles, summaries, characters and card colours.</Empty>
+          ? <Empty title="No scenes match" action={<button type="button" className="pl-btn pl-strong" onClick={() => setQuery('')}>Clear the filter</button>}>Search looks at headings, titles, summaries, characters and card colors.</Empty>
           : <Empty title="No scenes yet" action={<button type="button" className="pl-btn pl-strong" onClick={() => addAfter(null)}>Add a scene</button>}>Every scene in the script gets a card here.</Empty>)}
       </div>
       {chosen.length > 0 && !drag && !editing && <div className="pl-float ic-bar" role="toolbar" aria-label="Selected scenes">
         <b>{one ? `Scene ${numberOf(one)}` : plural(chosen.length, 'scene')}</b>
-        <ColorButton value={chosen[0].color} label="Card colour" onPick={color => setScenes([...picked], { color }, 'cards:color')} />
+        <ColorButton value={chosen[0].color} label="Card color" onPick={color => setScenes([...picked], { color }, 'cards:color')} />
         {one && <><Btn icon="edit" label="Edit heading" onClick={() => setEditing({ id: one.id, field: 'heading' })}>Heading</Btn>
           <Btn icon="note" label="Edit card title" onClick={() => setEditing({ id: one.id, field: 'title' })}>Title</Btn>
           <Btn icon="external" label="Open in script" title={`Open in script (${MOD}Enter)`} onClick={() => jumpToElement(one.id)} />

@@ -235,6 +235,20 @@ export class ScriptView {
     const box = this.root.getBoundingClientRect()
     if (at.top < box.top + 60 || at.bottom > box.bottom - 60) this.root.scrollTop += at.top - box.top - box.height * 0.3
   }
+  /** A pane opens where the cursor already is. In one too narrow for the page, the text comes before the margin. */
+  arrive() {
+    this.centerText()
+    const { head } = this.view.state.selection
+    if (head > 1) this.reveal(head)
+  }
+  /** Where the page is wider than its pane, put the text column in the middle of it. */
+  centerText() {
+    const { root } = this
+    if (root.scrollWidth <= root.clientWidth) return
+    const { zoom } = this.ctl.metrics, { left, right } = this.ctl.env.doc().styles.action
+    const text = this.canvas.getBoundingClientRect().left - root.getBoundingClientRect().left + left * PX * zoom
+    root.scrollLeft += text - Math.max(28, (root.clientWidth - (right - left) * PX * zoom) / 2)
+  }
   private scrolled = () => { if (this.popup.open) { const r = this.anchorRect(); if (r.bottom < 0 || r.top > innerHeight) this.popup.close() } }
   private desk = (e: MouseEvent) => {
     this.mouse = true
@@ -280,7 +294,12 @@ export class ScriptView {
       run(edit.tab(ctl.env, e.shiftKey ? -1 : 1))
       return true
     }
-    if (e.key === 'Escape') { this.letTabOut = true; return false }
+    if (e.key === 'Escape') {
+      this.letTabOut = true
+      // The editor marks every Escape as handled, so the window never hears this one.
+      if (plain && app().focus) useApp.setState({ focus: false })
+      return false
+    }
     if (e.key !== 'Shift') this.letTabOut = false
     const word = isMac ? e.altKey : e.ctrlKey
     if ((e.key === 'Backspace' || e.key === 'Delete') && !(isMac && e.metaKey)) return ctl.deleteKey(e.key === 'Backspace' ? -1 : 1, word ? 'word' : 'char')
@@ -358,8 +377,10 @@ export class ScriptView {
     if (how === 'click') this.view.focus()
   }
   private pick() {
-    const type = here(this.ctl.state)?.type
+    const type = here(this.ctl.state)?.type, { doc } = this.ctl.state
     requestAnimationFrame(() => {
+      // Already typing: a list opening now would take the next letters for its own shortcuts.
+      if (this.ctl.state.doc !== doc) return
       this.picking = true
       this.popup.show(PICKS.map(p => ({ label: ELEMENT_LABELS[p.type], hint: p.key, run: () => {
         this.picking = false; this.popup.close()
@@ -395,7 +416,7 @@ export class ScriptView {
     const own = !plainOnly && data.getData(MIME)
     const slice = own ? readSlice(own) : null
     if (slice) { this.dispatch(ownStep(pasteSlice(this.ctl.state, cleanMarks(slice)).setMeta('paste', true).setMeta('uiEvent', 'paste'))); return true }
-    const text = data.getData('text/plain'), html = plainOnly ? '' : data.getData('text/html')
+    const text = data.getData('text/plain').replace(/[\u200b\u2060\ufeff]/g, ''), html = plainOnly ? '' : data.getData('text/html')
     const type = here(this.ctl.state)?.type ?? 'action'
     const put = (els: import('@core/model').ScriptElement[]) => {
       if (els.length) this.dispatch(ownStep(pasteElements(this.ctl.env, this.ctl.state, els).setMeta('paste', true).setMeta('uiEvent', 'paste')))

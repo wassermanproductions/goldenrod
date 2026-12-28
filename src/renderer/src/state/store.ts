@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import type { DaySession, ScriptDocument, ScriptElement, ElementType } from '@core/model'
 import { newDocument } from '@core/model'
 import type { Layout } from '@core/layout'
+import { markStructure } from './revise'
 
 export type View = 'script' | 'cards' | 'board' | 'outline' | 'stats'
 export type Theme = 'light' | 'dark' | 'midnight'
@@ -185,8 +186,9 @@ export const useApp = create<AppState>((set, get) => ({
     if (!s.doc) return
     s.editor?.flush()
     const before = get().doc!
-    const after = fn(before)
-    if (after === before) return
+    const changed = fn(before)
+    if (changed === before) return
+    const after = markStructure(before, changed)
     const now = Date.now()
     const step = stepBetween(before, after)
     const top = get().undoStack.at(-1)
@@ -228,7 +230,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
   toast: (text, kind = 'info', action) => {
     const id = ++toastId
-    set(s => ({ toasts: [...s.toasts.slice(-3), { id, text, kind, action }] }))
+    set(s => ({ toasts: [...s.toasts.slice(-1), { id, text, kind, action }] }))
     setTimeout(() => get().dismissToast(id), kind === 'error' ? 9000 : 4500)
   },
   dismissToast: id => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),

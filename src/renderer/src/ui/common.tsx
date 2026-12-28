@@ -102,12 +102,12 @@ export const PALETTE: readonly (readonly [string, string])[] = [
 export const HIGHLIGHTS: readonly (readonly [string, string])[] = [
   ['#ffe27a', 'Yellow'], ['#b9ecb0', 'Green'], ['#a9dcf7', 'Blue'], ['#f7bfd8', 'Pink'], ['#ffcb9a', 'Orange'], ['#d6c4f5', 'Lilac'],
 ]
-export function Swatches({ value, onChange, colors = PALETTE, none, custom = true, label = 'Colour' }: { value?: string; onChange: (c: string | undefined) => void; colors?: readonly (readonly [string, string])[]; none?: string; custom?: boolean; label?: string }) {
+export function Swatches({ value, onChange, colors = PALETTE, none, custom = true, label = 'Color' }: { value?: string; onChange: (c: string | undefined) => void; colors?: readonly (readonly [string, string])[]; none?: string; custom?: boolean; label?: string }) {
   return <div className="g-swatches" role="group" aria-label={label}>
     {none && <button type="button" className="g-swatch" data-none aria-label={none} data-tip={none} aria-pressed={!value} onClick={() => onChange(undefined)} />}
     {colors.map(([c, n]) => <button key={c} type="button" className="g-swatch" style={{ background: c }} aria-label={n} data-tip={n}
       aria-pressed={value?.toLowerCase() === c.toLowerCase()} onClick={() => onChange(c)} />)}
-    {custom && <label className="g-swatch" data-custom data-tip="Custom colour"><input type="color" aria-label="Custom colour" value={/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : '#e0a526'} onChange={e => onChange(e.target.value)} /></label>}
+    {custom && <label className="g-swatch" data-custom data-tip="Custom color"><input type="color" aria-label="Custom color" value={/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : '#e0a526'} onChange={e => onChange(e.target.value)} /></label>}
   </div>
 }
 
@@ -177,6 +177,8 @@ export function TooltipHost() {
       current = node
       timer = window.setTimeout(() => {
         if (!node.isConnected || node.getAttribute('data-open') === 'true') return
+        // Repeats what is already on screen unless some of it is cut off.
+        if (node.hasAttribute('data-tip-cut') && ![node, ...node.querySelectorAll('span')].some(n => n.scrollWidth > n.clientWidth && getComputedStyle(n).textOverflow === 'ellipsis')) return
         setT({ text: node.getAttribute('data-tip')!, keys: node.getAttribute('data-keys') ?? undefined, rect: node.getBoundingClientRect() })
       }, Date.now() < warmUntil ? 60 : delay)
     }

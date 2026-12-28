@@ -104321,11 +104321,11 @@ function classifyLines(lines, opts) {
     let type = line.type ?? null;
     const fresh = line.gap > 0 || !!line.pageTop || !last || last.line.dual !== line.dual;
     const right = line.right ?? line.x + text.length * 0.1;
-    const centred = Math.abs((line.x + right) / 2 - (opts.width / 2 + 0.25)) < 0.42 && line.x > col2.margin + 0.7;
+    const centered = Math.abs((line.x + right) / 2 - (opts.width / 2 + 0.25)) < 0.42 && line.x > col2.margin + 0.7;
     const atMargin = line.x < col2.margin + 0.55;
     if (!type) {
       if (!line.dual && atMargin && SCENE_RE.test(text) && (isCaps(text.slice(0, 5)) || fresh)) type = "scene";
-      else if (fresh && !line.dual && ACT_RE.test(text) && (centred || atMargin)) type = "act";
+      else if (fresh && !line.dual && ACT_RE.test(text) && (centered || atMargin)) type = "act";
       else if (speaking && !fresh && text.startsWith("(") && !(last?.type === "parenthetical" && last.cont)) type = "parenthetical";
       else if (speaking && !fresh && last?.type === "parenthetical" && last.cont) type = "parenthetical";
       else if (!atMargin && isCue(text) && !TRANSITION_RE.test(text) && next && (fresh || !speaking || near(line.x, c.character)) && (near(line.x, c.character) || line.x > (c.dialogue ?? col2.margin + 0.5) + 0.25 && next.gap === 0) && (next.gap === 0 || next.pageTop || opts.paragraphs) && !(next.x < col2.margin + 0.55 && !line.dual && !next.type)) type = "character";
@@ -104370,7 +104370,7 @@ function classifyLines(lines, opts) {
       if (line.dual) e.dual = line.dual;
       if (type === "scene") takeNumber(e, line.number);
       if (type === "transition" && atMargin) e.align = "left";
-      if (type === "action" && centred && line.gap > 0 && text.length < 45 && !opts.paragraphs) e.align = "center";
+      if (type === "action" && centered && line.gap > 0 && text.length < 45 && !opts.paragraphs) e.align = "center";
       out.push(e);
     }
     speaking = type === "character" || type === "parenthetical" || type === "dialogue";
@@ -110836,11 +110836,11 @@ function coverOf(pages) {
   const words = p.rows.map(wordsOf);
   if (p.rows.some((r) => [wordsOf(r), ...r.segments.map((s) => s.text)].some((w) => SCENE_RE.test(w) || TRANSITION_RE.test(w)))) return null;
   const by = words.some((w) => /\bby\b/i.test(w));
-  const centred = p.rows.filter((r) => {
+  const centered = p.rows.filter((r) => {
     const s = r.segments;
     return Math.abs((s[0].x + s[s.length - 1].right) / 2 - p.width / 2) < 0.6;
   }).length;
-  if (!by && (p.rows[0].y < 2 || centred < p.rows.length / 3)) return null;
+  if (!by && (p.rows[0].y < 2 || centered < p.rows.length / 3)) return null;
   const lines = [];
   p.rows.forEach((r, i2) => {
     const gap = i2 ? Math.round((r.y - p.rows[i2 - 1].y) / 0.1667) - 1 : 0;
@@ -111327,7 +111327,7 @@ function sceneReport(doc, layout = layoutScript(doc), opts = {}) {
       num2("length", "Length"),
       col("cast", "Cast", 2.2),
       col("summary", "Summary", 3),
-      ...opts.cards ? [col("cardTitle", "Card title", 1.5), col("color", "Colour"), col("arcs", "Character arcs", 2.5)] : []
+      ...opts.cards ? [col("cardTitle", "Card title", 1.5), col("color", "Color"), col("arcs", "Character arcs", 2.5)] : []
     ],
     rows: scenes2.map((s) => ({
       number: s.number,
@@ -111821,7 +111821,7 @@ var FOUR_ACT = () => structure("four-act", 110, 4, [
     b(0.3, "First attempt", "They use the tools they already have. Show exactly why those are not enough."),
     b(0.37, "The other side", "Give the opposition a scene of its own, with a reason we can respect."),
     b(0.44, "A trust is formed", "Two people share something they would rather not have."),
-    b(0.5, "The truth at the centre", "New information makes everything before it mean something else.")
+    b(0.5, "The truth at the center", "New information makes everything before it mean something else.")
   ),
   move(
     "Act Three: Attacking",
@@ -112087,7 +112087,7 @@ var HORROR = () => structure("horror-escalation", 95, 4, [
     0.25,
     0.5,
     "Explanations run out.",
-    b(0.29, "The one who knows", "Someone recognises it and will not talk."),
+    b(0.29, "The one who knows", "Someone recognizes it and will not talk."),
     b(0.36, "Alone with it", "The first real encounter. Show less than you want to."),
     b(0.43, "Not believed", "The witness has a history that makes doubt reasonable."),
     b(0.5, "Everyone sees", "Now there is no argument about whether. Only about what to do.")
@@ -112123,7 +112123,7 @@ var AV = {
   lyrics: { left: 4.5, right: 7.5 }
 };
 function commercial(id, seconds) {
-  const frames = seconds === 30 ? [["0:00 - 0:05", "Open on a problem anyone would recognise.", "One line. No product yet."], ["0:05 - 0:20", "The product in use. One idea, seen from up close.", "What changes, said the way a friend would say it."], ["0:20 - 0:30", "The better version of the first shot. Then the logo.", "The line you want repeated at dinner."]] : [["0:00 - 0:08", "Open in the middle of something.", "Let the picture work. Speak late."], ["0:08 - 0:25", "A person we like has a problem we understand.", "Their voice, not the brand\u2019s."], ["0:25 - 0:45", "The turn. The product earns its place in the story.", "One claim. Leave the others for the website."], ["0:45 - 0:55", "The pay-off to the opening shot.", "A beat of silence, or a laugh."], ["0:55 - 1:00", "Logo and address.", "The line."]];
+  const frames = seconds === 30 ? [["0:00 - 0:05", "Open on a problem anyone would recognize.", "One line. No product yet."], ["0:05 - 0:20", "The product in use. One idea, seen from up close.", "What changes, said the way a friend would say it."], ["0:20 - 0:30", "The better version of the first shot. Then the logo.", "The line you want repeated at dinner."]] : [["0:00 - 0:08", "Open in the middle of something.", "Let the picture work. Speak late."], ["0:08 - 0:25", "A person we like has a problem we understand.", "Their voice, not the brand\u2019s."], ["0:25 - 0:45", "The turn. The product earns its place in the story.", "One claim. Leave the others for the website."], ["0:45 - 0:55", "The pay-off to the opening shot.", "A beat of silence, or a laugh."], ["0:55 - 1:00", "Logo and address.", "The line."]];
   return newDocument({
     template: id,
     goals: goals(seconds / 30, 1),
@@ -112250,7 +112250,7 @@ var TEMPLATES = [
     name: "Stage play",
     group: "Stage & Audio",
     icon: "theatre",
-    blurb: "Centred names, full-width dialogue, indented stage directions.",
+    blurb: "Centered names, full-width dialogue, indented stage directions.",
     create: () => newDocument({
       template: "stage-play",
       goals: goals(90),
@@ -112637,8 +112637,8 @@ var TOOLS = [
   },
   {
     name: "set_scene_card",
-    description: "Set a scene's title, summary or colour.",
-    props: { ...SCRIPT, scene: str2("Scene id or number"), title: str2("Card title"), summary: str2("Summary"), color: str2("CSS hex colour") },
+    description: "Set a scene's title, summary or color.",
+    props: { ...SCRIPT, scene: str2("Scene id or number"), title: str2("Card title"), summary: str2("Summary"), color: str2("CSS hex color") },
     required: ["scene"],
     run: (a) => edit(a, (d) => {
       const s = sceneOf(d, a.scene);
@@ -112676,7 +112676,7 @@ var TOOLS = [
   {
     name: "add_beat",
     description: "Add a card to the beat board.",
-    props: { ...SCRIPT, title: str2("Title"), text: str2("Body"), color: str2("CSS hex colour"), page: num3("Target page") },
+    props: { ...SCRIPT, title: str2("Title"), text: str2("Body"), color: str2("CSS hex color"), page: num3("Target page") },
     required: ["title"],
     run: (a) => edit(a, (d) => {
       const n = d.beats.length;

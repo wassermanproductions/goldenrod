@@ -66,7 +66,7 @@ describe('versions', () => {
 
 describe('window placement', () => {
   const a = { x: 0, y: 25, width: 1440, height: 875 }, b = { x: 1440, y: 0, width: 1920, height: 1080 }
-  it('centres by default', () => expect(fitBounds(null, [a])).toEqual({ x: 40, y: 25, width: 1360, height: 875 }))
+  it('centers by default', () => expect(fitBounds(null, [a])).toEqual({ x: 40, y: 25, width: 1360, height: 875 }))
   it('keeps a visible window', () => expect(fitBounds({ x: 1500, y: 40, width: 1000, height: 700 }, [a, b])).toEqual({ x: 1500, y: 40, width: 1000, height: 700 }))
   it('returns from a display that is gone', () => {
     const r = fitBounds({ x: 5000, y: 5000, width: 1000, height: 700 }, [a])

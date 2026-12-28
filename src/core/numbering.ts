@@ -117,7 +117,7 @@ export function restoreScene(elements: ScriptElement[], sceneId: string): Script
   const taken = new Set(elements.filter((_, i) => i !== at).map(e => e.id))
   // A copied scene carries the same hidden ids as its original. Its text comes back under new ones.
   const back = omitted.map((e, i) => i > 0 && taken.has(e.id) ? { ...e, id: uid('e') } : e)
-  // Number, colour or title may have changed while the scene was out; keep the newer values.
+  // Number, color or title may have changed while the scene was out; keep the newer values.
   const heading: ScriptElement = back[0]?.type === 'scene'
     ? { ...back[0], id: sceneId, scene: { ...back[0].scene, ...scene } }
     : { ...elements[at], runs: [], scene }

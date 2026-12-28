@@ -27,7 +27,7 @@ describe('board geometry', () => {
     expect(P.zoomAt(v, at, 1000).z).toBe(P.MAX_ZOOM)
     expect(P.zoomAt(v, at, 0).z).toBe(P.MIN_ZOOM)
   })
-  it('fits content centred inside the viewport', () => {
+  it('fits content centered inside the viewport', () => {
     const v = P.fitView({ x: 100, y: 100, w: 2000, h: 500 }, 1000, 600, 50)
     expect(v.z).toBeCloseTo(0.45)
     expect(100 * v.z + v.x).toBeCloseTo(50)

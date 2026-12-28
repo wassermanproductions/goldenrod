@@ -21,7 +21,7 @@ export interface PrintOptions {
   sceneIds?: string[]
   theme?: 'white' | 'dark' | 'midnight'
   characterHighlights?: boolean
-  /** Tint scene headings with their scene colour. */
+  /** Tint scene headings with their scene color. */
   structureColors?: boolean
   /** Wrap scene headings in <h2> so the PDF gets an outline. */
   headings?: boolean
@@ -83,7 +83,7 @@ function elementsOfScenes(doc: ScriptDocument, sceneIds: string[]): Set<string> 
 
 /* ------------------------------------------------------------------ script */
 
-/** Highlight colour of every speech element, by element id. */
+/** Highlight color of every speech element, by element id. */
 function speechColors(doc: ScriptDocument): Map<string, string> {
   const by = new Map(doc.characters.filter(c => c.highlight).map(c => [c.name.trim().toUpperCase(), color(c.color) ?? '#f6d77f']))
   const out = new Map<string, string>()
@@ -247,16 +247,16 @@ sup{position:absolute;font:700 6.5pt/1 ${SANS};color:#b87a06;margin:-1pt 0 0 1pt
 function titlePage(doc: ScriptDocument): string {
   const t = doc.titlePage, { width, height } = doc.page
   const left = doc.styles.action.left, right = width - doc.styles.action.right
-  const centre: string[] = []
+  const center: string[] = []
   const gap = (lines: number) => '\n'.repeat(lines)
-  centre.push(`<b style="text-decoration:underline">${clean((t.title || doc.title).trim())}</b>`)
-  if (t.author.trim()) centre.push(gap(3) + (t.credit.trim() ? clean(t.credit.trim()) + gap(2) : '') + clean(t.author.trim()))
-  if (t.basedOn.trim()) centre.push(gap(3) + clean(t.basedOn.trim()))
-  if (t.notes.trim()) centre.push(gap(4) + clean(t.notes.trim()))
+  center.push(`<b style="text-decoration:underline">${clean((t.title || doc.title).trim())}</b>`)
+  if (t.author.trim()) center.push(gap(3) + (t.credit.trim() ? clean(t.credit.trim()) + gap(2) : '') + clean(t.author.trim()))
+  if (t.basedOn.trim()) center.push(gap(3) + clean(t.basedOn.trim()))
+  if (t.notes.trim()) center.push(gap(4) + clean(t.notes.trim()))
   const lower = [t.contact, t.copyright].map(s => s.trim()).filter(Boolean).join('\n\n')
   const dated = [t.draft.trim(), t.date.trim(), ...doc.revisions.sets.map(s => revisionLabel(doc, s.id))].filter(Boolean).join('\n')
   const half = (width - left - right) / 2 - 0.1
-  return `<div class="t" style="left:${n(left)}in;right:${n(right)}in;top:${n(height * 0.31)}in;text-align:center">${centre.join('')}</div>` +
+  return `<div class="t" style="left:${n(left)}in;right:${n(right)}in;top:${n(height * 0.31)}in;text-align:center">${center.join('')}</div>` +
     (lower ? `<div class="t" style="left:${n(left)}in;width:${n(half)}in;bottom:${n(doc.page.bottom)}in">${clean(lower)}</div>` : '') +
     (dated ? `<div class="t" style="right:${n(right)}in;width:${n(half)}in;bottom:${n(doc.page.bottom)}in;text-align:right">${clean(dated)}</div>` : '')
 }

@@ -1,4 +1,4 @@
-/** Production revisions: coloured sets, stamping changed text, and what to print. */
+/** Production revisions: colored sets, stamping changed text, and what to print. */
 import { REVISION_PRESETS, mergeRuns, type RevisionSet, type Run, type ScriptDocument, type ScriptElement } from './model'
 import type { LaidPage, Layout } from './layout'
 
@@ -9,7 +9,7 @@ export const today = (d = new Date()): string => {
 
 /**
  * Begin (or return to) a revision set and turn revision mode on.
- * Pass a preset index (0 = Blue), a custom set, or nothing for the next colour in order.
+ * Pass a preset index (0 = Blue), a custom set, or nothing for the next color in order.
  */
 export function startRevision(doc: ScriptDocument, set?: number | (Partial<Omit<RevisionSet, 'id'>> & { name: string }), date = today()): ScriptDocument {
   const { sets } = doc.revisions
@@ -21,7 +21,7 @@ export function startRevision(doc: ScriptDocument, set?: number | (Partial<Omit<
       name: `Revision ${index + 1}` }
     next = sets.find(s => s.id === p.id) ?? { ...p, date }
   } else {
-    // Ids grow with time: the highest set on a page decides its colour.
+    // Ids grow with time: the highest set on a page decides its color.
     const base = REVISION_PRESETS[top % REVISION_PRESETS.length]
     next = { ...base, date, ...set, id: top + 1 }
   }

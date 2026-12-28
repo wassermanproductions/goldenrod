@@ -55,7 +55,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
   scene('EXT. BRANNOCK SALT DEPOT - NIGHT', { color: '#5b8def', title: 'The plate', silent: [],
     summary: 'A salt depot at the foot of a closed pass. Everything that enters or leaves crosses one steel plate, and the plate gives it a number.' })
   a('[[overhead|From directly above]]: a steel plate, eighteen metres long, set flush in the ground. [[snow|Snow]] lands on it and does not melt.',
-    'A [[patrol|patrol car]] rolls into frame and stops dead centre.',
+    'A [[patrol|patrol car]] rolls into frame and stops dead center.',
     'Beside the plate, a cabin on stilts. In its window, [[display|red numerals]] spin, hesitate, and settle with a [[relay|CLACK]].',
     '_1,610_.',
     'Beyond the light, salt. Hills of it under black tarpaulin, and nine tin sheds, and then the mountain.')
@@ -235,7 +235,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
 
   scene('EXT. WEIGHBRIDGE - CONTINUOUS', { color: '#e0a526', title: 'Tare weight', silent: ['BIRKETT', 'ILKO', 'MINA'],
     summary: 'The patrol car stops on the plate. Dorit knows before the doors open.' })
-  a('From directly above: the steel plate, dry now, and bright. The patrol car rolls into frame and stops dead centre.',
+  a('From directly above: the steel plate, dry now, and bright. The patrol car rolls into frame and stops dead center.',
     'Dorit, at the hatch, does the sum before the machine can. The car is fifteen-forty. Birkett is seventy.',
     'The numerals spin. They seem to take a long time.')
   say('DORIT', ['(barely a voice)', 'Sixteen-seventy, and you\u2019ve brought her back.'])

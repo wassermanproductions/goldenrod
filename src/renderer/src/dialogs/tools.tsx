@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { checkFormat, fixAll, type Issue } from '@core/check'
 import { ELEMENT_LABELS, liveTextOf, uid, type ElementType, type Macro, type ScriptDocument, type SmartLists } from '@core/model'
 import { characterName, collectSmart } from '@core/smart'
@@ -9,23 +9,29 @@ import { ELEMENT_ORDER } from '../ui/Toolbar'
 import { Button, Check, Empty, Field, IconButton, Input, plural, Select } from '../ui/common'
 import { Icon } from '../icons'
 import { closeDialog, Dialog } from './Dialog'
+import { asRevised } from './importDraft'
 
+/** How many of one kind of issue are listed before the rest are folded away. */
+const FEW = 4
 export function CheckDialog() {
+  const [open, setOpen] = useState<string[]>([])
   const doc = useApp(s => s.doc!)
   const update = useApp(s => s.update)
   const pageOf = useDerived(s => s.layout?.pageOf)
   const [ignored, setIgnored] = useState<string[]>([])
   const issues = useMemo(() => checkFormat(doc).filter(i => !ignored.includes(i.id)), [doc, ignored])
   const fixable = issues.filter(i => i.fix)
+  const rules = useMemo(() => [...new Set(issues.map(i => i.rule))].map(rule => [rule, issues.filter(i => i.rule === rule)] as const), [issues])
   const jump = (i: Issue) => { closeDialog(); setTimeout(() => jumpTo(i.elementId)) }
   const name = { error: 'Problem', warning: 'Check', info: 'Suggestion' }
   return <Dialog title="Format check" about={issues.length ? `${plural(issues.length, 'thing')} to look at.` : undefined} width={680} footer={<><span className="g-grow">{fixable.length ? `${fixable.length} can be fixed for you` : ''}</span>
-    {fixable.length > 0 ? <Button v="primary" onClick={() => { update(d => fixAll(d, fixable.map(i => i.id))); useApp.getState().toast(`Fixed ${plural(fixable.length, 'issue')}`, 'success') }}>Fix all</Button> : <Button v="primary" onClick={closeDialog}>Done</Button>}</>}>
+    {fixable.length > 0 ? <Button v="primary" onClick={() => { update(d => asRevised(d, fixAll(d, fixable.map(i => i.id)))); useApp.getState().toast(`Fixed ${plural(fixable.length, 'issue')}`, 'success') }}>Fix all</Button> : <Button v="primary" onClick={closeDialog}>Done</Button>}</>}>
     {!issues.length ? <Empty icon="check" title="The format looks right">Headings, cues, dialogue and spacing all follow the standard.</Empty>
-      : <ul className="g-list">{issues.map(i => <li key={i.id}>
+      : <ul className="g-list">{rules.map(([rule, list]) => <Fragment key={rule}>{(open.includes(rule) || list.length <= FEW + 1 ? list : list.slice(0, FEW)).map(i => <li key={i.id}>
         <Icon name={i.severity === 'info' ? 'info' : 'warning'} aria-label={name[i.severity]} style={{ flex: 'none', color: i.severity === 'error' ? 'var(--danger)' : i.severity === 'warning' ? 'var(--accent-text)' : 'var(--muted)' }} />
         <button type="button" className="g-grow" data-tip="Go to this line" onClick={() => jump(i)}>{i.message}<span className="g-hint" style={{ display: 'block' }}>{pageOf?.get(i.elementId) ? `Page ${pageOf.get(i.elementId)}` : ''}</span></button>
-        {i.fix && <Button s="sm" onClick={() => update(d => i.fix!(d))}>{i.fixLabel ?? 'Fix'}</Button>}<IconButton s="sm" icon="close" label="Ignore" onClick={() => setIgnored(l => [...l, i.id])} /></li>)}</ul>}
+        {i.fix && <Button s="sm" onClick={() => update(d => asRevised(d, i.fix!(d)))}>{i.fixLabel ?? 'Fix'}</Button>}<IconButton s="sm" icon="close" label="Ignore" onClick={() => setIgnored(l => [...l, i.id])} /></li>)}
+        {list.length > FEW + 1 && !open.includes(rule) && <li><button type="button" className="g-grow g-muted" onClick={() => setOpen(o => [...o, rule])}>Show {list.length - FEW} more like this</button></li>}</Fragment>)}</ul>}
   </Dialog>
 }
 
@@ -118,12 +124,12 @@ export function RenameCharacterDialog({ arg }: { arg?: { name?: string } }) {
   const NAME = to.trim().replace(/\s+/g, ' ').toUpperCase()
   const count = useMemo(() => ({ cues: doc.elements.filter(e => e.type === 'character' && characterName(liveTextOf(e)) === from).length,
     text: from ? doc.elements.reduce((n, e) => n + (e.type === 'character' ? 0 : [...liveTextOf(e).matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escape(from)}(?![\\p{L}\\p{N}])`, 'giu'))].length), 0) : 0 }), [doc.elements, from])
-  const go = () => { useApp.getState().update(d => renameCharacter(d, from, to, mentions)); closeDialog(); useApp.getState().toast(`${from} is now ${NAME}`, 'success') }
+  const go = () => { useApp.getState().update(d => asRevised(d, renameCharacter(d, from, to, mentions))); closeDialog(); useApp.getState().toast(`${from} is now ${NAME}`, 'success') }
   if (!names.length) return <Dialog title="Rename character"><Empty icon="person" title="No characters yet">Characters appear here once someone speaks.</Empty></Dialog>
   return <Dialog title="Rename character" width={480} footer={<><span className="g-grow" /><Button onClick={closeDialog}>Cancel</Button><Button v="primary" disabled={!NAME || NAME === from} onClick={go}>{names.includes(NAME) && NAME !== from ? 'Merge' : 'Rename'}</Button></>}>
     <div className="g-stack"><Field label="Character"><Select value={from} options={names.map(n => [n, n] as const)} onChange={setFrom} /></Field>
       <Field label="New name"><Input data-autofocus value={to} onChange={e => setTo(e.target.value)} /></Field>
-      <Check label={`Also change ${plural(count.text, 'mention')} in action, dialogue and beats`} checked={mentions} onChange={setMentions} />
+      <Check label={count.text ? `Also change ${plural(count.text, 'mention')} in action, dialogue and beats` : 'Also change the name in beats and the outline'} checked={mentions} onChange={setMentions} />
       <p className="g-hint">{names.includes(NAME) && NAME !== from ? `${NAME} already exists. The two will become one character.` : `${plural(count.cues, 'cue')} will change.`}</p></div>
   </Dialog>
 }

@@ -7,7 +7,7 @@ import { Icon } from '../icons'
 import { Button, Empty, Field, Input, PALETTE, Search, Segmented, Select, Swatches, Toggle } from '../ui/common'
 import { closeDialog, Dialog } from './Dialog'
 
-const EDITOR_KEYS: [string, string][] = [['Next element', 'Return'], ['Change element, or indent', 'Tab'], ['Line break inside an element', 'Shift+Return'], ['Accept a suggestion and move on', 'Return'], ['Accept a suggestion only', 'Tab'], ['Close a suggestion', 'Esc'], ['Choose an element, on an empty scene heading', 'Return'], ['Leave the script for the panels', 'Esc, then Tab'], ['Move a scene in the navigator', 'Alt+Up or Down']]
+const EDITOR_KEYS: [string, string][] = [['Next element', 'Return'], ['Change element, or indent', 'Tab'], ['Line break inside an element', 'Shift+Return'], ['Accept a suggestion and move on', 'Return'], ['Accept a suggestion only', 'Tab'], ['Close a suggestion', 'Esc'], ['Choose an element, on an empty scene heading', 'Return'], ['Move between the script and the panels', 'F6'], ['Move a scene in the navigator', 'Alt+Up or Down']]
 export function ShortcutsDialog() {
   const [q, setQ] = useState('')
   const t = q.trim().toLowerCase()

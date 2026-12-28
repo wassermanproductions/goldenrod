@@ -34,7 +34,7 @@ export interface LaidPage {
   /** Printed label: "12", "12A". */
   label: string
   lines: LaidLine[]
-  /** Highest revision set on the page, 0 = unrevised. Picks the paper colour. */
+  /** Highest revision set on the page, 0 = unrevised. Picks the paper color. */
   rev: number
   /** On a page added after locking: the revision sets whose changes pushed text onto it. It is new to the crew even if no line on it changed. */
   pushedBy?: number[]

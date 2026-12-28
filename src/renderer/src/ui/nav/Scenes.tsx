@@ -23,7 +23,7 @@ export function sceneMenu(ids: string[]): MenuItem[] {
   const first = doc.elements.find(e => e.id === ids[0])
   const omitted = ids.every(id => doc.elements.find(e => e.id === id)?.scene?.omitted)
   return [
-    { node: close => <Swatches label="Scene colour" none="No colour" custom={false} value={first?.scene?.color} onChange={color => { setScenes(ids, { color }); close() }} /> },
+    { node: close => <Swatches label="Scene color" none="No color" custom={false} value={first?.scene?.color} onChange={color => { setScenes(ids, { color }); close() }} /> },
     { sep: true },
     { label: 'Go to scene', icon: 'chevronRight', run: () => jumpTo(ids[0]) },
     { label: ids.length > 1 ? 'Duplicate scenes' : 'Duplicate scene', icon: 'copy', run: () => duplicateScenes(ids) },
@@ -140,7 +140,7 @@ export function ScenesTab() {
     openMenu(node, [
       { label: filters.character ? `Character: ${filters.character}` : 'Character…', icon: 'person', run: sub('Scenes with', uses(s => [...s.cast, ...s.silent]), 'character') },
       { label: filters.location ? `Location: ${filters.location}` : 'Location…', icon: 'folder', run: sub('Scenes at', uses(s => [s.parsed.location]), 'location') },
-      colors.length > 0 && { sep: true }, colors.length > 0 && { node: close => <Swatches label="Filter by colour" custom={false} none="Any colour" value={filters.color} colors={colors.map(([c]) => [c, PALETTE.find(p => p[0] === c)?.[1] ?? c] as const)} onChange={color => { setFilters(f => ({ ...f, color })); close() }} /> },
+      colors.length > 0 && { sep: true }, colors.length > 0 && { node: close => <Swatches label="Filter by color" custom={false} none="Any color" value={filters.color} colors={colors.map(([c]) => [c, PALETTE.find(p => p[0] === c)?.[1] ?? c] as const)} onChange={color => { setFilters(f => ({ ...f, color })); close() }} /> },
       active && { sep: true }, active && { label: 'Clear filters', icon: 'close', run: () => { setFilters({}); setQ('') } },
     ])
   }
@@ -184,7 +184,7 @@ export function ScenesTab() {
             if (r.kind === 'act') return <button key={r.id} type="button" className="g-act" style={{ top: r.top, height: r.h }} onClick={() => jumpTo(r.id)}><span className="g-ellipsis">{r.label}</span></button>
             const s = r.scene, p = s.element.scene, id = s.element.id
             return <div key={id} data-id={id} role="option" aria-selected={picked.includes(id)} aria-current={current === id || undefined} data-current={current === id || undefined} data-omitted={s.omitted || undefined}
-              tabIndex={(current && ids.includes(current) ? current : ids[0]) === id ? 0 : -1} data-tip={s.heading || undefined} className="g-scene" style={{ top: r.top, height: r.h - 1 }}
+              tabIndex={(current && ids.includes(current) ? current : ids[0]) === id ? 0 : -1} data-tip={s.heading || undefined} data-tip-cut className="g-scene" style={{ top: r.top, height: r.h - 1 }}
               onPointerDown={e => drag(id, e)} onClick={e => select(id, e)} onContextMenu={e => { e.preventDefault(); openMenu(e, sceneMenu(target(id))) }}>
               {p?.color && <i className="g-scene-c" style={{ background: p.color }} />}
               <span className="g-scene-n">{s.number}</span>

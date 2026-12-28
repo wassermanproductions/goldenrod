@@ -23,7 +23,7 @@ Open or drop in a `.fdx`, Fountain, PDF, Word, plain text, or Cork Board file an
 - Suggestions appear as you type names, places, times of day, and transitions. **Return** accepts one and moves on; **Tab** only accepts it.
 - **Return** on an empty scene heading opens the element picker.
 - **Shift+Return** adds a line break inside an element.
-- **Escape**, then **Tab**, moves the keyboard out of the script.
+- **F6** and **Shift+F6** move the keyboard between the script and the panels around it.
 
 **Dual dialogue** pairs the speech you are in with the one beside it. **Alternate Line** keeps several versions of a line and lets you switch between them. **Shortcuts & Autocorrect** expands your own abbreviations.
 
@@ -86,16 +86,16 @@ PDFs open as editable scripts if they contain real text. Scans do not, because G
 | Find Previous | ⌘ ⇧ G | Ctrl+Shift+G |
 | Go to Scene or Page | ⌘ J | Ctrl+J |
 | Command Palette | ⌘ K | Ctrl+K |
-| Script | ⌘ ⌥ 1 | Ctrl+Alt+1 |
-| Index Cards | ⌘ ⌥ 2 | Ctrl+Alt+2 |
-| Beat Board | ⌘ ⌥ 3 | Ctrl+Alt+3 |
-| Outline Timeline | ⌘ ⌥ 4 | Ctrl+Alt+4 |
-| Script Insights | ⌘ ⌥ 5 | Ctrl+Alt+5 |
-| Split View | ⌘ ⌥ S | Ctrl+Alt+S |
-| Navigator | ⌘ ⌥ N | Ctrl+Alt+N |
-| Inspector | ⌘ ⌥ I | Ctrl+Alt+I |
+| Script | ⌘ ⌥ 1 | Alt+Shift+1 |
+| Index Cards | ⌘ ⌥ 2 | Alt+Shift+2 |
+| Beat Board | ⌘ ⌥ 3 | Alt+Shift+3 |
+| Outline Timeline | ⌘ ⌥ 4 | Alt+Shift+4 |
+| Script Insights | ⌘ ⌥ 5 | Alt+Shift+5 |
+| Split View | ⌘ ⌥ S | Alt+Shift+S |
+| Navigator | ⌘ ⌥ N | Alt+Shift+N |
+| Inspector | ⌘ ⌥ I | Alt+Shift+I |
 | Focus Mode | ⌘ ⇧ F | Ctrl+Shift+F |
-| Typewriter Scrolling | ⌘ ⌥ T | Ctrl+Alt+T |
+| Typewriter Scrolling | ⌘ ⌥ T | Alt+Shift+T |
 | Zoom In | ⌘ = | Ctrl+= |
 | Zoom Out | ⌘ - | Ctrl+- |
 | Actual Size | ⌘ 0 | Ctrl+0 |
@@ -123,8 +123,8 @@ PDFs open as editable scripts if they contain real text. Scans do not, because G
 | Production Tag | ⌘ ⇧ T | Ctrl+Shift+T |
 | Format Check | ⌘ ⇧ K | Ctrl+Shift+K |
 | Reports | ⌘ ⇧ R | Ctrl+Shift+R |
-| Revision Mode | ⌘ ⌥ R | Ctrl+Alt+R |
-| Track Changes | ⌘ ⌥ G | Ctrl+Alt+G |
+| Revision Mode | ⌘ ⌥ R | Alt+Shift+R |
+| Track Changes | ⌘ ⌥ G | Alt+Shift+G |
 | Keyboard Shortcuts | ⌘ / | Ctrl+/ |
 | Settings | ⌘ , | Ctrl+, |
 

@@ -402,7 +402,7 @@ function Timeline() {
             <div className="ot-head"><span>Pages</span></div>
             <div className="ot-track" data-minor={minor || undefined}>
               {ticks.map(p => <span key={p} className="ot-tick" style={{ left: p * ppp }}>{p + 1}</span>)}
-              {target > 0 && <span className="ot-goal" style={{ left: target * ppp }}><b>Goal</b></span>}
+              {target > 0 && <span className="ot-goal" data-after={target * ppp < 72 || undefined} style={{ left: target * ppp }}><b>Goal</b></span>}
               {at !== undefined && <span className="ot-now" style={{ left: Math.max(11, at * ppp) }}><b>{selection.page && Number(selection.page) !== pageOf(at) ? selection.page : pageOf(at)}</b></span>}
             </div>
           </div>
@@ -421,7 +421,7 @@ function Timeline() {
                 <div className="ot-head" data-ui>
                   <button type="button" className="ot-grip" aria-label={`Reorder ${l.name}. Use the up and down arrows.`} title="Drag to reorder" onPointerDown={e => dragLane(e, l.id)}
                     onKeyDown={e => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); e.stopPropagation(); update(x => ({ ...x, lanes: moveLane(x.lanes, l.id, i + d) })) } }}><Icon name="grip" size={14} /></button>
-                  <ColorButton value={l.color} label={`${l.name} colour`} onPick={color => update(d => ({ ...d, lanes: d.lanes.map(x => (x.id === l.id ? { ...x, color } : x)) }), { key: `lane-color:${l.id}` })} />
+                  <ColorButton value={l.color} label={`${l.name} color`} onPick={color => update(d => ({ ...d, lanes: d.lanes.map(x => (x.id === l.id ? { ...x, color } : x)) }), { key: `lane-color:${l.id}` })} />
                   <Field single data-lane-name={l.id} aria-label="Lane name" value={l.name} onCommit={name => update(d => ({ ...d, lanes: d.lanes.map(x => (x.id === l.id ? { ...x, name: name.trim() || 'Untitled lane' } : x)) }), { key: `lane-name:${l.id}` })} />
                   <Popover label={`${l.name} options`} button={<Icon name="dots" />} align="end">{close => <>
                     <MenuItem icon="plus" onPick={() => { close(); addAfter(l.id) }}>Add item</MenuItem>
@@ -452,7 +452,7 @@ function Timeline() {
           <Field aria-label="Description" placeholder="What happens in this stretch?" value={item.text} onCommit={text => patch(item.id, { text }, 'text')} />
         </div>
         <div className="ot-inspect-tools">
-          <ColorButton value={item.color} label="Item colour" onPick={color => patch(item.id, { color }, 'color')} />
+          <ColorButton value={item.color} label="Item color" onPick={color => patch(item.id, { color }, 'color')} />
           <label className="pl-inline">Starts<NumberField label="Start page" step={0.125} value={item.start + 1} onCommit={v => v !== undefined && update(d => ({ ...d, outline: placeItem(d.outline, item.id, { start: v - 1, end: v - 1 + item.end - item.start }, ripple) }))} /></label>
           <label className="pl-inline">Length<NumberField label="Length in pages" min={0.125} step={0.125} value={item.end - item.start} onCommit={v => v !== undefined && update(d => ({ ...d, outline: placeItem(d.outline, item.id, { start: item.start, end: item.start + v }, ripple) }))} /></label>
           <label className="pl-inline"><Icon name="board" size={14} /><select aria-label="Linked beat" value={beats.some(b => b.id === item.beatId) ? item.beatId : ''} onChange={e => patch(item.id, { beatId: e.target.value || undefined }, 'beat')}>

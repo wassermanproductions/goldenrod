@@ -7,9 +7,10 @@ import { positionsOf } from '@core/planning'
 import { useApp } from '../state/store'
 import { freshLayout } from '../state/derived'
 import { Icon } from '../icons'
+import { isMac } from '../keys'
 import './board.css'
 
-export { Icon }
+export { Icon, isMac }
 export { freshLayout as layoutNow } from '../state/derived'
 export { jumpTo as jumpToElement } from '../state/actions'
 
@@ -20,13 +21,12 @@ export const STOCK: { name: string; hex: string }[] = [
   { name: 'Blue', hex: '#4a86e0' }, { name: 'Teal', hex: '#2ba39b' }, { name: 'Green', hex: '#5aa552' }, { name: 'Tan', hex: '#a8804e' },
 ]
 export const stockName = (hex?: string): string => STOCK.find(s => s.hex === hex?.toLowerCase())?.name ?? 'Custom'
-/** Colour for a card, chip or dot. White stock stays plain paper. */
+/** Color for a card, chip or dot. White stock stays plain paper. */
 export const tint = (hex?: string): CSSProperties =>
   (!hex || hex === STOCK[0].hex ? { '--c': STOCK[0].hex, '--mix': '5%' } : { '--c': hex }) as unknown as CSSProperties
 /** Floats above everything. The views are containers, which would trap fixed positioning. */
 export const Portal = ({ children }: { children: ReactNode }) => createPortal(<div className="pl-portal">{children}</div>, document.body)
 
-export const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
 export const modKey = (e: { metaKey: boolean; ctrlKey: boolean }): boolean => (isMac ? e.metaKey : e.ctrlKey)
 export const MOD = isMac ? '⌘' : 'Ctrl+'
 
@@ -221,16 +221,16 @@ export function MenuItem({ icon, children, onPick, danger, disabled, hint }: { i
   )
 }
 
-/** Swatches of card stock plus a free colour. */
+/** Swatches of card stock plus a free color. */
 export function StockPicker({ value, onPick }: { value?: string; onPick: (hex: string, done: boolean) => void }) {
   return (
-    <div className="pl-stock" role="radiogroup" aria-label="Card colour">
+    <div className="pl-stock" role="radiogroup" aria-label="Card color">
       {STOCK.map(s => <button key={s.hex} type="button" role="radio" aria-checked={value?.toLowerCase() === s.hex} aria-label={s.name} title={s.name} data-plain={s === STOCK[0] || undefined} style={tint(s.hex)} onClick={() => onPick(s.hex, true)} />)}
-      <label title="Any colour" style={tint(value)}><Icon name="plus" size={12} /><input type="color" aria-label="Any colour" value={/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : '#e0a526'} onChange={e => onPick(e.target.value, false)} /></label>
+      <label title="Any color" style={tint(value)}><Icon name="plus" size={12} /><input type="color" aria-label="Any color" value={/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : '#e0a526'} onChange={e => onPick(e.target.value, false)} /></label>
     </div>
   )
 }
-export function ColorButton({ value, onPick, label = 'Colour' }: { value?: string; onPick: (hex: string) => void; label?: string }) {
+export function ColorButton({ value, onPick, label = 'Color' }: { value?: string; onPick: (hex: string) => void; label?: string }) {
   return <Popover label={label} button={<i className="pl-dot" style={tint(value)} />}>{close => <StockPicker value={value} onPick={(h, done) => { onPick(h); if (done) close() }} />}</Popover>
 }
 

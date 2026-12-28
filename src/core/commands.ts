@@ -41,6 +41,7 @@ export const COMMANDS: CommandDef[] = [
   c('View', 1, 'view.outline', 'Outline Timeline', 'CmdOrCtrl+Alt+4'),
   c('View', 1, 'view.stats', 'Script Insights', 'CmdOrCtrl+Alt+5'),
   c('View', 2, 'view.split', 'Split View', 'CmdOrCtrl+Alt+S', { check: true }),
+  c('View', 2, 'view.splitScript', 'Script Beside Script', undefined, { check: true }),
   c('View', 2, 'view.navigator', 'Navigator', 'CmdOrCtrl+Alt+N', { check: true }),
   c('View', 2, 'view.inspector', 'Inspector', 'CmdOrCtrl+Alt+I', { check: true }),
   c('View', 3, 'view.pages', 'Page View', undefined, { check: true }),

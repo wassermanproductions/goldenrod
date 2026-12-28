@@ -134,7 +134,7 @@ export function exportCorkBoard(doc: ScriptDocument): string {
     if (!c || !/^#[0-9a-f]{6}/i.test(c)) return 'white'
     const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
     const v = rgb(c)
-    // Compare hue rather than brightness so strong card colours find their pale counterpart.
+    // Compare hue rather than brightness so strong card colors find their pale counterpart.
     const tint = (x: number[]) => { const m = Math.max(...x), l = Math.min(...x); return m - l < 6 ? [0, 0, 0] : x.map(k => (k - l) / (m - l)) }
     const exact = Object.entries(PAPER).find(([, h]) => h === c.toLowerCase())
     if (exact) return exact[0]

@@ -1,4 +1,4 @@
-/** Applies theme and accent, keeping accent text readable whatever colour is chosen. */
+/** Applies theme and accent, keeping accent text readable whatever color is chosen. */
 import type { Prefs } from './store'
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))

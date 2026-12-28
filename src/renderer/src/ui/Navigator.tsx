@@ -15,7 +15,7 @@ export function Navigator() {
   const width = useApp(s => s.prefs.navWidth)
   const setPrefs = useApp(s => s.setPrefs)
   const View = VIEWS[tab] ?? ScenesTab
-  return <aside className="g-panel" data-side="left" style={{ width: `min(${width}px, 23vw)` }} aria-label="Navigator">
+  return <aside className="g-panel" data-side="left" style={{ width: `min(${width}px, max(218px, 23vw))` }} aria-label="Navigator">
     <Tabs label="Navigator" value={tab} options={TABS} onChange={navTab => setPrefs({ navTab })} />
     <ErrorBoundary name="navigator" resetKey={tab}><View /></ErrorBoundary>
     <Resizer label="Navigator width" value={width} min={224} max={460} side={1} reset={280} style={{ right: -5 }}
