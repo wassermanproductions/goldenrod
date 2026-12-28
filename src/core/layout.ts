@@ -36,6 +36,8 @@ export interface LaidPage {
   lines: LaidLine[]
   /** Highest revision set on the page, 0 = unrevised. Picks the paper colour. */
   rev: number
+  /** On a page added after locking: the revision sets whose changes pushed text onto it. It is new to the crew even if no line on it changed. */
+  pushedBy?: number[]
   /** Lines left empty at the bottom. */
   spare: number
 }
@@ -907,9 +909,16 @@ export function layoutScript(doc: ScriptDocument, opts: LayoutOptions = {}): Lay
     locks.groups.forEach((g, n) => {
       const from = groupStart[n], to = n + 1 < locks.groups.length ? groupStart[n + 1] : pages.length
       let last = ''
+      const sets = new Set<number>()
       for (let i = from; i < to; i++) {
         const k = i - from, m = g.labels.length
-        if (k >= m) { last = insertLabel(last.split('-').pop()!, used); used.add(last) }
+        for (const l of pages[i].lines) if (l.rev) sets.add(l.rev)
+        if (k >= m) {
+          last = insertLabel(last.split('-').pop()!, used); used.add(last)
+          const { revisions } = doc
+          pages[i].pushedBy = sets.size ? [...sets] : revisions.sets.some(s => s.id === revisions.active) ? [revisions.active] : []
+          pages[i].rev = Math.max(pages[i].rev, ...pages[i].pushedBy!)
+        }
         else last = i === to - 1 ? rangeLabel(g.labels[k], g.labels[m - 1]) : g.labels[k]
         pages[i].label = last
       }

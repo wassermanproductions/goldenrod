@@ -102095,11 +102095,16 @@ function layoutScript(doc, opts = {}) {
     locks.groups.forEach((g, n) => {
       const from = groupStart[n], to = n + 1 < locks.groups.length ? groupStart[n + 1] : pages.length;
       let last = "";
+      const sets = /* @__PURE__ */ new Set();
       for (let i2 = from; i2 < to; i2++) {
         const k = i2 - from, m = g.labels.length;
+        for (const l of pages[i2].lines) if (l.rev) sets.add(l.rev);
         if (k >= m) {
           last = insertLabel(last.split("-").pop(), used2);
           used2.add(last);
+          const { revisions } = doc;
+          pages[i2].pushedBy = sets.size ? [...sets] : revisions.sets.some((s) => s.id === revisions.active) ? [revisions.active] : [];
+          pages[i2].rev = Math.max(pages[i2].rev, ...pages[i2].pushedBy);
         } else last = i2 === to - 1 ? rangeLabel(g.labels[k], g.labels[m - 1]) : g.labels[k];
         pages[i2].label = last;
       }
@@ -103127,8 +103132,8 @@ function exportCorkBoard(doc) {
       const m = Math.max(...x2), l = Math.min(...x2);
       return m - l < 6 ? [0, 0, 0] : x2.map((k) => (k - l) / (m - l));
     };
-    const exact = Object.entries(PAPER).find(([, h]) => h === c.toLowerCase());
-    if (exact) return exact[0];
+    const exact2 = Object.entries(PAPER).find(([, h]) => h === c.toLowerCase());
+    if (exact2) return exact2[0];
     const t = tint(v);
     if (!t.some(Boolean)) return "white";
     return Object.entries(PAPER).filter(([k]) => k !== "white" && k !== "cream").map(([k, h]) => ({ k, d: tint(rgb(h)).reduce((s, x2, i2) => s + (x2 - t[i2]) ** 2, 0) })).sort((a, b3) => a.d - b3.d)[0].k;
@@ -110864,6 +110869,7 @@ function rtfText(s) {
   return out;
 }
 var twips2 = (inches) => Math.round(inches * 1440);
+var exact = (lines = 1) => `\\sl-${Math.round(lines * 240)}\\slmult0`;
 function serializeRtf(doc) {
   const p = doc.page;
   const marginLeft = 1.5, marginRight = 1;
@@ -110875,7 +110881,7 @@ function serializeRtf(doc) {
     if (!colors.includes(v)) colors.push(v);
     return colors.indexOf(v) + 1;
   };
-  const paragraph = (s, align = s.align) => `\\q${align === "center" ? "c" : align === "right" ? "r" : "l"}\\li${twips2(s.left - marginLeft)}\\ri${twips2(p.width - marginRight - s.right)}\\sb${Math.round(s.spaceBefore * 240)}\\sl${Math.round((s.lineSpacing ?? 1) * 240)}\\slmult1`;
+  const paragraph = (s, align = s.align) => `\\q${align === "center" ? "c" : align === "right" ? "r" : "l"}\\li${twips2(s.left - marginLeft)}\\ri${twips2(p.width - marginRight - s.right)}\\sb${Math.round(s.spaceBefore * 240)}` + exact(s.lineSpacing);
   const character = (s) => `${s.bold ? "\\b" : ""}${s.italic ? "\\i" : ""}${s.underline ? "\\ul" : ""}${s.caps ? "\\caps" : ""}`;
   const run2 = (r) => {
     const c = color(r.color), h = color(r.highlight);
@@ -110885,10 +110891,11 @@ function serializeRtf(doc) {
   const index = (t) => ELEMENT_TYPES.indexOf(t) + 1;
   const body = [];
   const title2 = titleToLines(doc.titlePage);
-  title2.forEach((l, i2) => body.push(`{\\pard\\plain\\q${l.align === "center" ? "c" : l.align === "right" ? "r" : "l"}\\f0\\fs24 ${rtfText(l.text)}${i2 === title2.length - 1 ? "\\page" : ""}\\par}`));
+  title2.forEach((l) => body.push(`{\\pard\\plain\\q${l.align === "center" ? "c" : l.align === "right" ? "r" : "l"}${exact()}\\f0\\fs24 ${rtfText(l.text)}\\par}`));
+  if (title2.length) body.push("\\sect\\sectd\\pgnrestart\\pgnstarts1\\titlepg");
   const element = (e, cell) => {
     const s = doc.styles[e.type];
-    const place = cell ? `\\ql\\intbl\\li${twips2(cell.left)}\\ri${twips2(cell.right)}\\sb${e.type === "character" ? 240 : 0}` : paragraph(s, e.align);
+    const place = cell ? `\\ql\\intbl\\li${twips2(cell.left)}\\ri${twips2(cell.right)}\\sb${e.type === "character" ? 240 : 0}${exact()}` : paragraph(s, e.align);
     const keep = e.type === "scene" || e.type === "character" || e.type === "parenthetical" ? "\\keepn" : "";
     const n = !cell && e.type === "scene" && doc.numbering.enabled ? e.scene?.number ?? "" : "";
     const number = n ? `\\fi-720\\tx${twips2(s.left - marginLeft)}` : "";
@@ -110919,7 +110926,7 @@ ${cell(right)}\\row}`);
 {\\stylesheet{\\s0\\f0\\fs24 Normal;}
 ${sheet}}
 {\\info{\\title ${rtfText(doc.title)}}${doc.titlePage.author ? `{\\author ${rtfText(doc.titlePage.author.replace(/\n/g, ", "))}}` : ""}}
-\\paperw${twips2(p.width)}\\paperh${twips2(p.height)}\\margl${twips2(marginLeft)}\\margr${twips2(marginRight)}\\margt${twips2(p.top)}\\margb${twips2(p.bottom)}\\headery${twips2(p.header)}\\titlepg${title2.length ? "\\pgnstarts0" : ""}
+\\paperw${twips2(p.width)}\\paperh${twips2(p.height)}\\margl${twips2(marginLeft)}\\margr${twips2(marginRight)}\\margt${twips2(p.top)}\\margb${twips2(p.bottom)}\\headery${twips2(p.header)}\\titlepg
 {\\header\\pard\\plain\\qr\\f0\\fs24 {\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}.\\par}
 ${body.join("\n")}
 }

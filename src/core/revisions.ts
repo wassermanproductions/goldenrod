@@ -76,9 +76,9 @@ export function clearRevisions(doc: ScriptDocument, upToSet = Infinity): ScriptD
     revisions: { ...doc.revisions, sets, mode: doc.revisions.mode && alive, active: alive ? doc.revisions.active : sets[sets.length - 1]?.id ?? 1 } }
 }
 
-/** Pages carrying any change, or only those touched by one set. */
+/** Pages carrying any change, or only those one set touched, including new pages its changes pushed text onto. */
 export const revisedPages = (layout: Layout, set?: number): LaidPage[] =>
-  layout.pages.filter(p => set === undefined ? p.rev > 0 : p.lines.some(l => l.rev === set))
+  layout.pages.filter(p => set === undefined ? p.rev > 0 : p.lines.some(l => l.rev === set) || !!p.pushedBy?.includes(set))
 
 /** "2026-12-05" prints as 12/5/26; anything else is printed as typed. */
 export function shortDate(date: string): string {

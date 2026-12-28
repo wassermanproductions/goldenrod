@@ -18,6 +18,8 @@ export function rtfText(s: string): string {
 }
 
 const twips = (inches: number) => Math.round(inches * 1440)
+/** Exactly 12 points a line. Proportional spacing would follow the font's own height and drift off the page count. */
+const exact = (lines = 1) => `\\sl-${Math.round(lines * 240)}\\slmult0`
 
 export function serializeRtf(doc: ScriptDocument): string {
   const p = doc.page
@@ -32,7 +34,7 @@ export function serializeRtf(doc: ScriptDocument): string {
   }
   const paragraph = (s: ElementStyle, align = s.align) =>
     `\\q${align === 'center' ? 'c' : align === 'right' ? 'r' : 'l'}\\li${twips(s.left - marginLeft)}\\ri${twips(p.width - marginRight - s.right)}\\sb${Math.round(s.spaceBefore * 240)}` +
-    `\\sl${Math.round((s.lineSpacing ?? 1) * 240)}\\slmult1`
+    exact(s.lineSpacing)
   const character = (s: ElementStyle) => `${s.bold ? '\\b' : ''}${s.italic ? '\\i' : ''}${s.underline ? '\\ul' : ''}${s.caps ? '\\caps' : ''}`
   const run = (r: Run) => {
     const c = color(r.color), h = color(r.highlight)
@@ -42,11 +44,13 @@ export function serializeRtf(doc: ScriptDocument): string {
   const index = (t: string) => ELEMENT_TYPES.indexOf(t as never) + 1
   const body: string[] = []
   const title = titleToLines(doc.titlePage)
-  title.forEach((l, i) => body.push(`{\\pard\\plain\\q${l.align === 'center' ? 'c' : l.align === 'right' ? 'r' : 'l'}\\f0\\fs24 ${rtfText(l.text)}${i === title.length - 1 ? '\\page' : ''}\\par}`))
+  title.forEach(l => body.push(`{\\pard\\plain\\q${l.align === 'center' ? 'c' : l.align === 'right' ? 'r' : 'l'}${exact()}\\f0\\fs24 ${rtfText(l.text)}\\par}`))
 
+  // The title page is a section of its own, so the script after it starts at page 1.
+  if (title.length) body.push('\\sect\\sectd\\pgnrestart\\pgnstarts1\\titlepg')
   const element = (e: ScriptElement, cell?: { left: number; right: number }) => {
     const s = doc.styles[e.type]
-    const place = cell ? `\\ql\\intbl\\li${twips(cell.left)}\\ri${twips(cell.right)}\\sb${e.type === 'character' ? 240 : 0}` : paragraph(s, e.align)
+    const place = cell ? `\\ql\\intbl\\li${twips(cell.left)}\\ri${twips(cell.right)}\\sb${e.type === 'character' ? 240 : 0}${exact()}` : paragraph(s, e.align)
     const keep = e.type === 'scene' || e.type === 'character' || e.type === 'parenthetical' ? '\\keepn' : ''
     const n = !cell && e.type === 'scene' && doc.numbering.enabled ? e.scene?.number ?? '' : ''
     const number = n ? `\\fi-720\\tx${twips(s.left - marginLeft)}` : ''
@@ -72,7 +76,7 @@ export function serializeRtf(doc: ScriptDocument): string {
 {\\stylesheet{\\s0\\f0\\fs24 Normal;}
 ${sheet}}
 {\\info{\\title ${rtfText(doc.title)}}${doc.titlePage.author ? `{\\author ${rtfText(doc.titlePage.author.replace(/\n/g, ', '))}}` : ''}}
-\\paperw${twips(p.width)}\\paperh${twips(p.height)}\\margl${twips(marginLeft)}\\margr${twips(marginRight)}\\margt${twips(p.top)}\\margb${twips(p.bottom)}\\headery${twips(p.header)}\\titlepg${title.length ? '\\pgnstarts0' : ''}
+\\paperw${twips(p.width)}\\paperh${twips(p.height)}\\margl${twips(marginLeft)}\\margr${twips(marginRight)}\\margt${twips(p.top)}\\margb${twips(p.bottom)}\\headery${twips(p.header)}\\titlepg
 {\\header\\pard\\plain\\qr\\f0\\fs24 {\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}.\\par}
 ${body.join('\n')}
 }
