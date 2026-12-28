@@ -148,7 +148,7 @@ test('a heading takes its time from Return, drops an unused dash, and Escape hid
   await press('Enter', 'Enter'); expect(await lines()).toContain('scene:EXT. LAMP ROOM - NIGHT')
   await write('Wind.\nint. boat shed'); await press('Tab'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(3)
   await press('Escape', 'Enter'); expect((await lines()).slice(-2)).toEqual(['scene:INT. BOAT SHED', 'action:'])
-  await write('Rope.\n'); await menu('el.scene'); await write('i'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(0)
+  await write('Rope.\n'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('i'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(0)
   await press('Escape'); await expect.poll(offered).toEqual([]); await write('nt. '); await expect.poll(offered).toContain('BOAT SHED')
 })
 
@@ -162,5 +162,5 @@ test('accents, brackets, extensions after a name, and entries the writer does no
   await menu('tools.smart'); await dialog().getByRole('button', { name: 'Stop suggesting ZOË' }).click(); await dialog().getByRole('button', { name: 'Save lists' }).click()
   await script().locator('.gr-line').last().click(); await write('Bye.\n\tz'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
   await page.evaluate(() => (window as any).__app.getState().setPrefs({ suggestOff: ['location', 'sublocation'] }))
-  await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
+  await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
 })
