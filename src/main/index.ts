@@ -35,7 +35,7 @@ if (E2E) {
 const devUrl = !app.isPackaged && process.env.ELECTRON_RENDERER_URL ? process.env.ELECTRON_RENDERER_URL : null
 const rendererRoot = E2E && !app.isPackaged && process.env.GOLDENROD_E2E_RENDERER
   ? resolve(process.env.GOLDENROD_E2E_RENDERER) : join(import.meta.dirname, '../renderer')
-const startUrl = devUrl ?? APP_URL
+const startUrl = (devUrl ?? APP_URL) + (E2E && process.env.GOLDENROD_E2E_QUERY ? `?${process.env.GOLDENROD_E2E_QUERY}` : '')
 const trusted = (url: string) => { try { return new URL(url).host === new URL(startUrl).host && new URL(url).protocol === new URL(startUrl).protocol } catch { return false } }
 
 const prefs = new PrefsStore(userData)

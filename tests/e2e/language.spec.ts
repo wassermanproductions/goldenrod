@@ -146,7 +146,7 @@ test('a word cut off at the side of a small window is brought into view', async 
   await launch(); await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(980, 640))
   await select('l1', 52, 52); await menu('tools.thesaurus')
   await expect.poll(() => page.evaluate(() => {
-    const w = document.querySelector('.gr-hit-now')?.getBoundingClientRect(), p = document.querySelector('.g-tool')!.getBoundingClientRect()
-    return !!w && w.right <= p.left
+    const w = document.querySelector('.gr-hit-now')?.getBoundingClientRect(), p = document.querySelector('.g-tool')?.getBoundingClientRect()
+    return !!w && !!p && w.right <= p.left
   })).toBe(true)
 })
