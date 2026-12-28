@@ -246,7 +246,12 @@ export class Controller {
     const l = lineAt($head)
     const { lines } = indexDoc(state.doc)
     let sceneId: string | null = null
-    if (l) for (let i = l.index; i >= 0; i--) if (lineAttrs(lines[i].node).type === 'scene') { sceneId = lineAttrs(lines[i].node).id; break }
+    // An act heading ends the scene before it, so it belongs to no scene.
+    if (l) for (let i = l.index; i >= 0; i--) {
+      const { type, id } = lineAttrs(lines[i].node)
+      if (type === 'act') break
+      if (type === 'scene') { sceneId = id; break }
+    }
     const marks = empty ? state.storedMarks ?? $from.marks() : null
     const has = (m: MarkType) => marks ? !!m.isInSet(marks) : allMarked(state, from, to, m)
     const note = M.note.isInSet($head.marks()) ?? $head.nodeAfter?.marks.find(m => m.type === M.note)

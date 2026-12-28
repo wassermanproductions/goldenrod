@@ -5,7 +5,7 @@
  * watching `externalRev` and applies as one undoable transaction.
  */
 import { create } from 'zustand'
-import type { ScriptDocument, ScriptElement, ElementType } from '@core/model'
+import type { DaySession, ScriptDocument, ScriptElement, ElementType } from '@core/model'
 import { newDocument } from '@core/model'
 import type { Layout } from '@core/layout'
 
@@ -36,11 +36,19 @@ export interface Prefs {
   paperInDark: boolean
   seenWelcome: boolean
   defaultPaper: 'letter' | 'a4'
+  navWidth: number
+  inspectorWidth: number
+  /** Share of the width given to the first pane in split view. */
+  splitRatio: number
+  highlightColor: string
+  /** Writing activity across every script, for the streak on the Home screen. */
+  activity: DaySession[]
 }
 export const DEFAULT_PREFS: Prefs = {
   theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, autocomplete: true, smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
+  navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
 
 export interface Selection {
@@ -79,6 +87,9 @@ export interface EditorHandle {
 export interface FindQuery { text: string; matchCase: boolean; wholeWord: boolean; regex: boolean; types: ElementType[] | null }
 export interface FindResult { count: number; index: number; error?: string }
 
+/** One undoable change: the document fields it touched, before and after. */
+export interface HistoryStep { before: Partial<ScriptDocument>; after: Partial<ScriptDocument> }
+
 export interface AppState {
   /** null shows the Home screen. */
   doc: ScriptDocument | null
@@ -96,8 +107,14 @@ export interface AppState {
   prefs: Prefs
   toasts: { id: number; text: string; kind: 'info' | 'error' | 'success'; action?: { label: string; run: () => void } }[]
   sprint: { endsAt: number; startedWords: number; minutes: number } | null
-  undoStack: ScriptDocument[]
-  redoStack: ScriptDocument[]
+  undoStack: HistoryStep[]
+  redoStack: HistoryStep[]
+  /** A write is in flight. */
+  saving: boolean
+  /** Why the last save failed. Cleared by the next one that works. */
+  saveError: string | null
+  /** Name of the file an unsaved import came from. */
+  importedFrom: string | null
 
   load(doc: ScriptDocument, path: string | null, opts?: { dirty?: boolean }): void
   closeDoc(): void
@@ -107,7 +124,11 @@ export interface AppState {
   setLayout(layout: Layout): void
   /** Everything else → store. Return the changed document (never mutate). Coalesces undo steps that share `key` within 1s. */
   update(fn: (doc: ScriptDocument) => ScriptDocument, opts?: { undo?: boolean; key?: string }): void
-  /** Undo/redo for board, outline, cards and dialogs. The script view uses the editor's own history. */
+  /**
+   * Undo/redo for board, outline, cards and dialogs. The script view uses the editor's own history.
+   * Only the fields a step changed go back, and a step is passed over once something newer has changed
+   * them too: undoing a card move must never take back pages typed since.
+   */
   undoDoc(): void
   redoDoc(): void
   set(patch: Partial<Pick<AppState, 'view' | 'split' | 'focus' | 'dialog' | 'findOpen' | 'selection' | 'editor' | 'sprint'>>): void
@@ -118,10 +139,37 @@ export interface AppState {
 
 const EMPTY_SELECTION: Selection = { elementId: null, type: null, sceneId: null, text: '', empty: true,
   marks: { b: false, i: false, u: false, s: false }, page: '1', noteId: null }
+/** Kept by the app rather than the writer, so never part of a step. */
+const BOOKKEEPING = new Set(['updatedAt', 'sessions'])
+type Fields = Record<string, unknown>
+function stepBetween(before: ScriptDocument, after: ScriptDocument): HistoryStep {
+  const a = before as unknown as Fields, b = after as unknown as Fields
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k] && !BOOKKEEPING.has(k))
+  const pick = (from: Fields) => Object.fromEntries(keys.map(k => [k, from[k]]))
+  return { before: pick(a), after: pick(b) }
+}
+/** The same script, whatever numbers its scenes were given since. */
+function sameElements(a: ScriptElement[], b: ScriptElement[]): boolean {
+  const plain = (e: ScriptElement) => JSON.stringify(e, (k, v) => (k === 'number' ? undefined : v))
+  return a === b || (a.length === b.length && a.every((e, i) => e === b[i] || plain(e) === plain(b[i])))
+}
+/** True while the document still holds what `side` says, so replacing it loses nothing. */
+const untouched = (doc: ScriptDocument, side: Partial<ScriptDocument>): boolean =>
+  Object.entries(side).every(([k, v]) => k === 'elements' ? sameElements(doc.elements, v as ScriptElement[]) : (doc as unknown as Fields)[k] === v)
+/** Take the newest step that can be applied without losing anything. */
+function travel(doc: ScriptDocument, from: HistoryStep[], to: HistoryStep[], back: boolean) {
+  for (let i = from.length - 1; i >= 0; i--) {
+    const step = from[i]
+    if (!untouched(doc, back ? step.after : step.before)) continue
+    return { doc: { ...doc, ...(back ? step.before : step.after), updatedAt: new Date().toISOString() }, from: from.slice(0, i), to: [...to, step] }
+  }
+  return null
+}
 let toastId = 0
 let lastKey = ''
 let lastAt = 0
-const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, sprint: null, split: null, focus: false }
+const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SELECTION, dialog: null, findOpen: false, sprint: null, split: null, focus: false,
+  saving: false, saveError: null, importedFrom: null }
 
 export const useApp = create<AppState>((set, get) => ({
   doc: null, path: null, dirty: false, externalRev: 0, view: 'script', editor: null, prefs: DEFAULT_PREFS, toasts: [], ...fresh,
@@ -140,27 +188,38 @@ export const useApp = create<AppState>((set, get) => ({
     const after = fn(before)
     if (after === before) return
     const now = Date.now()
-    const coalesce = !!opts.key && opts.key === lastKey && now - lastAt < 1000
+    const step = stepBetween(before, after)
+    const top = get().undoStack.at(-1)
+    const coalesce = !!opts.key && opts.key === lastKey && now - lastAt < 1000 && opts.undo !== false && !!top &&
+      Object.keys(step.before).every(k => !(k in top.after) || (top.after as Fields)[k] === (step.before as Fields)[k])
     lastKey = opts.key ?? ''; lastAt = now
     set(st => ({
       doc: { ...after, updatedAt: new Date().toISOString() }, dirty: true,
       externalRev: after.elements !== before.elements || after.styles !== before.styles || after.page !== before.page ? st.externalRev + 1 : st.externalRev,
-      undoStack: opts.undo === false || coalesce ? st.undoStack : [...st.undoStack.slice(-79), before],
+      undoStack: opts.undo === false ? st.undoStack
+        : coalesce ? [...st.undoStack.slice(0, -1), { before: { ...step.before, ...top!.before }, after: { ...top!.after, ...step.after } }]
+          : [...st.undoStack.slice(-79), step],
       redoStack: opts.undo === false ? st.redoStack : [],
     }))
   },
-  undoDoc: () => set(s => {
-    const prev = s.undoStack[s.undoStack.length - 1]
-    if (!prev || !s.doc) return s
-    lastKey = ''
-    return { doc: prev, dirty: true, undoStack: s.undoStack.slice(0, -1), redoStack: [...s.redoStack, s.doc], externalRev: s.externalRev + 1 }
-  }),
-  redoDoc: () => set(s => {
-    const next = s.redoStack[s.redoStack.length - 1]
-    if (!next || !s.doc) return s
-    lastKey = ''
-    return { doc: next, dirty: true, redoStack: s.redoStack.slice(0, -1), undoStack: [...s.undoStack, s.doc], externalRev: s.externalRev + 1 }
-  }),
+  undoDoc: () => {
+    get().editor?.flush()
+    set(s => {
+      const t = s.doc && travel(s.doc, s.undoStack, s.redoStack, true)
+      if (!t) return s
+      lastKey = ''
+      return { doc: t.doc, dirty: true, undoStack: t.from, redoStack: t.to, externalRev: s.externalRev + 1 }
+    })
+  },
+  redoDoc: () => {
+    get().editor?.flush()
+    set(s => {
+      const t = s.doc && travel(s.doc, s.redoStack, s.undoStack, false)
+      if (!t) return s
+      lastKey = ''
+      return { doc: t.doc, dirty: true, redoStack: t.from, undoStack: t.to, externalRev: s.externalRev + 1 }
+    })
+  },
   set: patch => set(patch),
   setPrefs: patch => {
     const prefs = { ...get().prefs, ...patch }
