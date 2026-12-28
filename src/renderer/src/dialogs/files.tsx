@@ -1,35 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BackupItem } from '@core/bridge'
 import { normalizeDocument, uid, type ScriptDocument, type Snapshot } from '@core/model'
-import { TEMPLATES, TEMPLATE_GROUPS } from '@core/templates'
 import { EXPORTS, type ExportFormat } from '@core/formats/index'
 import { revisedPages } from '@core/revisions'
 import { useApp } from '../state/store'
 import { useDerived, wordsIn } from '../state/derived'
-import { exportPdf, exportScript, fromTemplate, printScript, start, type PdfChoices } from '../files'
-import { Button, Check, CommitInput, Empty, Field, IconButton, Input, NumberInput, plural, Search, Segmented, Select } from '../ui/common'
-import { ago, Sheet } from '../ui/Home'
+import { exportPdf, exportScript, printScript, start, type PdfChoices } from '../files'
+import { Button, Check, CommitInput, Empty, Field, IconButton, Input, NumberInput, plural, Segmented, Select } from '../ui/common'
+import { ago } from '../ui/Home'
 import { closeDialog, Dialog } from './Dialog'
-
-export function TemplatesDialog() {
-  const [q, setQ] = useState('')
-  const [id, setId] = useState('screenplay')
-  const t = q.trim().toLowerCase()
-  const groups = TEMPLATE_GROUPS.map(g => ({ g, list: TEMPLATES.filter(x => x.group === g && (!t || `${x.name} ${x.blurb} ${g}`.toLowerCase().includes(t))) })).filter(x => x.list.length)
-  const flat = groups.flatMap(g => g.list)
-  const chosen = flat.find(x => x.id === id) ?? flat[0]
-  const make = (which = chosen?.id) => { if (which) { closeDialog(); void start(() => fromTemplate(which)) } }
-  return <Dialog title="New from template" width={880} height={660} footer={<><span className="g-grow">{chosen?.blurb}</span><Button onClick={closeDialog}>Cancel</Button><Button v="primary" disabled={!chosen} onClick={() => make()}>Create script</Button></>}>
-    <div style={{ position: 'sticky', top: -4, background: 'var(--panel)', padding: '4px 0 12px', zIndex: 2, display: 'flex' }}><Search value={q} onChange={setQ} placeholder="Find a template" /></div>
-    {!groups.length && <Empty icon="search" title="No templates match" />}
-    {groups.map(({ g, list }) => <section key={g} className="g-sect" style={{ borderTop: 0, paddingTop: 0 }}><h3>{g}</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))', gap: 16 }}>
-        {list.map(x => <button key={x.id} type="button" className="g-tpl" aria-pressed={chosen?.id === x.id} onClick={() => setId(x.id)} onDoubleClick={() => make(x.id)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); make(x.id) } }}>
-          <span style={{ display: 'grid', gridTemplateColumns: '64px minmax(0,1fr)', gap: 10 }}><Sheet id={x.id} /><span><b style={{ display: 'block' }}>{x.name}</b><span className="g-hint" style={{ fontSize: 11.5, lineHeight: 1.35, display: 'block', marginTop: 2 }}>{x.blurb}</span></span></span>
-        </button>)}
-      </div></section>)}
-  </Dialog>
-}
 
 const FORMATS: { id: string; label: string; blurb: string }[] = [{ id: 'pdf', label: 'PDF', blurb: 'Finished pages for reading, sending and printing.' }, ...EXPORTS]
 /** What each format cannot carry, said before the file is sent to anyone. */

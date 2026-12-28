@@ -16,7 +16,7 @@ export type NavTab = 'scenes' | 'characters' | 'notes' | 'tags' | 'marks'
 export type DialogId =
   | 'templates' | 'export' | 'history' | 'goto' | 'palette' | 'elements' | 'headers' | 'titlePage' | 'check'
   | 'smart' | 'macros' | 'renameCharacter' | 'reports' | 'compare' | 'goals' | 'readAloud' | 'sceneNumbers'
-  | 'revisions' | 'reviewChanges' | 'shortcuts' | 'about' | 'settings' | 'tag'
+  | 'revisions' | 'reviewChanges' | 'shortcuts' | 'about' | 'settings' | 'tag' | 'saveTemplate'
 
 export interface Prefs {
   theme: Theme
@@ -37,6 +37,8 @@ export interface Prefs {
   paperInDark: boolean
   seenWelcome: boolean
   defaultPaper: 'letter' | 'a4'
+  /** Saved template that New Script starts from. Empty for the standard screenplay. */
+  defaultTemplate: string
   navWidth: number
   inspectorWidth: number
   /** Share of the width given to the first pane in split view. */
@@ -48,7 +50,7 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, autocomplete: true, smartQuotes: false, autoCapitalize: true,
-  autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter',
+  autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter', defaultTemplate: '',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
 

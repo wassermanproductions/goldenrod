@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { useApp, type DialogId } from '../state/store'
-import { TemplatesDialog, ExportDialog, HistoryDialog } from './files'
+import { ExportDialog, HistoryDialog } from './files'
+import { SaveTemplateDialog, TemplatesDialog } from './templates'
 import { GotoDialog, PaletteDialog } from './palette'
 import { ElementsDialog, HeadersDialog, TitlePageDialog } from './page'
 import { CheckDialog, SmartDialog, MacrosDialog, RenameCharacterDialog, TagDialog } from './tools'
@@ -16,7 +17,7 @@ const DIALOGS: Record<DialogId, ComponentType<{ arg?: any }>> = {
   templates: TemplatesDialog, export: ExportDialog, history: HistoryDialog, goto: GotoDialog, palette: PaletteDialog, elements: ElementsDialog, headers: HeadersDialog,
   titlePage: TitlePageDialog, check: CheckDialog, smart: SmartDialog, macros: MacrosDialog, renameCharacter: RenameCharacterDialog, reports: ReportsDialog, compare: CompareDialog,
   goals: GoalsDialog, readAloud: ReadAloudDialog, sceneNumbers: SceneNumbersDialog, revisions: RevisionsDialog, reviewChanges: ReviewChangesDialog, shortcuts: ShortcutsDialog,
-  about: AboutDialog, settings: SettingsDialog, tag: TagDialog,
+  about: AboutDialog, settings: SettingsDialog, tag: TagDialog, saveTemplate: SaveTemplateDialog,
 }
 const NO_DOC = new Set<DialogId>(['templates', 'palette', 'shortcuts', 'about', 'settings'])
 

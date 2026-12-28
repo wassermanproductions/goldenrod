@@ -1,5 +1,5 @@
 /** Stands in for the desktop when the interface runs in a plain browser during development. */
-import type { BackupItem, GoldenrodBridge, OpenedFile, RecentFile, RecoveryItem } from '@core/bridge'
+import type { BackupItem, GoldenrodBridge, OpenedFile, RecentFile, RecoveryItem, TemplateItem } from '@core/bridge'
 
 const KEY = 'goldenrod-mock:'
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(KEY + k) ?? '') as T } catch { return d } }
@@ -38,6 +38,9 @@ export function installMockBridge() {
     },
     recents: async () => load<RecentFile[]>('recents', []).map(r => ({ ...r, exists: files.has(r.path) })),
     clearRecents: async () => keep('recents', []),
+    templates: async () => load<TemplateItem[]>('templates', []),
+    saveTemplate: async item => keep('templates', [...load<TemplateItem[]>('templates', []).filter(t => t.id !== item.id), { ...item, at: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name))),
+    deleteTemplate: async id => keep('templates', load<TemplateItem[]>('templates', []).filter(t => t.id !== id)),
     recoverySave: async item => keep('recovery', [{ ...item, at: new Date().toISOString() }, ...load<RecoveryItem[]>('recovery', []).filter(r => r.id !== item.id)]),
     recoveryClear: async id => keep('recovery', load<RecoveryItem[]>('recovery', []).filter(r => r.id !== id)),
     recoveryList: async () => load<RecoveryItem[]>('recovery', []),

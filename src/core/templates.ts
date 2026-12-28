@@ -1,5 +1,5 @@
 /** Starting points: formats with their own element styles, and story structures laid out on the board and outline. */
-import { el, newDocument, screenplayStyles, uid, type Beat, type ElementStyle, type ElementType, type OutlineItem, type ScriptDocument, type ScriptElement } from './model'
+import { el, mergeRuns, newDocument, normalizeDocument, screenplayStyles, uid, type Beat, type ElementStyle, type ElementType, type OutlineItem, type ScriptDocument, type ScriptElement } from './model'
 
 export type TemplateGroup = 'Film' | 'Television' | 'Stage & Audio' | 'Short form' | 'Story structures' | 'Prose'
 export interface Template {
@@ -349,3 +349,34 @@ export const TEMPLATES: Template[] = [
 ]
 
 export const templateById = (id: string): Template | undefined => TEMPLATES.find(t => t.id === id)
+
+// ---------------------------------------------------------------- the writer's own
+
+/** What a saved template keeps. Everything else belongs to the one script it came from. */
+const KEPT = ['template', 'titlePage', 'styles', 'page', 'header', 'footer', 'mores', 'numbering', 'smart', 'macros', 'tagCategories'] as const
+/** Script text without anything that points at notes, tags, revisions or tracked changes. */
+const cleanText = (list: ScriptElement[], numbers: boolean): ScriptElement[] => list.filter(e => !e.scene?.omitted).map(e => {
+  const { alts: _a, altIndex: _i, revDeleted: _r, scene: s, ...rest } = e
+  const { omitted: _o, number, ...card } = s ?? {}
+  return { ...rest, id: uid('e'), runs: mergeRuns(e.runs.filter(r => r.change?.kind !== 'del').map(({ rev: _v, note: _n, tags: _t, change: _c, ...r }) => r)),
+    ...(s ? { scene: { ...card, ...(numbers && number ? { number } : {}) } } : {}) }
+})
+export function templateFromDocument(doc: ScriptDocument, opts: { text: boolean }): ScriptDocument {
+  const kept = Object.fromEntries(KEPT.map(k => [k, doc[k]])) as Partial<ScriptDocument>
+  const text = opts.text ? cleanText(doc.elements, doc.numbering.enabled) : []
+  return structuredClone(newDocument({ ...kept, numbering: { ...doc.numbering, locked: false }, ...(text.length ? { elements: text } : {}) }))
+}
+/** A new script from a saved template, with ids of its own. */
+export function documentFromTemplate(json: string): ScriptDocument {
+  const t = templateFromDocument(normalizeDocument(JSON.parse(json)), { text: true })
+  return { ...t, id: uid('d') }
+}
+/** The file a template is shared as. */
+export const templateFile = (name: string, json: string): string => JSON.stringify({ goldenrodTemplate: 1, name, document: JSON.parse(json) }, null, 2) + '\n'
+export function readTemplateFile(text: string): { name: string; doc: ScriptDocument } {
+  let raw: any
+  try { raw = JSON.parse(text) } catch { /* reported below */ }
+  if (!raw?.goldenrodTemplate || !raw.document) throw new Error('This file is not a Goldenrod template.')
+  if (raw.goldenrodTemplate > 1) throw new Error('This template was saved by a newer version of Goldenrod. Please update the app to use it.')
+  return { name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : 'Template', doc: templateFromDocument(normalizeDocument(raw.document), { text: true }) }
+}

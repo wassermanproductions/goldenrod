@@ -1,5 +1,5 @@
 /** Opening, saving, importing, exporting and recovering scripts. */
-import type { FileKind, OpenedFile, RecoveryItem } from '@core/bridge'
+import type { FileKind, OpenedFile, RecoveryItem, TemplateItem } from '@core/bridge'
 import type { ScriptDocument } from '@core/model'
 import { normalizeDocument, uid } from '@core/model'
 import { EXPORTS, exportFile, importFile, setPdfWorker, type ExportFormat } from '@core/formats/index'
@@ -7,7 +7,7 @@ import pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url'
 import { renderPrintHtml, type PrintFonts, type PrintOptions } from '@core/print'
 import { layoutScript } from '@core/layout'
 import { revisedPages } from '@core/revisions'
-import { templateById } from '@core/templates'
+import { documentFromTemplate, readTemplateFile, templateById, templateFile } from '@core/templates'
 import { freshDocument, useApp } from './state/store'
 import { pushActivity, rootOf } from './state/session'
 import { withEditor } from './state/actions'
@@ -188,12 +188,36 @@ export function fromTemplate(id: string): ScriptDocument {
   const doc = t.create()
   return { ...doc, author, titlePage: { ...doc.titlePage, author } }
 }
-export const newBlank = () => start(() => {
-  const doc = freshDocument()
-  if (app().prefs.defaultPaper !== 'a4') return doc
-  const { page, styles } = fromTemplate('screenplay-a4')
-  return { ...doc, page, styles }
-})
+/** A template the writer saved. Their own name stays on the title page if the template has none. */
+export function fromSaved(t: TemplateItem): ScriptDocument {
+  const doc = documentFromTemplate(t.json), { author } = app().prefs
+  return { ...doc, author, titlePage: { ...doc.titlePage, author: doc.titlePage.author || author } }
+}
+export async function newBlank() {
+  const id = app().prefs.defaultTemplate
+  const saved = id ? (await bridge().templates().catch(() => [])).find(t => t.id === id) : undefined
+  if (saved) return start(() => fromSaved(saved))
+  return start(() => {
+    const doc = freshDocument()
+    if (app().prefs.defaultPaper !== 'a4') return doc
+    const { page, styles } = fromTemplate('screenplay-a4')
+    return { ...doc, page, styles }
+  })
+}
+export async function importTemplate(): Promise<TemplateItem | null> {
+  try {
+    const f = await bridge().open(['json'])
+    if (!f) return null
+    const { name, doc } = readTemplateFile(new TextDecoder().decode(f.bytes))
+    const taken = new Set((await bridge().templates()).map(t => t.name.toLowerCase()))
+    let free = name
+    for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${name} ${n}`
+    const item = { id: uid('t'), name: free, json: JSON.stringify(doc) }
+    await bridge().saveTemplate(item)
+    return { ...item, at: new Date().toISOString() }
+  } catch (e) { app().toast(message(e), 'error'); return null }
+}
+export const exportTemplate = (t: TemplateItem) => writeExport(`${t.name} template`, 'json', () => templateFile(t.name, t.json))
 
 // ------------------------------------------------------------- exporting
 

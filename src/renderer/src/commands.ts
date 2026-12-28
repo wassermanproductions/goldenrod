@@ -12,7 +12,7 @@ const app = () => useApp.getState()
 export const REPO = 'https://github.com/wassermanproductions/goldenrod'
 export const SUPPORT = 'https://ko-fi.com/samwasserman'
 const DIALOGS: Record<string, [DialogId, unknown?]> = {
-  'file.newTemplate': ['templates'], 'file.history': ['history'], 'file.export': ['export'], 'file.exportPdf': ['export', { format: 'pdf' }],
+  'file.newTemplate': ['templates'], 'file.history': ['history'], 'file.saveTemplate': ['saveTemplate'], 'file.export': ['export'], 'file.exportPdf': ['export', { format: 'pdf' }],
   'file.print': ['export', { format: 'pdf', print: true }], 'edit.goto': ['goto'], 'edit.palette': ['palette'], 'fmt.elements': ['elements'], 'fmt.headers': ['headers'],
   'ins.titlePage': ['titlePage'], 'tools.reformat': ['check'], 'tools.smart': ['smart'], 'tools.macros': ['macros'], 'tools.renameCharacter': ['renameCharacter'],
   'tools.reports': ['reports'], 'tools.compare': ['compare'], 'tools.goals': ['goals'], 'tools.readAloud': ['readAloud'], 'prod.sceneNumbers': ['sceneNumbers'],

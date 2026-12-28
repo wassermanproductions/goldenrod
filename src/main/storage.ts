@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { constants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { BackupItem, RecentFile, RecoveryItem } from '@core/bridge'
+import type { BackupItem, RecentFile, RecoveryItem, TemplateItem } from '@core/bridge'
 import { backupDate, backupName, backupsToDrop, compareBackups, extOf, fileError, isBackupName, safeId } from './util'
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
@@ -224,5 +224,28 @@ export class Recovery {
       } catch { return null }
     }))
     return items.filter(i => i !== null).sort((a, b) => (a.at < b.at ? 1 : -1))
+  }
+}
+
+/** Templates the writer saved, one file each. */
+export class Templates {
+  constructor(private readonly dir: string) {}
+  private file(id: string) { return join(this.dir, `${safeId(id)}.json`) }
+  save(item: Omit<TemplateItem, 'at'>, now = new Date()): Promise<void> {
+    return serial(`template:${item.id}`, async () => {
+      await fs.mkdir(this.dir, { recursive: true })
+      await atomicWrite(this.file(item.id), JSON.stringify({ ...item, at: now.toISOString() } satisfies TemplateItem))
+    })
+  }
+  remove(id: string): Promise<void> { return serial(`template:${id}`, () => fs.rm(this.file(id), { force: true })) }
+  async list(): Promise<TemplateItem[]> {
+    const names = (await fs.readdir(this.dir).catch(() => [] as string[])).filter(n => n.endsWith('.json'))
+    const items = await Promise.all(names.map(async n => {
+      try {
+        const v: unknown = JSON.parse(await fs.readFile(join(this.dir, n), 'utf8'))
+        return isRecord(v) && typeof v.id === 'string' && typeof v.name === 'string' && typeof v.json === 'string' && typeof v.at === 'string' ? { id: v.id, name: v.name, at: v.at, json: v.json } : null
+      } catch { return null }
+    }))
+    return items.filter(i => i !== null).sort((a, b) => a.name.localeCompare(b.name))
   }
 }

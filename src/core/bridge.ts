@@ -4,6 +4,8 @@ export type FileKind = 'goldenrod' | 'fdx' | 'fdr' | 'fountain' | 'txt' | 'pdf' 
 export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
 export interface RecentFile { path: string; name: string; at: string; exists: boolean }
 export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
+/** A template the writer saved. `json` is a script document. */
+export interface TemplateItem { id: string; name: string; at: string; json: string }
 export interface BackupItem { file: string; at: string; size: number }
 export interface PdfOptions { width: number; height: number; outline: boolean }
 export interface UpdateInfo { current: string; latest: string | null; url: string; available: boolean }
@@ -27,6 +29,9 @@ export interface GoldenrodBridge {
   recoverySave(item: Omit<RecoveryItem, 'at'>): Promise<void>
   recoveryClear(id: string): Promise<void>
   recoveryList(): Promise<RecoveryItem[]>
+  templates(): Promise<TemplateItem[]>
+  saveTemplate(item: Omit<TemplateItem, 'at'>): Promise<void>
+  deleteTemplate(id: string): Promise<void>
   backups(docId: string): Promise<BackupItem[]>
   readBackup(docId: string, file: string): Promise<string>
   /** Render self-contained print HTML to PDF bytes. */

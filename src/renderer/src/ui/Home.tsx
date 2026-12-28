@@ -1,31 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { RecentFile, RecoveryItem } from '@core/bridge'
-import { el } from '@core/model'
-import { TEMPLATES } from '@core/templates'
+import type { RecentFile, RecoveryItem, TemplateItem } from '@core/bridge'
+import { el, type ScriptDocument } from '@core/model'
+import { documentFromTemplate, TEMPLATES } from '@core/templates'
 import { dayKey, daysBefore, sessionHistory } from '@core/insights'
 import { useApp } from '../state/store'
-import { fromTemplate, openPath, recover, start } from '../files'
+import { fromSaved, fromTemplate, openPath, recover, start } from '../files'
 import { runCommand } from '../commands'
 import { Icon } from '../icons'
 import { Button, Empty, plural } from './common'
 
 const FEATURED = ['screenplay', 'short-film', 'drama-pilot', 'half-hour-single', 'stage-play', 'three-act']
 /** A tiny page drawn from the template itself: each bar is an element at its real indent. */
-export function Sheet({ id }: { id: string }) {
+export function Sheet({ id, json }: { id?: string; json?: string }) {
   const bars = useMemo(() => {
-    const t = TEMPLATES.find(t => t.id === id)
-    if (!t) return []
-    const doc = t.create(), w = doc.page.width - 2.2
+    let doc: ScriptDocument | undefined
+    try { doc = json ? documentFromTemplate(json) : TEMPLATES.find(t => t.id === id)?.create() } catch { /* a damaged template still gets its blank page */ }
+    if (!doc) return []
+    const w = doc.page.width - 2.2
     // Short templates are filled out with typical lines so the page shape can be recognized.
     const typical = ([['scene', 26], ['action', 58], ['action', 41], ['character', 8], ['dialogue', 33], ['dialogue', 24], ['action', 60], ['character', 7], ['dialogue', 30], ['action', 47], ['action', 22]] as const).map(([type, len]) => el(type, 'x'.repeat(len)))
-    const own = doc.elements.filter(e => e.runs.length)
+    const { styles } = doc, own = doc.elements.filter(e => e.runs.length)
     return [...own, ...(own.length < 4 ? typical : [])].slice(0, 12).map((e, i) => {
-      const s = doc.styles[e.type], n = Math.max(4, e.runs.reduce((a, r) => a + r.text.length, 0))
+      const s = styles[e.type], n = Math.max(4, e.runs.reduce((a, r) => a + r.text.length, 0))
       const room = (s.right - s.left) / w, len = Math.min(room, n / 10 / w), align = e.align ?? s.align
       const left = Math.max(0, (s.left - 1.2) / w) + (align === 'center' ? (room - len) / 2 : align === 'right' ? room - len : 0)
       return { left: Math.min(0.9, left), len: Math.max(0.08, Math.min(len, 1 - Math.min(0.9, left))), dark: e.type === 'scene' || e.type === 'act', gap: s.spaceBefore > 0 && i > 0 }
     })
-  }, [id])
+  }, [id, json])
   return <span className="g-sheet" aria-hidden="true">{bars.map((b, i) => <i key={i} style={{ marginLeft: `${b.left * 100}%`, width: `${b.len * 100}%`, marginTop: b.gap ? '9%' : 0, background: b.dark ? '#6d6350' : undefined }} />)}</span>
 }
 export const ago = (iso: string) => {
@@ -41,8 +42,12 @@ export const ago = (iso: string) => {
 export function Home() {
   const [recents, setRecents] = useState<RecentFile[] | null>(null)
   const [recovery, setRecovery] = useState<RecoveryItem[]>([])
+  const [mine, setMine] = useState<TemplateItem[]>([])
   const activity = useApp(s => s.prefs.activity)
   const toast = useApp(s => s.toast)
+  const dialog = useApp(s => s.dialog), preferred = useApp(s => s.prefs.defaultTemplate)
+  // Templates can change while their dialog is up.
+  useEffect(() => { if (!dialog) window.goldenrod.templates().then(setMine, () => setMine([])) }, [dialog])
   const refresh = () => {
     window.goldenrod.recents().then(setRecents, () => setRecents([]))
     window.goldenrod.recoveryList().then(l => setRecovery([...l].sort((a, b) => b.at.localeCompare(a.at))), () => setRecovery([]))
@@ -68,6 +73,10 @@ export function Home() {
       <ul className="g-list" style={{ background: 'var(--panel)' }}>{recovery.map(r => <li key={r.id}><Icon name="history" style={{ color: 'var(--accent-text)', flex: 'none' }} />
         <div className="g-grow"><strong>{r.title}</strong><div className="g-hint g-ellipsis">Unsaved changes from {ago(r.at).replace(/^(Today|Yesterday|Just)/, m => m.toLowerCase())}{r.path && ` in ${r.path.split(/[\\/]/).pop()}`}</div></div>
         <Button s="sm" v="quiet" onClick={() => void discard(r)}>Discard</Button><Button s="sm" v="primary" onClick={() => void recover(r)}>Recover</Button></li>)}</ul>
+    </section>}
+
+    {mine.length > 0 && <section aria-labelledby="h-mine"><div className="g-home-h"><h2 id="h-mine">My templates</h2><Button s="sm" v="quiet" onClick={() => runCommand('file.newTemplate')}>{mine.length > 6 ? `All ${mine.length}` : 'Manage'}<Icon name="chevronRight" size={13} /></Button></div>
+      <div className="g-tpls">{mine.slice(0, 6).map(t => <button key={t.id} type="button" className="g-tpl" onClick={() => void start(() => fromSaved(t))}><Sheet json={t.json} /><b className="g-ellipsis">{t.name}</b>{t.id === preferred && <small className="g-hint">Used for new scripts</small>}</button>)}</div>
     </section>}
 
     <section aria-labelledby="h-tpl"><div className="g-home-h"><h2 id="h-tpl">Start from a template</h2><Button s="sm" v="quiet" onClick={() => runCommand('file.newTemplate')}>All {TEMPLATES.length} templates<Icon name="chevronRight" size={13} /></Button></div>
