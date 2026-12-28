@@ -3,15 +3,20 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { basename } from 'node:path'
 import { COMMANDS, type CommandDef } from '@core/commands'
 
-export interface MenuState { checked: Record<string, boolean>; element: string | null }
+export interface MenuState { checked: Record<string, boolean>; element: string | null; disabled: string[]; labels: Record<string, string> }
+/** The menu with no script in front. */
+export const NO_STATE: MenuState = { checked: {}, element: null, disabled: ['file.exportBack'], labels: {} }
 export interface MenuContext {
   platform: NodeJS.Platform
   /** Adds reload and developer tools. Never set in packaged builds. */
   dev: boolean
   recents: string[]
   state: MenuState
+  /** Every open window, in the order they were opened. */
+  windows: { id: number; label: string; current: boolean }[]
   command(id: string): void
-  openRecent(path: string): void
+  showWindow(id: number): void
+  openRecent(path: string, newWindow: boolean): void
   clearRecents(): void
 }
 type Item = MenuItemConstructorOptions
@@ -26,7 +31,7 @@ export function buildMenu(ctx: MenuContext): Item[] {
   const mac = ctx.platform === 'darwin'
   const amp = (s: string) => (mac ? s : s.replace(/&/g, '&&'))
   const item = (c: CommandDef): Item => ({
-    id: c.id, label: amp(c.label), accelerator: c.keys,
+    id: c.id, label: amp(ctx.state.labels[c.id] ?? c.label), accelerator: c.keys, enabled: !ctx.state.disabled.includes(c.id),
     ...(isCheckable(c) ? { type: 'checkbox' as const, checked: isChecked(c.id, ctx.state) } : {}),
     // The renderer owns the state: undo the automatic toggle and wait for setMenuState.
     click: mi => { if (isCheckable(c)) mi.checked = isChecked(c.id, ctx.state); ctx.command(c.id) },
@@ -44,7 +49,14 @@ export function buildMenu(ctx: MenuContext): Item[] {
       98: [{ role: 'togglefullscreen' }],
       ...(ctx.dev ? { 99: [{ role: 'reload', accelerator: 'CmdOrCtrl+Alt+Shift+R' }, { role: 'toggleDevTools', accelerator: 'F12' }] } : {}),
     },
-    Window: { 1: [{ role: 'minimize' }, { role: 'zoom' }], ...(mac ? { 2: [{ role: 'front' }] } : {}) },
+    Window: {
+      1: [{ role: 'minimize' }, { role: 'zoom' }], ...(mac ? { 3: [{ role: 'front' }] } : {}),
+      ...(ctx.windows.length ? { 4: ctx.windows.map((w): Item => ({
+        id: `window:${w.id}`, label: amp(w.label), type: 'checkbox', checked: w.current,
+        // The system flips the mark on every click; the window that comes forward decides it.
+        click: mi => { mi.checked = true; ctx.showWindow(w.id) },
+      })) } : {}),
+    },
     Help: mac ? {} : { 99: find('app.about') },
   }
 
@@ -86,7 +98,7 @@ function recentMenu(ctx: MenuContext): Item[] {
     ...ctx.recents.map((path, i): Item => {
       const twin = names.filter(n => n === names[i]).length > 1
       const label = twin ? `${names[i]} — ${basename(path.slice(0, -names[i]!.length - 1))}` : names[i]!
-      return { label: ctx.platform === 'darwin' ? label : label.replace(/&/g, '&&'), click: () => ctx.openRecent(path) }
+      return { label: ctx.platform === 'darwin' ? label : label.replace(/&/g, '&&'), click: (_mi, _win, e) => ctx.openRecent(path, !!(e?.metaKey || e?.ctrlKey)) }
     }),
     sep, { label: 'Clear Menu', click: () => ctx.clearRecents() },
   ]

@@ -1,11 +1,11 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { COMMANDS } from '../../../src/core/commands'
-import { accelerators, buildMenu, type MenuContext } from '../../../src/main/menu'
+import { NO_STATE, accelerators, buildMenu, type MenuContext } from '../../../src/main/menu'
 
 type Item = MenuItemConstructorOptions
 const make = (over: Partial<MenuContext> = {}) => {
-  const ctx: MenuContext = { platform: 'darwin', dev: false, recents: [], state: { checked: {}, element: null }, command: vi.fn(), openRecent: vi.fn(), clearRecents: vi.fn(), ...over }
+  const ctx: MenuContext = { platform: 'darwin', dev: false, recents: [], state: NO_STATE, windows: [], showWindow: vi.fn(), command: vi.fn(), openRecent: vi.fn(), clearRecents: vi.fn(), ...over }
   return { ctx, menu: buildMenu(ctx) }
 }
 const flat = (items: Item[]): Item[] => items.flatMap(i => [i, ...(Array.isArray(i.submenu) ? flat(i.submenu) : [])])
@@ -47,7 +47,7 @@ it('orders menus and places platform items', () => {
 })
 
 it('shows marks and leaves toggling to the renderer', () => {
-  const { ctx, menu } = make({ state: { checked: { 'view.focus': true }, element: 'action' } })
+  const { ctx, menu } = make({ state: { ...NO_STATE, checked: { 'view.focus': true }, element: 'action' } })
   const get = (id: string) => flat(menu).find(i => i.id === id)!
   expect(get('view.focus').checked).toBe(true)
   expect(get('el.action').checked).toBe(true)
@@ -63,5 +63,18 @@ it('lists recent files and tells twins apart', () => {
   const items = flat(menu).find(i => i.id === 'recent')!.submenu as Item[]
   expect(items.map(i => i.label)).toEqual(['s.fdx — one', 's.fdx — two', 'z.goldenrod', undefined, 'Clear Menu'])
   items[0]!.click!({} as never, undefined, {} as never)
-  expect(ctx.openRecent).toHaveBeenCalledWith('/a/one/s.fdx')
+  expect(ctx.openRecent).toHaveBeenLastCalledWith('/a/one/s.fdx', false)
+  items[0]!.click!({} as never, undefined, { ctrlKey: true } as never)
+  expect(ctx.openRecent).toHaveBeenLastCalledWith('/a/one/s.fdx', true)
+})
+
+it('lists open scripts, marks the one in front and names the file to export back to', () => {
+  const windows = [{ id: 4, label: 'Salt & Iron', current: false }, { id: 7, label: 'Home Screen', current: true }]
+  const { ctx, menu } = make({ platform: 'win32', windows, state: { ...NO_STATE, disabled: [], labels: { 'file.exportBack': 'Export Back to Salt & Iron.fdx' } } })
+  const items = sub(menu, 'Window').slice(-2)
+  expect(items.map(i => [i.id, i.label, i.checked])).toEqual([['window:4', 'Salt && Iron', false], ['window:7', 'Home Screen', true]])
+  items[0]!.click!({} as never, undefined, {} as never)
+  expect(ctx.showWindow).toHaveBeenCalledWith(4)
+  expect(sub(menu, 'File').find(i => i.id === 'file.exportBack')).toMatchObject({ label: 'Export Back to Salt && Iron.fdx', enabled: true })
+  expect(sub(make().menu, 'File').find(i => i.id === 'file.exportBack')).toMatchObject({ enabled: false })
 })

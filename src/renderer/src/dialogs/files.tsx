@@ -6,7 +6,7 @@ import { EXPORTS, type ExportFormat } from '@core/formats/index'
 import { revisedPages } from '@core/revisions'
 import { useApp } from '../state/store'
 import { useDerived, wordsIn } from '../state/derived'
-import { exportPdf, exportScript, fromTemplate, printScript, start, type PdfChoices } from '../files'
+import { exportPdf, exportScript, fromTemplate, parseFile, printScript, start, type PdfChoices } from '../files'
 import { Button, Check, CommitInput, Empty, Field, IconButton, Input, NumberInput, plural, Search, Segmented, Select } from '../ui/common'
 import { ago, Sheet } from '../ui/Home'
 import { closeDialog, Dialog } from './Dialog'
@@ -120,7 +120,8 @@ export function HistoryDialog() {
   }
   const openBackup = async (b: BackupItem) => {
     try {
-      const old = normalizeDocument(JSON.parse(await window.goldenrod.readBackup(doc.id, b.file)))
+      const text = await window.goldenrod.readBackup(doc.id, b.file)
+      const old = isFdx(b) ? (await parseFile({ name: `${doc.title}.fdx`, ext: 'fdx', bytes: new TextEncoder().encode(text) })).doc : normalizeDocument(JSON.parse(text))
       closeDialog()
       await start(() => ({ ...old, id: uid('d'), title: `${old.title} (${new Date(b.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` }), true)
     } catch (e) { toast(`This backup could not be opened. ${(e as Error).message}`, 'error') }
@@ -135,8 +136,9 @@ export function HistoryDialog() {
     </section>
     <section className="g-sect"><h3>Automatic backups</h3>
       {backups && !backups.length && <p className="g-muted">{useApp.getState().path ? 'The next save adds the first one.' : 'Save the script to start keeping backups.'}</p>}
-      {!!backups?.length && <ul className="g-list">{backups.map(b => <li key={b.file}><span className="g-grow">{new Date(b.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span><span className="g-hint">{Math.max(1, Math.round(b.size / 1024)).toLocaleString()} KB</span><Button s="sm" onClick={() => void openBackup(b)}>Open as copy</Button></li>)}</ul>}
+      {!!backups?.length && <ul className="g-list">{backups.map(b => <li key={b.file}><span className="g-grow">{new Date(b.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span><span className="g-hint">{isFdx(b) && '.fdx before it was replaced, '}{Math.max(1, Math.round(b.size / 1024)).toLocaleString()} KB</span><Button s="sm" onClick={() => void openBackup(b)}>Open as copy</Button></li>)}</ul>}
     </section>
   </Dialog>
 }
+const isFdx = (b: BackupItem) => /\.fdx$/i.test(b.file)
 const sameWords = (s: Snapshot) => ({ elements: s.elements }) as ScriptDocument

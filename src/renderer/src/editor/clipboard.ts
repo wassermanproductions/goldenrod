@@ -210,6 +210,22 @@ export function pasteElements(env: EditorEnv, state: EditorState, els: ScriptEle
   }
   return insertLines(state, elementsToNodes(els))
 }
+/** Notes, tags and revision colors belong to one script. Text from another window leaves behind the ones this script does not have. */
+export function adopt(slice: Slice, doc: ScriptDocument): Slice {
+  const has = { note: new Set<unknown>(doc.notes.map(n => n.id)), tag: new Set<unknown>(doc.tags.map(t => t.id)), rev: new Set<unknown>(doc.revisions.sets.map(s => s.id)) }
+  const walk = (f: Fragment): Fragment => {
+    const out: Node[] = []
+    f.forEach(n => {
+      if (n.isText) out.push(n.mark(n.marks.filter(m => !(m.type.name in has) || has[m.type.name as keyof typeof has].has(m.attrs.id))))
+      else {
+        const next = n.type === N.line && n.attrs.revDeleted && !has.rev.has(n.attrs.revDeleted) ? { ...n.attrs, revDeleted: 0 } : n.attrs
+        out.push(n.type.create(next, walk(n.content), n.marks))
+      }
+    })
+    return Fragment.fromArray(out)
+  }
+  return new Slice(walk(slice.content), slice.openStart, slice.openEnd)
+}
 /** Tracked text pastes as clean new text: deletions stay behind and insertions lose their attribution. */
 export function cleanMarks(slice: Slice): Slice {
   const walk = (f: Fragment): Fragment => {

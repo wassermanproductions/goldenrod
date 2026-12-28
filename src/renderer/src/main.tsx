@@ -10,6 +10,7 @@ async function boot() {
   const prefs = { ...DEFAULT_PREFS, ...saved }
   useApp.setState({ prefs })
   applyTheme(prefs)
+  await (await import('./files')).openFirst()
   if (browser || import.meta.env.DEV || new URLSearchParams(location.search).has('test')) (window as unknown as { __app: unknown }).__app = useApp
   createRoot(document.getElementById('root')!).render(<App browser={browser} />)
 }

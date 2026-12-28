@@ -13,7 +13,7 @@ import { closeHistory } from 'prosemirror-history'
 import { here, ownStep } from './lines'
 import * as edit from './edit'
 import { expandMacro, typeText } from './input'
-import { MIME, classify, cleanMarks, freshIds, htmlToLines, pasteElements, pasteSlice, plainText, readSlice, textToElements } from './clipboard'
+import { MIME, adopt, classify, cleanMarks, freshIds, htmlToLines, pasteElements, pasteSlice, plainText, readSlice, textToElements } from './clipboard'
 import { Popup, type PopupItem } from './popup'
 import { Sheets } from './sheets'
 import { COL, PX } from './metrics'
@@ -105,8 +105,14 @@ export class ScriptView {
         return false
       },
       handlePaste: (_v, e) => this.paste(e),
+      handleDrop: (v, e) => !v.dragging && this.dropIn(e),
       transformPasted: (slice: Slice, v) => (v.dragging?.move ? slice : freshIds(slice, v.state.doc)),
       clipboardTextSerializer: slice => plainText(ctl.env.doc(), slice),
+    })
+    // Added after the editor's own listener, which clears the data first.
+    this.view.dom.addEventListener('dragstart', e => {
+      const { dragging } = this.view
+      if (dragging) e.dataTransfer?.setData(MIME, JSON.stringify(dragging.slice.toJSON()))
     })
     root.addEventListener('mousedown', this.desk)
     root.addEventListener('scroll', this.scrolled, { passive: true })
@@ -433,7 +439,7 @@ export class ScriptView {
     const plainOnly = (this.view as any).input?.shiftKey
     const own = !plainOnly && data.getData(MIME)
     const slice = own ? readSlice(own) : null
-    if (slice) { this.dispatch(ownStep(pasteSlice(this.ctl.state, cleanMarks(slice)).setMeta('paste', true).setMeta('uiEvent', 'paste'))); return true }
+    if (slice) { this.dispatch(ownStep(pasteSlice(this.ctl.state, adopt(cleanMarks(slice), this.ctl.env.doc())).setMeta('paste', true).setMeta('uiEvent', 'paste'))); return true }
     const text = data.getData('text/plain').replace(/[\u200b\u2060\ufeff]/g, ''), html = plainOnly ? '' : data.getData('text/html')
     const type = here(this.ctl.state)?.type ?? 'action'
     const put = (els: import('@core/model').ScriptElement[]) => {
@@ -448,6 +454,19 @@ export class ScriptView {
     }
     if (lines.length) { put(classify(lines, type)); return true }
     return !!data.files.length
+  }
+
+  /** Script text dragged in from another window or the other pane arrives whole, as a copy. */
+  private dropIn(e: DragEvent): boolean {
+    const own = e.dataTransfer?.getData(MIME), slice = own ? readSlice(own) : null
+    const at = slice && this.view.posAtCoords({ left: e.clientX, top: e.clientY })
+    if (!slice || !at) return false
+    const { state } = this.ctl
+    const there = state.apply(state.tr.setSelection(TextSelection.near(state.doc.resolve(at.pos))))
+    this.dispatch(ownStep(pasteSlice(there, adopt(cleanMarks(slice), this.ctl.env.doc())).setMeta('uiEvent', 'drop')))
+    e.preventDefault()
+    this.view.focus()
+    return true
   }
 
   /** For tests: rendered line count of each element. */

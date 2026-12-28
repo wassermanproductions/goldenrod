@@ -1,7 +1,7 @@
 /** Pure helpers for the shell. No Electron and no disk access, so they are unit-tested directly. */
 import { createHash } from 'node:crypto'
 import { extname, isAbsolute, resolve, sep } from 'node:path'
-import type { FileKind, UpdateInfo } from '@core/bridge'
+import type { DaySession, FileKind, UpdateInfo } from '@core/bridge'
 
 export const KIND_FILTERS: Record<FileKind, { name: string; extensions: string[] }> = {
   goldenrod: { name: 'Goldenrod Script', extensions: ['goldenrod'] },
@@ -130,6 +130,42 @@ export function fitBounds(saved: Partial<Rect> | null | undefined, areas: Rect[]
     y: place(visible ? saved!.y! : best.y + (best.height - height) / 2, best.y, best.height, height),
   }
 }
+
+/** Where the next window goes: one step down and right of the last, starting over at the top when it would leave the screen. */
+export function cascade(from: Rect, area: Rect, taken: Rect[] = [], step = 28): Rect {
+  const width = Math.min(from.width, Math.max(MIN_SIZE.width, area.width)), height = Math.min(from.height, Math.max(MIN_SIZE.height, area.height))
+  const roomX = Math.max(0, area.width - width), roomY = Math.max(0, area.height - height)
+  let x = from.x - area.x, y = from.y - area.y
+  const used = () => taken.some(t => Math.abs(t.x - area.x - x) < step / 2 && Math.abs(t.y - area.y - y) < step / 2)
+  for (let i = 0; i < 50; i++) {
+    x += step; y += step
+    // Each edge starts over by itself, so a window as tall as the screen still moves sideways.
+    if (x > roomX) x = roomX < step ? 0 : x % step
+    if (y > roomY) y = roomY < step ? 0 : y % step
+    if (!used()) break
+  }
+  return { x: Math.round(area.x + x), y: Math.round(area.y + y), width: Math.round(width), height: Math.round(height) }
+}
+
+/** Names for the Window menu. Scripts that share a title are told apart by file, then by number. */
+export function windowLabels(list: { title: string; file: string | null }[]): string[] {
+  const twins = (names: string[], i: number) => names.filter(n => n === names[i]).length > 1
+  const titles = list.map(w => w.title)
+  const named = list.map((w, i) => (twins(titles, i) && w.file ? `${w.title} (${w.file})` : w.title))
+  return named.map((n, i) => { const nth = named.slice(0, i).filter(x => x === n).length; return nth ? `${n} (${nth + 1})` : n })
+}
+
+/** Add one stretch of writing to the day-by-day history, trusting nothing about what was stored. */
+export function addToHistory(stored: unknown, add: DaySession): DaySession[] {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  const list = (Array.isArray(stored) ? stored : []).filter((d): d is DaySession => typeof d === 'object' && d !== null && typeof (d as DaySession).date === 'string')
+  const had = list.find(d => d.date === add.date)
+  const sum = (k: 'words' | 'pages' | 'minutes') => Math.max(0, n(had?.[k]) + n(add[k]))
+  return [...list.filter(d => d !== had), { date: add.date, words: sum('words'), pages: sum('pages'), minutes: sum('minutes') }].slice(-400)
+}
+
+/** The id at the top of a saved script, without reading the rest. */
+export const scriptId = (head: string): string | null => /^\uFEFF?\s*\{\s*(?:"schema"\s*:\s*\d+\s*,\s*)?"id"\s*:\s*"([^"\\]{1,512})"/.exec(head)?.[1] ?? null
 
 /** The spelling dictionaries that best match the system languages. */
 export function spellLanguages(preferred: string[], available: string[]): string[] {

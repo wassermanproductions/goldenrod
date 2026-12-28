@@ -352,7 +352,12 @@ button.g-chip:hover { background: var(--hover); color: var(--ink) }
 .g-tpl b { font-weight: 600; font-size: 12.5px; line-height: 1.3 }
 .g-home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start }
 .g-recent { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; padding: 9px 10px; border-radius: 8px }
-.g-recent:hover { background: var(--panel) }
+.g-recent-row { position: relative }
+/* The button takes the place of the date, and only while the row is in use. */
+.g-recent-row > .g-recent + button { position: absolute; right: 8px; top: 50%; translate: 0 -50%; opacity: 0 }
+.g-recent-row:is(:hover, :focus-within) > .g-recent + button { opacity: 1 }
+.g-recent-row:is(:hover, :focus-within) > .g-recent:not([aria-disabled]) > small:nth-of-type(1) { visibility: hidden }
+.g-recent-row:hover .g-recent { background: var(--panel) }
 .g-recent svg { color: var(--muted) }
 .g-recent small { font-size: 12px; color: var(--muted) }
 .g-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 74px; align-items: end }

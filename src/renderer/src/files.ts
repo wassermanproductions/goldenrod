@@ -1,5 +1,5 @@
 /** Opening, saving, importing, exporting and recovering scripts. */
-import type { FileKind, OpenedFile, RecoveryItem } from '@core/bridge'
+import type { FileKind, OpenedFile, LinkedFile, RecoveryItem, SharedChange } from '@core/bridge'
 import type { ScriptDocument } from '@core/model'
 import { normalizeDocument, uid } from '@core/model'
 import { EXPORTS, exportFile, importFile, setPdfWorker, type ExportFormat } from '@core/formats/index'
@@ -8,7 +8,7 @@ import { renderPrintHtml, type PrintFonts, type PrintOptions } from '@core/print
 import { layoutScript } from '@core/layout'
 import { revisedPages } from '@core/revisions'
 import { templateById } from '@core/templates'
-import { freshDocument, useApp } from './state/store'
+import { WINDOW_PREFS, freshDocument, useApp, type Prefs } from './state/store'
 import { pushActivity, rootOf } from './state/session'
 import { withEditor } from './state/actions'
 
@@ -53,8 +53,9 @@ async function saveNow({ as, auto }: { as?: boolean; auto?: boolean }): Promise<
     // A copy gets its own identity, so the two files never share backups.
     if (copy || title !== doc.title) {
       doc = { ...doc, title, ...(copy ? { id: uid('d') } : {}) }
-      useApp.setState({ doc, dirty: true })
       if (copy) void bridge().recoveryClear(id)
+      useApp.setState({ doc, dirty: true })
+      if (copy && start.linked) void bridge().linkFile(doc.id, { copyOf: id }).then(l => setLinked(doc.id, l), () => undefined)
     }
   }
   useApp.setState({ saving: true })
@@ -97,49 +98,80 @@ function snapshotRecovery() {
   const { doc, dirty, path } = app()
   if (doc && dirty) void bridge().recoverySave({ id: doc.id, title: doc.title, path, json: JSON.stringify(doc) }).catch(e => console.error('Recovery copy failed', e))
 }
-export async function recover(item: RecoveryItem) {
-  try {
-    const doc = normalizeDocument(JSON.parse(item.json))
-    if (!(await guardUnsaved())) return
-    app().load(doc, item.path, { dirty: true })
-    app().toast('Recovered. Save the script to keep it.', 'success', { label: 'Save', run: () => void save() })
-  } catch (e) { app().toast(`This copy could not be opened. ${message(e)}`, 'error') }
+/** Bring back unsaved scripts: the first in this window, every other one in a window of its own. */
+export async function recover(...items: RecoveryItem[]) {
+  for (const [i, { id }] of items.entries()) {
+    try {
+      if (i || !isFree()) { await bridge().recoveryWindow(id); continue }
+      const item = await bridge().recoveryClaim(id)
+      if (item) putRecovered(item.json, item.path)
+    } catch (e) { app().toast(`This copy could not be opened. ${message(e)}`, 'error') }
+  }
+}
+function putRecovered(json: string, path: string | null) {
+  put(normalizeDocument(JSON.parse(json)), path, { dirty: true })
+  app().toast('Recovered. Save the script to keep it.', 'success', { label: 'Save', run: () => void save() })
 }
 
 // --------------------------------------------------------------- closing
 
 let asking: Promise<boolean> | null = null
-/** True when it is safe to replace or close the current script. */
-export function guardUnsaved(): Promise<boolean> {
-  return asking ??= ask().finally(() => { asking = null })
+/** The script as it was when the writer chose not to save it. */
+let letGo: ScriptDocument | null = null
+/** True when it is safe to replace or close the current script. While closing, nothing is thrown away until the window is really gone. */
+export function guardUnsaved(closing = false, again = false): Promise<boolean> {
+  return asking ??= ask(closing, again).finally(() => { asking = null })
 }
-async function ask(): Promise<boolean> {
+async function ask(closing: boolean, again: boolean): Promise<boolean> {
   await chain
   app().editor?.flush()
   const { doc, dirty } = app()
-  if (!doc || !dirty) return true
+  if (!doc || !dirty || (again && rootOf(doc) === letGo)) return true
+  letGo = null
   const n = await bridge().confirm({
     message: `Save changes to “${doc.title}”?`, detail: 'Your changes will be lost if you don’t save them.',
     buttons: ['Save', 'Don’t Save', 'Cancel'], cancelId: 2,
   })
   if (n === 0) return (await save()) && !app().dirty
   if (n !== 1) return false
-  forgetRecovery(doc.id)
+  if (closing) letGo = rootOf(app().doc)
+  else forgetRecovery(doc.id)
   return true
 }
-export async function closeScript() {
-  if (!app().doc) return window.close()
+/** Closing a script closes its window. The last one goes back to the Home screen instead, and so does `home`. */
+export async function closeScript(home = false) {
+  if (!app().doc || (!home && (await bridge().windows()).length > 1)) return window.close()
   if (!(await guardUnsaved())) return
   const id = app().doc?.id
-  app().closeDoc()
   if (id) forgetRecovery(id)
+  app().closeDoc()
 }
 
 // --------------------------------------------------------------- opening
 
-function put(doc: ScriptDocument, path: string | null, opts?: { dirty?: boolean; from?: string }) {
-  app().load(doc, path, { dirty: opts?.dirty })
-  useApp.setState({ importedFrom: opts?.from ?? null })
+interface Script { doc: ScriptDocument; path: string | null; dirty: boolean; from?: string | null; /** The .fdx it was read from. */ source?: string | null }
+/** Nothing here would be lost or hidden by opening a script: the Home screen, or one nobody has touched. */
+export function isFree(): boolean {
+  app().editor?.flush()
+  const { doc, path, dirty } = app()
+  return !doc || (!path && !dirty)
+}
+/** Use this window when it is free. A script that is open always keeps its window. */
+async function place(s: Script, alone = false) {
+  if (alone || !isFree()) {
+    const { doc, path, dirty, from = null, source = null } = s
+    if (await bridge().newWindow({ json: JSON.stringify(doc), docId: doc.id, path, dirty, from, source })) return
+    if (!(await guardUnsaved())) return
+  }
+  put(s.doc, s.path, s)
+}
+function setLinked(docId: string, linked: LinkedFile | null) { if (app().doc?.id === docId) useApp.setState({ linked }) }
+function put(doc: ScriptDocument, path: string | null, opts: Omit<Script, 'doc' | 'path'>) {
+  const { from, source } = opts
+  app().load(doc, path, { dirty: opts.dirty })
+  useApp.setState({ importedFrom: from ?? null })
+  void (source ? bridge().linkFile(doc.id, { path: source }) : bridge().linkedFile(doc.id)).then(l => setLinked(doc.id, l), () => undefined)
+  if (from) app().toast(`Imported ${from}. Saving makes a Goldenrod script and leaves the original as it is.${/\.fdx$/i.test(from) ? ' To update the original, use Export Back in the File menu.' : ''}`, 'success')
   lastBackup = 0
   // Start on the script itself. A title page stays above, one scroll away.
   const first = doc.elements[0]?.id
@@ -158,27 +190,42 @@ export async function parseFile(f: Pick<OpenedFile, 'name' | 'ext' | 'bytes'>): 
   }
   return { doc: await importFile(f.name, f.bytes), native: false }
 }
-export async function loadOpened(f: OpenedFile) {
+export async function loadOpened(f: OpenedFile, alone = false) {
   let parsed: Awaited<ReturnType<typeof parseFile>>
   try { parsed = await parseFile(f) } catch (e) { return app().toast(`“${f.name}” could not be opened. ${message(e)}`, 'error') }
-  if (!(await guardUnsaved())) return
   const { doc, native } = parsed
-  if (native) return put(doc, f.path || null, { dirty: !f.path })
-  put({ ...doc, title: /^untitled/i.test(doc.title) || !doc.title ? stem(f.name) : doc.title }, null, { dirty: true, from: f.name })
-  app().toast(`Imported ${f.name}. Saving makes a Goldenrod script and leaves the original as it is.`, 'success')
+  try {
+    if (native) return await place({ doc, path: f.path || null, dirty: !f.path }, alone)
+    const title = /^untitled/i.test(doc.title) || !doc.title ? stem(f.name) : doc.title
+    await place({ doc: { ...doc, title }, path: null, dirty: true, from: f.name, source: /^\.?fdx$/i.test(f.ext) && f.path ? f.path : null }, alone)
+  } catch (e) { app().toast(message(e), 'error') }
 }
-export async function openPath(path: string) {
-  let f: OpenedFile
-  try { f = await bridge().readPath(path) } catch (e) { return app().toast(message(e), 'error') }
-  await loadOpened(f)
+/** A file is only ever open once. True when a window has it, which is then in front. */
+async function alreadyOpen(path: string): Promise<boolean> {
+  const where = await bridge().showIfOpen(path)
+  if (where === 'here') app().toast(`“${baseName(path)}” is already open in this window.`)
+  return !!where
+}
+export async function openPath(path: string, alone = false) {
+  try { if (!(await alreadyOpen(path))) await loadOpened(await bridge().readPath(path), alone) } catch (e) { app().toast(message(e), 'error') }
 }
 export async function openDialog(kinds: FileKind[] = ['goldenrod', ...IMPORT_KINDS]) {
-  try { const f = await bridge().open(kinds); if (f) await loadOpened(f) } catch (e) { app().toast(message(e), 'error') }
+  try { const f = await bridge().open(kinds); if (f && !(f.path && await alreadyOpen(f.path))) await loadOpened(f) } catch (e) { app().toast(message(e), 'error') }
 }
 /** Start a script that has no file yet. */
 export async function start(make: () => ScriptDocument, dirty = false) {
-  if (!(await guardUnsaved())) return
-  try { put(make(), null, { dirty }) } catch (e) { app().toast(`The script could not be created. ${message(e)}`, 'error') }
+  try { await place({ doc: make(), path: null, dirty }) } catch (e) { app().toast(`The script could not be created. ${message(e)}`, 'error') }
+}
+/** Load what this window was opened for, before anything is drawn. */
+export async function openFirst() {
+  const f = await bridge().first()
+  if (!f) return
+  try {
+    if (!f.json) await openPath(f.path!)
+    else if (f.recovered) putRecovered(f.json, f.path)
+    else put(normalizeDocument(JSON.parse(f.json)), f.path, f)
+  } catch (e) { app().toast(`The script could not be opened. ${message(e)}`, 'error') }
+  if (f.waiting) app().toast('Unsaved work from last time is waiting.', 'info', { label: 'Show', run: () => void bridge().newWindow() })
 }
 /** A template with the writer's name and preferred paper filled in. */
 export function fromTemplate(id: string): ScriptDocument {
@@ -250,8 +297,40 @@ export async function printScript(choices: PdfChoices) {
   try { await bridge().print(await printHtml(choices, doc), { width: doc.page.width, height: doc.page.height, outline: false }) } catch (e) { app().toast(`Printing failed. ${message(e)}`, 'error') }
 }
 
+/** What this script has that its .fdx cannot hold, said before the file is replaced. */
+export function leftOutOfFdx(doc: ScriptDocument, saved: boolean): string {
+  const goals = doc.goals.dailyPages || doc.goals.dailyWords || doc.goals.dailyMinutes || doc.goals.deadline
+  const has = [
+    doc.snapshots.length && 'snapshots', (goals || doc.sessions.length) && 'writing goals and history',
+    doc.beats.some(b => b.image) && 'pictures on the Beat Board', (doc.flowLines.length || doc.beats.some(b => b.sceneId)) && 'lines and scene links on the Beat Board',
+    doc.characters.some(c => c.age || c.gender || c.role || c.want || c.need || c.notes || c.voice) && 'character profiles',
+  ].filter((x): x is string => !!x)
+  const tracked = doc.elements.some(e => e.runs.some(r => r.change))
+  return [
+    has.length ? `An .fdx file does not hold everything. Left out of this one: ${has.join(', ')}. ${saved ? 'They stay in your Goldenrod script.' : 'Save a Goldenrod script to keep them.'}`
+      : 'An .fdx file does not hold snapshots, writing goals, character profiles or pictures on the Beat Board. This script has none of those.',
+    ...(tracked ? ['Tracked changes go in as if accepted: added text is included and deleted text is left out.'] : []),
+  ].join(' ')
+}
+/** Replace the .fdx this script came from. The shell asks, checks for someone else's changes and keeps a backup. */
+export async function exportBack() {
+  app().editor?.flush()
+  const { doc, linked, path } = app()
+  if (!doc || !linked) return
+  try {
+    const done = await bridge().exportBack(doc.id, exportFile(doc, 'fdx') as string, leftOutOfFdx(doc, !!path))
+    if (done === 'written') app().toast(`Updated ${linked.name}. The version before is in Snapshots & Backups.`, 'success', { label: 'Show file', run: () => void bridge().revealPath(linked.path).catch(e => app().toast(message(e), 'error')) })
+  } catch (e) { app().toast(message(e), 'error') }
+}
+
 // ---------------------------------------------------------------- wiring
 
+/** Another window changed something they share. How a window is laid out stays its own. */
+function takeShared({ prefs }: SharedChange) {
+  if (!prefs) return
+  const ours = Object.fromEntries(Object.entries(prefs).filter(([k]) => !WINDOW_PREFS.has(k as keyof Prefs)))
+  useApp.setState(s => ({ prefs: { ...s.prefs, ...ours } }))
+}
 export function startFiles(): () => void {
   const offs: (() => void)[] = []
   let autosaveAt = 0
@@ -260,10 +339,12 @@ export function startFiles(): () => void {
       if (!recoveryTimer) recoveryTimer = window.setTimeout(snapshotRecovery, 5000)
       if (!p.dirty) autosaveAt = Date.now()
     }
-    if (s.doc?.title !== p.doc?.title || s.dirty !== p.dirty || s.path !== p.path || !!s.doc !== !!p.doc) tellWindow()
+    if (s.doc?.title !== p.doc?.title || s.dirty !== p.dirty || s.path !== p.path || s.doc?.id !== p.doc?.id) tellWindow()
   }))
-  const tellWindow = () => { const s = app(); bridge().setWindow({ title: s.doc ? s.doc.title : 'Goldenrod', dirty: !!s.doc && s.dirty, path: s.path }) }
+  const tellWindow = () => { const s = app(); bridge().setWindow({ title: s.doc ? s.doc.title : 'Goldenrod', dirty: !!s.doc && s.dirty, path: s.path, docId: s.doc?.id ?? null, fresh: !s.doc || (!s.path && !s.dirty) }) }
   tellWindow()
+  // A script handed over by another window may arrive unsaved.
+  if (app().doc && app().dirty) recoveryTimer = window.setTimeout(snapshotRecovery, 1000)
   const timer = setInterval(() => {
     const s = app(), every = s.prefs.autosaveSeconds
     if (!s.doc || !s.path || !s.dirty || s.saving || !every || Date.now() - autosaveAt < every * 1000) return
@@ -271,21 +352,23 @@ export function startFiles(): () => void {
     void save({ auto: true })
   }, 1000)
   offs.push(() => clearInterval(timer))
-  offs.push(bridge().onOpenPath(path => void openPath(path)))
-  offs.push(bridge().onCloseRequest(() => {
-    guardUnsaved().then(ok => { if (ok) pushActivity(); bridge().allowClose(ok) }, () => bridge().allowClose(false))
+  offs.push(bridge().onOpenPath(path => void openPath(path).finally(tellWindow)))
+  offs.push(bridge().onShared(takeShared))
+  offs.push(bridge().onCloseRequest(again => {
+    guardUnsaved(true, again).then(ok => { if (ok) pushActivity(); bridge().allowClose(ok) }, () => bridge().allowClose(false))
   }))
   const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files') && !e.dataTransfer.items[0]?.type.startsWith('image/')
   const over = (e: DragEvent) => { if (!e.dataTransfer?.types.includes('Files')) return; if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = files(e) ? 'copy' : 'none' } document.documentElement.toggleAttribute('data-dropping', files(e)) }
   const leave = (e: DragEvent) => { if (!e.relatedTarget) document.documentElement.removeAttribute('data-dropping') }
   const drop = async (e: DragEvent) => {
     document.documentElement.removeAttribute('data-dropping')
-    const f = e.dataTransfer?.files[0]
+    const [f, ...more] = e.dataTransfer?.files ?? []
     if (!f || e.defaultPrevented) return
     e.preventDefault()
     if (f.type.startsWith('image/')) return
-    const path = bridge().pathForFile(f)
-    if (path) return openPath(path)
+    const paths = [f, ...more].slice(0, 20).map(x => bridge().pathForFile(x)).filter(Boolean)
+    for (const p of paths) await openPath(p)
+    if (paths.length) return
     await loadOpened({ path: '', name: f.name, ext: f.name.split('.').pop() ?? '', bytes: new Uint8Array(await f.arrayBuffer()) })
   }
   addEventListener('dragover', over); addEventListener('dragleave', leave); addEventListener('drop', drop)
