@@ -1,8 +1,9 @@
 /** A writer's day in the real app: typing, pasting, restructuring, revising and losing power. */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 let dir: string, app: ElectronApplication | null = null, page: Page
@@ -20,10 +21,7 @@ async function launch() {
 async function kill() {
   const p = app?.process()
   app = null
-  if (!p || p.exitCode !== null || p.signalCode !== null) return
-  const ended = new Promise(r => p.once('exit', r))
-  p.kill('SIGKILL')
-  await ended
+  if (p) await endApp(p)
 }
 const menu = (id: string) => app!.evaluate(({ Menu }, id) => { Menu.getApplicationMenu()!.getMenuItemById(id)!.click() }, id)
 const env = (key: string, value: string) => app!.evaluate((_e, [k, v]) => { process.env[k!] = v }, [key, value])
@@ -55,7 +53,7 @@ const DRAFT = ['scene:INT. LAMP ROOM - NIGHT', 'action:The keeper counts the sec
   'scene:EXT. ROCK STAIR - DAWN', 'action:Forty wet steps. Someone has swept them.', 'scene:INT. BOAT SHED - DAY', 'action:The dinghy is dry. Its oars are not.']
 
 test.beforeEach(async () => { errors.length = 0; dir = mkdtempSync(join(tmpdir(), 'goldenrod-writer-')); await launch() })
-test.afterEach(async () => { await kill(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); expect(errors).toEqual([]) })
+test.afterEach(async () => { await kill(); removeDir(dir); expect(errors).toEqual([]) })
 
 test('a script typed from nothing with the keyboard alone, undone and redone in full', async () => {
   await blank(); await write(PIERS)

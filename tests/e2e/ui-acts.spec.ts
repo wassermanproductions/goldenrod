@@ -1,8 +1,9 @@
 /** Scene changes from the navigator on a script with acts. An act heading is never part of the scene above it. */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 const line = (id: string, type: string, text: string, scene?: object) => ({ id, type, runs: [{ text }], ...(scene ? { scene } : {}) })
@@ -52,8 +53,8 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
   const p = app!.process()
   app = null
-  if (p.exitCode === null && p.signalCode === null) { const ended = new Promise(r => p.once('exit', r)); p.kill('SIGKILL'); await ended }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  await endApp(p)
+  removeDir(dir)
 })
 
 test('deleting the last scene of an act leaves the next act heading', async () => {

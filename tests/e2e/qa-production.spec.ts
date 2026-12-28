@@ -1,8 +1,9 @@
 /** A locked script on its way to set: revision sets, page ranges, a new draft from outside, tracked changes and renames. */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 let dir: string, app: ElectronApplication, page: Page
@@ -57,8 +58,8 @@ test.beforeEach(async () => {
 })
 test.afterEach(async () => {
   const p = app.process()
-  if (p.exitCode === null && p.signalCode === null) { const ended = new Promise(r => p.once('exit', r)); p.kill('SIGKILL'); await ended }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  await endApp(p)
+  removeDir(dir)
 })
 
 test('a new draft comes in as a revision without unlocking anything', async () => {

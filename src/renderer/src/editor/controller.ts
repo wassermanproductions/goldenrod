@@ -185,7 +185,7 @@ export class Controller {
     const { left, right } = doc.styles.action
     const { enabled, left: l, right: r } = doc.numbering
     const inches = right - left + (enabled && l ? 0.85 : 0.3) + (enabled && r ? 0.85 : 0.3)
-    return Math.min(want, Math.max(0.6, room / (inches * PX)))
+    return Math.min(want, Math.max(0.5, room / (inches * PX)))
   }
   /** A pane changed width. */
   private resized = new ResizeObserver(() => {

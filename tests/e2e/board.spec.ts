@@ -4,10 +4,11 @@
  * when GOLDENROD_BOARD_URL is set.
  */
 import { _electron, chromium, expect, test, type Browser, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { el, newDocument, type ScriptDocument } from '../../src/core/model'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 const url = process.env.GOLDENROD_BOARD_URL
@@ -72,8 +73,8 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => {
   await browser?.close()
-  if (app) { const p = app.process(); const gone = new Promise(r => p.once('exit', r)); p.kill('SIGKILL'); await gone }
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  if (app) await endApp(app.process())
+  if (dir) removeDir(dir)
 })
 test.afterEach(() => { expect(errors.splice(0)).toEqual([]) })
 

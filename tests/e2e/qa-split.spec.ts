@@ -1,8 +1,9 @@
 /** Split view: the script fits its pane, and can sit beside itself. */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 let dir: string, app: ElectronApplication, page: Page
 const menu = (id: string) => app.evaluate(({ Menu }, id) => { Menu.getApplicationMenu()!.getMenuItemById(id)!.click() }, id)
@@ -18,8 +19,8 @@ test.beforeEach(async () => {
 })
 test.afterEach(async () => {
   const p = app.process()
-  if (p.exitCode === null && p.signalCode === null) { const ended = new Promise(r => p.once('exit', r)); p.kill('SIGKILL'); await ended }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  await endApp(p)
+  removeDir(dir)
 })
 /** How far each pane's action lines run outside the pane, in pixels. */
 const outside = () => page.evaluate(() => [...document.querySelectorAll('.gr-root')].map(root => {

@@ -1,9 +1,10 @@
 /** Layout, contrast, keyboard reach and platform wording, checked in the running app. */
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { COMMANDS, keysOn } from '../../src/core/commands'
+import { removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 let app: ElectronApplication, page: Page, dir: string
@@ -24,13 +25,14 @@ test.beforeEach(async () => {
   page.on('pageerror', e => errors.push(String(e)))
   await page.waitForLoadState('load')
   await page.goto(page.url().split('?')[0] + '?test')
+  await page.waitForSelector('.g-home')
   await command('help.sample')
   await page.locator('.ProseMirror').waitFor()
 })
 test.afterEach(async () => {
   await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined)
   await app.close().catch(() => undefined)
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  removeDir(dir)
   expect(errors).toEqual([])
 })
 

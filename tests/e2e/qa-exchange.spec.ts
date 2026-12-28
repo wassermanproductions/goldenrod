@@ -1,9 +1,10 @@
 /** Scripts from other software: open an older .fdr, send it on as .fdx, PDF, Word and Fountain, and open every one of those again. */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { oldScript } from '../fixtures/fdr'
+import { endApp, removeDir } from '../fixtures/electron'
 
 let dir: string, app: ElectronApplication, page: Page
 const menu = (id: string) => app.evaluate(({ Menu }, id) => { Menu.getApplicationMenu()!.getMenuItemById(id)!.click() }, id)
@@ -17,8 +18,8 @@ test.beforeEach(async () => {
 })
 test.afterEach(async () => {
   const p = app.process()
-  if (p.exitCode === null && p.signalCode === null) { const ended = new Promise(r => p.once('exit', r)); p.kill('SIGKILL'); await ended }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  await endApp(p)
+  removeDir(dir)
 })
 const script = () => page.locator('.gr-line').evaluateAll(l => l.map(e => [e.getAttribute('data-type'), (e.textContent ?? '').replace(/\u200b|\ufeff/g, '').trim().toUpperCase()]).filter(x => x[1]))
 

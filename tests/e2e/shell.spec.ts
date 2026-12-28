@@ -4,9 +4,10 @@
  * (`npm run build`, or `node scripts/build-shell.mjs`).
  */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Shell</title></head><body style="background:#15130f;color:#eee">
@@ -54,15 +55,8 @@ test.beforeEach(() => {
 test.afterEach(async () => {
   const a = app
   app = null
-  if (a) {
-    const p = a.process()
-    if (p.exitCode === null && p.signalCode === null) {
-      const ended = new Promise(r => p.once('exit', r))
-      p.kill('SIGKILL')
-      await ended
-    }
-  }
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  if (a) await endApp(a.process())
+  removeDir(dir)
 })
 
 test('launches an isolated page with the bridge and nothing else', async () => {
@@ -270,7 +264,11 @@ test('a page that does not listen, hangs or crashes never traps the window', asy
   await launch()
   await hook('GOLDENROD_CONFIRM', '1')
   gone = app!.waitForEvent('close')
-  await app!.evaluate(({ BrowserWindow }) => { setImmediate(() => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer()) })
+  await app!.evaluate(({ BrowserWindow }) => { 
+    const wc = BrowserWindow.getAllWindows()[0]!.webContents
+    // Linux may spend minutes writing a crash report first, so there the page ends the way it does when memory runs out.
+    setImmediate(() => { if (process.platform === 'linux') process.kill(wc.getOSProcessId(), 'SIGKILL'); else wc.forcefullyCrashRenderer() })
+  })
   await gone
   app = null
 })

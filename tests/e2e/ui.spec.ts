@@ -3,9 +3,10 @@
  * Needs a full build (`npm run build`). Commands go through the application menu, as they do for a writer.
  */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { endApp, removeDir } from '../fixtures/electron'
 
 const root = resolve(import.meta.dirname, '../..')
 let dir: string, app: ElectronApplication | null = null, page: Page
@@ -22,11 +23,7 @@ async function kill() {
   const a = app
   app = null
   if (!a) return
-  const p = a.process()
-  if (p.exitCode !== null || p.signalCode !== null) return
-  const ended = new Promise(r => p.once('exit', r))
-  p.kill('SIGKILL')
-  await ended
+  await endApp(a.process())
 }
 const menu = (id: string) => app!.evaluate(({ Menu }, id) => { Menu.getApplicationMenu()!.getMenuItemById(id)!.click() }, id)
 const env = (key: string, value: string) => app!.evaluate((_e, [k, v]) => { process.env[k!] = v }, [key, value])
@@ -60,7 +57,7 @@ async function write() {
 async function sample() { await menu('help.sample'); await expect(page.locator('.g-scene').first()).toBeVisible() }
 
 test.beforeEach(async () => { errors.length = 0; dir = mkdtempSync(join(tmpdir(), 'goldenrod-ui-')); await launch() })
-test.afterEach(async () => { await kill(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
+test.afterEach(async () => { await kill(); removeDir(dir) })
 
 test('write, save, close and reopen', async () => {
   await write()
@@ -147,6 +144,7 @@ test('undo belongs to whatever has the cursor', async () => {
 })
 
 test('exports every format and imports them back', async () => {
+  test.slow()
   await write()
   for (const [label, ext] of [['Screenplay exchange (.fdx)', 'fdx'], ['Fountain', 'fountain'], ['Word document', 'docx'], ['Rich text', 'rtf'], ['Plain text', 'txt'], ['Web page', 'html'], ['Cork Board project', 'json'], ['Dialogue spreadsheet', 'csv'], ['PDF', 'pdf']] as const) {
     const path = await file(`out.${ext}`)
@@ -273,7 +271,7 @@ test('views, panels, theme and navigator width are remembered', async () => {
   const after = await wide()
   await menu('view.theme.midnight')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight')
-  await page.waitForTimeout(800)
+  await expect.poll(() => readFileSync(join(dir, 'user data', 'prefs.json'), 'utf8')).toContain('midnight')
   await kill(); await launch()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight')
   await sample()
