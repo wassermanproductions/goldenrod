@@ -22,7 +22,7 @@ const styles = (patch: StylePatch): Record<ElementType, ElementStyle> => {
 const goals = (targetPages: number, dailyPages = 3): ScriptDocument['goals'] => ({ dailyPages, dailyWords: 0, dailyMinutes: 0, targetPages })
 const scene = (text = '', number = ''): ScriptElement => el('scene', text, { scene: number ? { number } : {} })
 const HEADING = 'INT. LOCATION - DAY'
-const fadeIn = () => el('transition', 'FADE IN:', { align: 'left' })
+const fadeIn = () => el('action', 'FADE IN:')
 
 /** Act label, one scene and a prompt per act, then the act's closing line. */
 function acts(list: [label: string, prompt: string, end?: string][]): ScriptElement[] {

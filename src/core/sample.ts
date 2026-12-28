@@ -51,7 +51,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
     for (const l of lines) put(l.startsWith('(') ? 'parenthetical' : 'dialogue', l, dual ? { dual } : {})
   }
 
-  put('transition', 'FADE IN:', { align: 'left' })
+  put('action', 'FADE IN:')
   scene('EXT. BRANNOCK SALT DEPOT - NIGHT', { color: '#5b8def', title: 'The plate', silent: [],
     summary: 'A salt depot at the foot of a closed pass. Everything that enters or leaves crosses one steel plate, and the plate gives it a number.' })
   a('[[overhead|From directly above]]: a steel plate, eighteen metres long, set flush in the ground. [[snow|Snow]] lands on it and does not melt.',

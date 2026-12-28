@@ -92,6 +92,45 @@ describe('beats and flow lines', () => {
   })
 })
 
+describe('flow line routes', () => {
+  const grid = Array.from({ length: 15 }, (_, i) => ({ x: (i % 5) * 249, y: Math.floor(i / 5) * 178, w: 221, h: 150 }))
+  const inside = (p: P.Point, r: P.Rect) => p.x > r.x + 2 && p.x < r.x + r.w - 2 && p.y > r.y + 2 && p.y < r.y + r.h - 2
+  it('never runs behind another card on a grid', () => {
+    for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) if (i !== j) {
+      const others = grid.filter((_, k) => k !== i && k !== j)
+      const { points } = P.routeLine(grid[i], grid[j], others, (i % 3 - 1) * 4)
+      points.forEach((p, k) => {
+        if (!k) return
+        for (let t = 0; t <= 1; t += 0.02) {
+          const at = { x: points[k - 1].x + (p.x - points[k - 1].x) * t, y: points[k - 1].y + (p.y - points[k - 1].y) * t }
+          expect(others.some(r => inside(at, r))).toBe(false)
+        }
+      })
+    }
+  })
+  it('wraps to the next row through the gutter and arrives from above', () => {
+    const r = P.routeLine(grid[4], grid[5], grid.filter((_, k) => k !== 4 && k !== 5))
+    expect(r.end).toEqual({ x: 110.5, y: 178 })
+    expect(r.angle).toBeCloseTo(Math.PI / 2)
+    expect(r.mid.y).toBe(164)
+  })
+  it('stays a straight run between neighbours', () => {
+    const r = P.routeLine(grid[0], grid[1], grid.slice(2))
+    expect(r.end).toEqual({ x: 249, y: 75 })
+    expect(r.angle).toBeCloseTo(0)
+  })
+})
+
+describe('cast chips', () => {
+  it('shows whole names, then a count', () => {
+    expect(P.fitNames([50, 40, 45, 40], 200, 4, 24)).toBe(4)
+    expect(P.fitNames([50, 40, 45, 40], 150, 4, 24)).toBe(2)
+    expect(P.fitNames([50, 40], 94, 4, 24)).toBe(2)
+    expect(P.fitNames([90], 40, 4, 24)).toBe(0)
+    expect(P.fitNames([], 40, 4, 24)).toBe(0)
+  })
+})
+
 describe('script geometry', () => {
   const { doc, layout } = script([['ACT ONE', 'act', 0], ['INT. A - DAY', 'scene', 0.1], ['x', 'action', 0.2], ['INT. B - DAY', 'scene', 1.5], ['ACT TWO', 'act', 2], ['INT. C - DAY', 'scene', 2.1], ['z', 'action', 2.5]])
   it('builds contiguous blocks', () => {

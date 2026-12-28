@@ -186,6 +186,83 @@ export function connector(a: Rect, b: Rect): { p1: Point; c1: Point; c2: Point; 
   return { p1, c1, c2, p2, mid }
 }
 
+export interface Route { d: string; end: Point; angle: number; mid: Point; points: Point[] }
+const GUTTER = 14
+const crosses = (p: Point, q: Point, r: Rect): boolean =>
+  Math.max(p.x, q.x) > r.x + 2 && Math.min(p.x, q.x) < r.x + r.w - 2 && Math.max(p.y, q.y) > r.y + 2 && Math.min(p.y, q.y) < r.y + r.h - 2
+const blocked = (pts: Point[], cards: Rect[]): boolean => cards.some(r => pts.some((p, i) => i > 0 && crosses(pts[i - 1], p, r)))
+const lengthOf = (pts: Point[]): number => pts.reduce((n, p, i) => (i ? n + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0)
+
+function polyline(raw: Point[]): Route {
+  const points = raw.filter((p, i) => !i || Math.abs(p.x - raw[i - 1].x) > 0.5 || Math.abs(p.y - raw[i - 1].y) > 0.5)
+  let d = `M${points[0].x} ${points[0].y}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, c, n] = [points[i - 1], points[i], points[i + 1]]
+    const inn = Math.hypot(c.x - p.x, c.y - p.y), out = Math.hypot(n.x - c.x, n.y - c.y), r = Math.min(10, inn / 2, out / 2)
+    d += `L${c.x - (c.x - p.x) / inn * r} ${c.y - (c.y - p.y) / inn * r}Q${c.x} ${c.y} ${c.x + (n.x - c.x) / out * r} ${c.y + (n.y - c.y) / out * r}`
+  }
+  const end = points[points.length - 1], before = points[points.length - 2]
+  d += `L${end.x} ${end.y}`
+  let left = lengthOf(points) / 2, mid = points[0]
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = Math.hypot(b.x - a.x, b.y - a.y)
+    if (left <= len) { mid = { x: a.x + (b.x - a.x) * left / (len || 1), y: a.y + (b.y - a.y) * left / (len || 1) }; break }
+    left -= len
+  }
+  return { d, end, angle: Math.atan2(end.y - before.y, end.x - before.x), mid, points }
+}
+
+/**
+ * Path of a flow line. A plain curve where nothing is in the way; otherwise it
+ * leaves through the gutter between rows, so it never runs behind other cards
+ * and never arrives beside an arrow that is leaving. `lane` keeps lines that
+ * share a gutter a few pixels apart.
+ */
+export function routeLine(a: Rect, b: Rect, cards: Rect[] = [], lane = 0): Route {
+  const c = connector(a, b)
+  const down = b.y - (a.y + a.h), up = a.y - (b.y + b.h), gap = Math.max(down, up)
+  const apart = a.x + a.w <= b.x || b.x + b.w <= a.x
+  const curve = (): Route => {
+    const points = Array.from({ length: 17 }, (_, i) => {
+      const t = i / 16, u = 1 - t
+      const at = (k: 'x' | 'y') => u * u * u * c.p1[k] + 3 * u * u * t * c.c1[k] + 3 * u * t * t * c.c2[k] + t * t * t * c.p2[k]
+      return { x: at('x'), y: at('y') }
+    })
+    return { d: `M${c.p1.x} ${c.p1.y}C${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.p2.x} ${c.p2.y}`, end: c.p2, angle: Math.atan2(c.p2.y - c.c2.y, c.p2.x - c.c2.x), mid: c.mid, points }
+  }
+  const plain = curve()
+  const nextRow = gap >= 8 && gap <= 60 && apart
+  if (!nextRow && !blocked(plain.points, cards)) return plain
+  const ax = a.x + a.w / 2 + lane, bx = b.x + b.w / 2 + lane, options: Point[][] = []
+  if (gap >= 8) {
+    const s = down > up ? 1 : -1
+    const from = s > 0 ? a.y + a.h : a.y, to = s > 0 ? b.y : b.y + b.h
+    const inset = Math.min(gap / 2, GUTTER), y1 = from + s * inset + lane, y2 = to - s * inset + lane
+    options.push([{ x: ax, y: from }, { x: ax, y: y1 }, { x: bx, y: y1 }, { x: bx, y: to }], [{ x: ax, y: from }, { x: ax, y: y2 }, { x: bx, y: y2 }, { x: bx, y: to }])
+    for (const x of [b.x - GUTTER, b.x + b.w + GUTTER, a.x - GUTTER, a.x + a.w + GUTTER])
+      options.push([{ x: ax, y: from }, { x: ax, y: y1 }, { x: x + lane, y: y1 }, { x: x + lane, y: y2 }, { x: bx, y: y2 }, { x: bx, y: to }])
+  } else {
+    const under = Math.max(a.y + a.h, b.y + b.h) + GUTTER + lane, over = Math.min(a.y, b.y) - GUTTER + lane
+    options.push([{ x: ax, y: a.y + a.h }, { x: ax, y: under }, { x: bx, y: under }, { x: bx, y: b.y + b.h }], [{ x: ax, y: a.y }, { x: ax, y: over }, { x: bx, y: over }, { x: bx, y: b.y }])
+  }
+  const clear = options.filter(o => !blocked(o, cards)).sort((x, y) => lengthOf(x) - lengthOf(y))[0]
+  // On a crowded, uneven board there may be no clean way round; the curve reads best then.
+  return clear ? polyline(clear) : plain
+}
+
+/** The first names that fit in `room` pixels, leaving space for a "+n" when some do not. */
+export function fitNames(widths: number[], room: number, gap: number, moreWidth: number): number {
+  let used = 0
+  for (let i = 0; i < widths.length; i++) {
+    used += widths[i] + (i ? gap : 0)
+    if (used + (i < widths.length - 1 ? gap + moreWidth : 0) > room) {
+      const rest = widths.slice(i + 1).reduce((n, w) => n + w + gap, used)
+      return rest <= room ? widths.length : i
+    }
+  }
+  return widths.length
+}
+
 // ---------------------------------------------------------- script geometry
 
 /** Where every element starts, in pages elapsed. */

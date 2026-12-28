@@ -1,0 +1,115 @@
+/* The page. Colours come from the app theme, with fallbacks so the editor can stand alone. */
+.gr-root {
+  --gr-desk: var(--desk, #15130f); --gr-page: var(--paper, #1f1d1a); --gr-ink: var(--paper-ink, #e9e2d3); --gr-edge: var(--paper-edge, #322d24);
+  --gr-muted: color-mix(in srgb, var(--gr-ink) 58%, var(--gr-page)); --gr-accent: var(--accent, #e0a526);
+  --gr-sel: var(--selection, color-mix(in srgb, var(--gr-accent) 34%, transparent)); --gr-rev-mix: 72%;
+  position: relative; height: 100%; width: 100%; overflow: auto; background: var(--gr-desk); color: var(--gr-ink); overscroll-behavior: contain;
+  scrollbar-gutter: stable; cursor: default;
+}
+.gr-root[data-theme='light'] { --gr-desk: var(--desk, #e4e1da); --gr-page: var(--paper, #fffefb); --gr-ink: var(--paper-ink, #1d1b17); --gr-edge: var(--paper-edge, #d3cec2); --gr-rev-mix: 100% }
+.gr-root[data-theme='midnight'] { --gr-desk: var(--desk, #05070c); --gr-page: var(--paper, #0c111b); --gr-ink: var(--paper-ink, #dfe6f3); --gr-edge: var(--paper-edge, #1b2333) }
+.gr-root[data-whitepaper='true'] { --gr-page: #fdfcf8; --gr-ink: #1d1b17; --gr-edge: transparent; --gr-rev-mix: 100% }
+
+.gr-zoom { margin: 28px auto 0; padding-bottom: 28px }
+.gr-root[data-typewriter='true'] .gr-zoom { padding-bottom: 60vh }
+.gr-canvas, .gr-title { font: 12pt/16px 'Courier Prime', 'Courier New', monospace; font-kerning: none; font-variant-ligatures: none; text-rendering: geometricPrecision; text-spacing-trim: space-all }
+.gr-canvas { position: relative; caret-color: var(--gr-accent) }
+.gr-sheets { position: absolute; inset: 0; pointer-events: none; user-select: none; white-space: pre; line-height: var(--lh) }
+.gr-sheet { position: absolute; left: 0; width: 100%; background: var(--gr-page); box-shadow: 0 0 0 1px var(--gr-edge), 0 10px 30px rgb(0 0 0 / .22); overflow: hidden }
+.gr-sheet > div { position: absolute }
+.gr-tint { inset: 0; background: color-mix(in srgb, var(--tint) 13%, var(--gr-page)) }
+.gr-root[data-theme='light'] .gr-tint, .gr-root[data-whitepaper='true'] .gr-tint { background: var(--tint) }
+.gr-head, .gr-foot, .gr-cont { color: var(--gr-muted) }
+.gr-star { position: absolute; color: color-mix(in srgb, var(--rev, currentColor) var(--gr-rev-mix), var(--gr-ink)); font-weight: 700 }
+.gr-water { inset: 0; display: grid; place-items: center; font: 700 90px/1 'Courier Prime', monospace; transform: rotate(-52deg); white-space: nowrap; color: var(--gr-ink) }
+
+.gr-title { display: block; position: relative; margin-bottom: 28px; color: inherit; cursor: pointer; padding: 0; border: 0; text-align: left; user-select: none }
+.gr-title[hidden] { display: none }
+.gr-title:focus-visible { outline: 2px solid var(--gr-accent); outline-offset: 3px }
+.gr-title > span { position: absolute; white-space: pre-line }
+.gr-title > span > span { display: block }
+.gr-t-main { top: 34%; left: 1.5in; right: 1in; text-align: center }
+.gr-t-main > span + span { margin-top: 24px }
+.gr-t-main > span:first-child { text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px }
+.gr-t-left { left: 1.5in; bottom: 1in; max-width: 3.3in; overflow-wrap: anywhere }
+.gr-t-right { right: 1in; bottom: 1in; max-width: 2.4in; text-align: right; overflow-wrap: anywhere }
+
+/* Text */
+.gr-script { position: relative; outline: none; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; hyphens: manual; tab-size: 1; user-select: text; cursor: text;
+  -webkit-font-smoothing: auto; min-height: 60vh; padding-bottom: 0 }
+.gr-script::selection, .gr-script *::selection { background: var(--gr-sel) }
+.gr-line { position: relative; margin: calc(var(--space, 0) * var(--lh)) 0 0; padding: 0 }
+.gr-script > .gr-line:first-child, .gr-script > .gr-dual:first-child, .gr-script > .gr-gutter:first-child + *,
+.gr-col > .gr-line:first-child, .gr-col > .gr-gutter:first-child + .gr-line { margin-top: 0 }
+.gr-line[data-align='left'] { text-align: left !important }
+.gr-line[data-align='center'] { text-align: center !important }
+.gr-line[data-align='right'] { text-align: right !important }
+.gr-dual { display: flex; align-items: flex-start; margin-top: calc(var(--space, 1) * var(--lh)) }
+.gr-col { flex: none; min-width: 0 }
+.gr-pb { display: block; width: 100%; pointer-events: none; user-select: none }
+.gr-line[data-contd]::after { content: attr(data-contd); color: var(--gr-muted); text-decoration: none }
+
+.gr-wide { letter-spacing: calc(2ch - 1em) }
+.gr-nb { white-space: nowrap }
+.gr-wj::after { content: '\2060' }
+
+/* An omitted scene prints one word; its heading is kept out of sight. */
+.gr-gone { display: none }
+.gr-omit { color: var(--gr-muted); user-select: none }
+
+/* Scene numbers live in the margins and never take part in wrapping. */
+.gr-line[data-num]::before { content: none; position: absolute; top: 0; font-weight: inherit; text-align: right; width: 5ch }
+.gr-root[data-numbers*='l'] .gr-line[data-type='scene'][data-num]::before { content: attr(data-num); left: -6.5ch }
+.gr-root[data-numbers*='r'] .gr-line[data-type='scene'][data-num]::after { content: attr(data-num); position: absolute; top: 0; right: -5.6ch; width: 5ch; text-align: left }
+.gr-root[data-numbers*='l'] 
+/* Marks */
+.gr-script mark { color: inherit; background-color: var(--gr-accent) }
+.gr-root:not([data-theme='light'], [data-whitepaper='true']) .gr-script mark { color: #1d1b17 }
+.gr-note { background: color-mix(in srgb, var(--c, var(--gr-accent)) calc(26% * var(--fade, 1)), transparent); box-shadow: inset 0 -1.5px color-mix(in srgb, var(--c, var(--gr-accent)) calc(100% * var(--fade, 1)), transparent); cursor: pointer }
+.gr-tag { box-shadow: inset 0 -2px var(--c, #8a8a8a); background: color-mix(in srgb, var(--c, #8a8a8a) 14%, transparent) }
+.gr-root[data-revcolors='true'] .gr-rev { color: color-mix(in srgb, var(--rev, currentColor) var(--gr-rev-mix), var(--gr-ink)) }
+.gr-script ins.gr-change { text-decoration: underline; text-decoration-color: #3a9d63; text-decoration-thickness: 2px; background: rgb(58 157 99 / .14) }
+.gr-script del.gr-change { text-decoration: line-through; text-decoration-color: #d5503e; background: rgb(213 80 62 / .13); opacity: .72 }
+.gr-voice { background: color-mix(in srgb, var(--voice) 20%, transparent) }
+.gr-hit { background: color-mix(in srgb, var(--gr-accent) 32%, transparent); border-radius: 2px }
+.gr-hit-now { background: var(--gr-accent); color: #1a1406 }
+.gr-drop { background: var(--gr-accent); border-radius: 2px }
+
+/* Margin: alternates, bookmarks, notes */
+.gr-gutter { height: 0; position: relative; user-select: none; white-space: normal; z-index: 1; --space: 0 }
+.gr-gutter[data-type='scene'], .gr-gutter[data-type='act'] { --space: 2 }
+.gr-gutter[data-type='action'], .gr-gutter[data-type='character'], .gr-gutter[data-type='transition'], .gr-gutter[data-type='shot'], .gr-gutter[data-type='general'] { --space: 1 }
+.gr-gutter:first-child { --space: 0 !important }
+.gr-gutter > div { position: absolute; top: calc(var(--space) * var(--lh)); display: flex; align-items: center; height: 16px; font: 500 11px/16px var(--font-ui, system-ui, sans-serif); color: var(--gr-muted) }
+.gr-alt { left: 10px; padding: 0 2px; border-radius: 5px; background: color-mix(in srgb, var(--gr-ink) 9%, var(--gr-page)); font-variant-numeric: tabular-nums }
+.gr-col .gr-alt { left: -8px; transform: translateX(-100%) }
+.gr-alt-b { width: 16px; height: 16px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; border-radius: 4px; cursor: pointer }
+.gr-alt-b:hover { background: color-mix(in srgb, var(--gr-ink) 14%, transparent); color: var(--gr-ink) }
+.gr-alt-x { display: none }
+.gr-alt:hover .gr-alt-x { display: inline-block }
+.gr-marks { right: 12px; gap: 6px }
+.gr-bm, .gr-nm { width: 11px; height: 14px; padding: 0; border: 0; cursor: pointer }
+.gr-bm { background: var(--gr-accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%) }
+.gr-nm { background: var(--c, var(--gr-accent)); opacity: var(--fade, 1); border-radius: 3px 3px 3px 0; height: 11px }
+
+/* Draft: one continuous sheet */
+.gr-root[data-mode='draft'] .gr-canvas { background: var(--gr-page); box-shadow: 0 0 0 1px var(--gr-edge); padding-bottom: 96px }
+.gr-draftmarks { position: static }
+.gr-turn { position: absolute; left: 24px; right: 24px; border-top: 1px solid color-mix(in srgb, var(--gr-ink) 16%, transparent); font: 500 10px/1 var(--font-ui, system-ui, sans-serif); color: var(--gr-muted); text-align: right; padding-top: 3px }
+
+/* Focus: everything but the paragraph being written steps back */
+.gr-root[data-focus='true'] .gr-line { color: color-mix(in srgb, var(--gr-ink) 30%, var(--gr-page)); transition: color .18s }
+.gr-root[data-focus='true'] .gr-line.gr-now { color: var(--gr-ink) }
+.gr-root[data-focus='true'] .gr-line:not(.gr-now) mark { opacity: .35 }
+.gr-root[data-focus='true'] .gr-sheets > * > :not(.gr-tint) { opacity: .4 }
+
+/* Suggestions */
+.gr-pop { position: fixed; z-index: 60; min-width: 190px; max-width: 420px; max-height: 264px; overflow: auto; padding: 5px; border-radius: 9px; background: var(--raised, #25221b); color: var(--ink, #ece5d6);
+  border: 1px solid var(--hair-strong, #423c30); box-shadow: var(--shadow-sm, 0 6px 20px rgb(0 0 0 / .3)); font: 13px/1.3 var(--font-ui, system-ui, sans-serif) }
+.gr-pop[hidden] { display: none }
+.gr-opt { display: flex; justify-content: space-between; gap: 18px; padding: 6px 9px; border-radius: 6px; cursor: pointer; white-space: nowrap }
+.gr-opt span { overflow: hidden; text-overflow: ellipsis }
+.gr-opt[aria-selected='true'] { background: var(--gr-accent); color: var(--on-accent, #1a1406) }
+.gr-opt kbd { font: inherit; opacity: .6 }
+@media (prefers-reduced-motion: reduce) { .gr-line { transition: none !important } }
+@media (forced-colors: active) { .gr-opt[aria-selected='true'] { outline: 2px solid Highlight } .gr-hit-now { outline: 2px solid Highlight } }
