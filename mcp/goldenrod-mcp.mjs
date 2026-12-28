@@ -109935,6 +109935,108 @@ function serializeDocx(doc) {
   return zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 6 });
 }
 
+// src/core/formats/fdr.ts
+var UNREADABLE = "This .fdr file could not be read. If you still have the program that made it, save the script as .fdx or PDF and open that.";
+var SIGNATURE = 253;
+var TYPES = { 1: "general", 2: "scene", 3: "action", 4: "character", 5: "parenthetical", 6: "dialogue", 7: "transition", 8: "shot" };
+var PARA = { size: 37, id: 2 };
+var CHAR = { size: 77, kind: 2, bold: 40, italic: 41, underline: 42, strike: 51 };
+var EMBEDDED = 1;
+var isFdr = (b3) => b3.length > 40 && b3[0] === SIGNATURE && b3[1] === SIGNATURE && b3[2] === SIGNATURE && b3[3] === SIGNATURE;
+function parseFdr(bytes) {
+  if (!isFdr(bytes)) throw new Error(UNREADABLE);
+  const raw = new TextDecoder("latin1").decode(bytes);
+  const hex3 = (at3, n) => {
+    const s = raw.slice(at3, at3 + n);
+    return s.length === n && /^[0-9a-f]+$/i.test(s) ? parseInt(s, 16) : -1;
+  };
+  const chains = [];
+  const start = /0000[0-9A-Fa-f]{8}0{8}\x02/g;
+  for (let m = start.exec(raw); m; m = start.exec(raw)) {
+    const chain = [];
+    let at3 = m.index;
+    for (; ; ) {
+      const kind = hex3(at3, 4), size = hex3(at3 + 4, 8), count2 = hex3(at3 + 12, 8);
+      if (kind < 0 || size < 0 || count2 < 0 || at3 + 20 + size > bytes.length) break;
+      chain.push({ kind, count: count2, at: at3 + 20, end: at3 + 20 + size });
+      at3 += 20 + size;
+    }
+    if (chain.some((b3) => b3.kind === 2)) {
+      chains.push(chain);
+      start.lastIndex = at3;
+    }
+  }
+  if (!chains.length) throw new Error(UNREADABLE);
+  const numbers = (b3, max2) => {
+    const out = [], last = [0, 0, 0];
+    for (let i2 = b3?.at ?? 0; b3 && i2 < b3.end && out.length < max2; ) {
+      const tag = bytes[i2++], size = tag & 63;
+      if (size !== 1 && size !== 2) break;
+      if (tag & 128) {
+        const times = tag & 64 ? bytes[i2++] : 1;
+        for (let k = 0; k < times && out.length < max2; k++) out.push(last[size]);
+      } else {
+        const from = i2;
+        while (i2 < b3.end && /[-0-9A-Fa-f]/.test(raw[i2])) i2++;
+        const v = parseInt(raw.slice(from, i2), 16);
+        out.push(last[size] = Number.isFinite(v) ? v : 0);
+      }
+    }
+    return out;
+  };
+  const pairs = (b3, length) => {
+    const n = numbers(b3, 2 * (length + 2)), out = [];
+    for (let i2 = 0; i2 + 1 < n.length; i2 += 2) if (n[i2] >= (out[out.length - 1]?.at ?? 0)) out.push({ at: n[i2], style: n[i2 + 1] });
+    return out;
+  };
+  const textOf2 = (chain) => chain.filter((b3) => b3.kind === 2).map((b3) => {
+    const head = /^\x00?([0-9A-Fa-f]{1,8}),/.exec(raw.slice(b3.at, Math.min(b3.end, b3.at + 12)));
+    if (!head) return "";
+    const from = b3.at + head[0].length;
+    return raw.slice(from, Math.min(b3.end, from + parseInt(head[1], 16)));
+  }).join("");
+  const all = chains.map(textOf2);
+  const count = (re) => all.reduce((n, t) => n + (t.match(re)?.length ?? 0), 0);
+  const charset = new TextDecoder(count(/[\x91-\x94]/g) > count(/[\xd2-\xd5]/g) ? "windows-1252" : "macintosh");
+  const decode2 = (s) => stripIllegal(/[\x80-\xff]/.test(s) ? charset.decode(Uint8Array.from(s, (c2) => c2.charCodeAt(0))) : s);
+  const [script] = chains, text = all[0], find = (kind) => script.find((b3) => b3.kind === kind);
+  const paraStyles = numbers(find(7), PARA.size * 4e3), charStyles = numbers(find(6), CHAR.size * 4e3);
+  const paraRuns = pairs(find(5), text.length), charRuns = pairs(find(4), text.length);
+  const elements = [];
+  let p = 0, c = 0, at2 = 0;
+  for (const line of text.split("\r")) {
+    while (paraRuns[p + 1]?.at <= at2) p++;
+    const type = TYPES[Math.abs(paraStyles[(paraRuns[p]?.style ?? -1) * PARA.size + PARA.id] ?? 0)];
+    const runs = [];
+    for (let i2 = 0; i2 < line.length; ) {
+      while (charRuns[c + 1]?.at <= at2 + i2) c++;
+      const s = (charRuns[c]?.style ?? 0) * CHAR.size;
+      const n = Math.max(1, Math.min(line.length, (charRuns[c + 1]?.at ?? Infinity) - at2) - i2);
+      if (charStyles[s + CHAR.kind] !== EMBEDDED) runs.push({
+        text: decode2(line.slice(i2, i2 + n)),
+        ...charStyles[s + CHAR.bold] ? { b: true } : {},
+        ...charStyles[s + CHAR.italic] ? { i: true } : {},
+        ...charStyles[s + CHAR.underline] ? { u: true } : {},
+        ...charStyles[s + CHAR.strike] ? { s: true } : {}
+      });
+      i2 += n;
+    }
+    at2 += line.length + 1;
+    const kept = trimRuns(mergeRuns(runs)), plain = joinText(kept);
+    if (!plain.trim()) continue;
+    elements.push(el(type ?? guess(plain), "", { runs: kept }));
+  }
+  if (!elements.length) throw new Error("This .fdr file has no script in it.");
+  const cover = all.slice(1).reverse().find((t) => t.split("\r").length > 20);
+  const titlePage = cover ? titleFromLines(cover.split("\r").map((l) => ({ text: decode2(l), align: "center" }))) : null;
+  return importedDocument({ elements, ...titlePage?.visible ? { titlePage } : {} });
+}
+function guess(text) {
+  if (SCENE_RE.test(text)) return "scene";
+  if (ACT_RE.test(text)) return "act";
+  return isCaps(text) && TRANSITION_RE.test(text) ? "transition" : "action";
+}
+
 // src/core/formats/fountain.ts
 var ESCAPABLE = /[\\*_[\]#()<>.!@~=^/&{}:|+\-]/;
 function parseInline(line) {
@@ -111154,7 +111256,7 @@ function decodeText2(bytes) {
     return new TextDecoder("windows-1252").decode(bytes);
   }
 }
-var OPENABLE = "Goldenrod opens .fdx, .fountain, .docx, .pdf, .txt and Cork Board files.";
+var OPENABLE = "Goldenrod opens .fdx, .fdr, .fountain, .docx, .pdf, .txt and Cork Board files.";
 async function importFile(name, bytes) {
   const file = name.split(/[\\/]/).pop() ?? name;
   const ext = (file.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
@@ -111169,6 +111271,7 @@ async function importFile(name, bytes) {
 async function read(ext, bytes) {
   if (!bytes.length) throw new Error("This file is empty.");
   const sig = String.fromCharCode(...bytes.subarray(0, 1024));
+  if (ext === "fdr" || isFdr(bytes)) return { doc: parseFdr(bytes) };
   if (sig.includes("%PDF-")) return { doc: await importPdf(bytes) };
   if (ext === "pdf") throw new Error("This PDF is damaged and could not be opened.");
   if (sig.startsWith("PK") || sig.startsWith("PK")) {
@@ -112525,7 +112628,7 @@ var TOOLS = [
   },
   {
     name: "import_script",
-    description: "Convert an .fdx, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script.",
+    description: "Convert an .fdx, .fdr, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script.",
     props: { ...SCRIPT, source: str2("Absolute path of the file to import") },
     required: ["source"],
     run: async (a) => {

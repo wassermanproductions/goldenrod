@@ -54,7 +54,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
   put('action', 'FADE IN:')
   scene('EXT. BRANNOCK SALT DEPOT - NIGHT', { color: '#5b8def', title: 'The plate', silent: [],
     summary: 'A salt depot at the foot of a closed pass. Everything that enters or leaves crosses one steel plate, and the plate gives it a number.' })
-  a('[[overhead|From directly above]]: a steel plate, eighteen metres long, set flush in the ground. [[snow|Snow]] lands on it and does not melt.',
+  a('[[overhead|From directly above]]: a steel plate, eighteen meters long, set flush in the ground. [[snow|Snow]] lands on it and does not melt.',
     'A [[patrol|patrol car]] rolls into frame and stops dead center.',
     'Beside the plate, a cabin on stilts. In its window, [[display|red numerals]] spin, hesitate, and settle with a [[relay|CLACK]].',
     '_1,610_.',
@@ -79,7 +79,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
   scene('EXT. WEIGHBRIDGE - LATER', { color: '#e0a526', title: 'Snow on the roof',
     summary: 'Truck 14 arrives empty and sixty kilos too heavy. Lomax has an explanation. The roof of his cab disagrees.',
     arcBeats: { DORIT: 'Notices, and lets it pass.', LOMAX: 'Lies badly to someone he likes.' } })
-  a('[[truck14|Truck 14]] eases onto the plate, bed empty, chains ticking. PIET LOMAX (46) cranks his window down. He has the face of a man who apologises to furniture.',
+  a('[[truck14|Truck 14]] eases onto the plate, bed empty, chains ticking. PIET LOMAX (46) cranks his window down. He has the face of a man who apologizes to furniture.',
     'The numerals spin. [[relay|CLACK]]. _11,420_.')
   say('DORIT', ['(from the hatch)', 'You\u2019re eleven-three-sixty, Piet.'])
   say('LOMAX', ['Am I?'])
@@ -124,9 +124,9 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
     'Trevane sets the glass on the shelf, exactly level with the others, and reaches for his car keys.')
 
   scene('EXT. SALT YARD - NIGHT', { color: '#5b8def', title: 'Two sizes of boot',
-    summary: 'Dorit follows tyre marks to Shed Nine. Lomax\u2019s prints go in and come out. A smaller pair only goes in.' })
+    summary: 'Dorit follows tire marks to Shed Nine. Lomax\u2019s prints go in and come out. A smaller pair only goes in.' })
   a('Dorit walks between the tarpaulins, [[torch|torch]] low. The coat drags a line in the snow behind her.',
-    'Tyre marks. They stop at the last shed, where somebody has climbed down from the cab. Big boots, in and out.',
+    'Tire marks. They stop at the last shed, where somebody has climbed down from the cab. Big boots, in and out.',
     'And beside them, from the passenger side, small ones. In.',
     'She sets her own foot next to the small print. It is smaller than hers.',
     'A line of orange light under the shed door goes out.')
@@ -174,7 +174,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
   say('TREVANE', ['I was sharp with you. I drove down to say so.'])
   say('DORIT', ['Eleven miles.'])
   say('TREVANE', ['I felt badly.'])
-  a('He sees the computer, leans past her, and holds down a key. A month of entries goes grey, then goes.')
+  a('He sees the computer, leans past her, and holds down a key. A month of entries goes gray, then goes.')
   say('TREVANE', ['And I\u2019ll take the book. Auditors. They want paper now, can you believe it?'])
   say('DORIT', ['Emil\u2019s book.'], 'left')
   say('TREVANE', ['The company\u2019s book.'], 'right')
@@ -231,7 +231,7 @@ function script(): { elements: ScriptElement[]; scenes: ScriptElement[] } {
     '*D. on the plate, for a bet. 61 kg. Laughing.*')
   say('BIRKETT (V.O.)', ['(filtered, on the radio)', 'Dorit? Coming up to you. Put the kettle on.'])
   say('DORIT', ['(into the handset)', 'Did the van turn up?'])
-  a('Only static, and tyres on wet gravel.')
+  a('Only static, and tires on wet gravel.')
 
   scene('EXT. WEIGHBRIDGE - CONTINUOUS', { color: '#e0a526', title: 'Tare weight', silent: ['BIRKETT', 'ILKO', 'MINA'],
     summary: 'The patrol car stops on the plate. Dorit knows before the doors open.' })

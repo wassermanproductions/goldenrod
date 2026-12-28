@@ -97,7 +97,7 @@ export const TOOLS: Tool[] = [
       writeAtomic(p, JSON.stringify(doc, null, 1))
       return { created: p, title: doc.title }
     } },
-  { name: 'import_script', description: 'Convert an .fdx, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script.', props: { ...SCRIPT, source: str('Absolute path of the file to import') }, required: ['source'],
+  { name: 'import_script', description: 'Convert an .fdx, .fdr, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script.', props: { ...SCRIPT, source: str('Absolute path of the file to import') }, required: ['source'],
     run: async a => {
       const p = target(scriptPath(a), '.goldenrod')
       const doc = await importFile(a.source, new Uint8Array(readFileSync(a.source)))

@@ -6,6 +6,7 @@ import type { FileKind, UpdateInfo } from '@core/bridge'
 export const KIND_FILTERS: Record<FileKind, { name: string; extensions: string[] }> = {
   goldenrod: { name: 'Goldenrod Script', extensions: ['goldenrod'] },
   fdx: { name: 'Screenplay XML', extensions: ['fdx'] },
+  fdr: { name: 'Older Screenplay Files', extensions: ['fdr', 'fdxt'] },
   fountain: { name: 'Fountain', extensions: ['fountain', 'spmd'] },
   txt: { name: 'Plain Text', extensions: ['txt'] },
   pdf: { name: 'PDF', extensions: ['pdf'] },
@@ -21,7 +22,7 @@ export const isKind = (k: unknown): k is FileKind => typeof k === 'string' && Ob
 /** Extensions that belong in Open Recent. */
 const SCRIPT_EXTS = new Set(['goldenrod', 'fdx', 'fountain'])
 /** Extensions accepted from the operating system (double click, dock drop, command line). */
-const OPENABLE_EXTS = new Set(['goldenrod', 'fdx', 'fountain', 'spmd', 'txt', 'rtf', 'docx', 'pdf', 'html', 'htm'])
+const OPENABLE_EXTS = new Set(['goldenrod', 'fdx', 'fdr', 'fdxt', 'fountain', 'spmd', 'txt', 'rtf', 'docx', 'pdf', 'html', 'htm'])
 
 export const extOf = (path: string) => extname(path).slice(1).toLowerCase()
 export const isScriptPath = (path: string) => SCRIPT_EXTS.has(extOf(path))

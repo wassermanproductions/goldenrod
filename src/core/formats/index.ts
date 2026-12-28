@@ -3,6 +3,7 @@ import { normalizeDocument, liveTextOf, uid, type ScriptDocument } from '../mode
 import { characterName, collectSmart } from '../smart'
 import { exportCorkBoard, isCorkBoard, parseCorkBoard } from './corkboard'
 import { parseDocx, serializeDocx } from './docx'
+import { isFdr, parseFdr } from './fdr'
 import { parseFdx, serializeFdx } from './fdx'
 import { looksLikeFountain, parseFountain, serializeFountain } from './fountain'
 import { serializeHtml } from './html'
@@ -10,7 +11,7 @@ import { importPdf, setPdfWorker } from './pdf'
 import { serializeRtf } from './rtf'
 import { parseText, serializeText } from './text'
 
-export { exportCorkBoard, importPdf, parseCorkBoard, parseDocx, parseFdx, parseFountain, parseText, serializeDocx, serializeFdx, serializeFountain, serializeHtml, serializeRtf, serializeText, setPdfWorker }
+export { exportCorkBoard, importPdf, parseCorkBoard, parseDocx, parseFdr, parseFdx, parseFountain, parseText, serializeDocx, serializeFdx, serializeFountain, serializeHtml, serializeRtf, serializeText, setPdfWorker }
 
 export type ExportFormat = 'fdx' | 'fountain' | 'txt' | 'docx' | 'rtf' | 'html' | 'corkboard' | 'csv-dialogue'
 
@@ -74,7 +75,7 @@ export function decodeText(bytes: Uint8Array): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
 }
 
-const OPENABLE = 'Goldenrod opens .fdx, .fountain, .docx, .pdf, .txt and Cork Board files.'
+const OPENABLE = 'Goldenrod opens .fdx, .fdr, .fountain, .docx, .pdf, .txt and Cork Board files.'
 
 export async function importFile(name: string, bytes: Uint8Array): Promise<ScriptDocument> {
   const file = name.split(/[\\/]/).pop() ?? name
@@ -91,6 +92,7 @@ export async function importFile(name: string, bytes: Uint8Array): Promise<Scrip
 async function read(ext: string, bytes: Uint8Array): Promise<{ doc: ScriptDocument; native?: boolean }> {
   if (!bytes.length) throw new Error('This file is empty.')
   const sig = String.fromCharCode(...bytes.subarray(0, 1024))
+  if (ext === 'fdr' || isFdr(bytes)) return { doc: parseFdr(bytes) }
   if (sig.includes('%PDF-')) return { doc: await importPdf(bytes) }
   if (ext === 'pdf') throw new Error('This PDF is damaged and could not be opened.')
   if (sig.startsWith('PK\u0003\u0004') || sig.startsWith('PK\u0005\u0006')) {

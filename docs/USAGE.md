@@ -4,7 +4,7 @@
 
 The Home screen offers a blank script, 27 templates, your recent files, and a sample script that uses most of the features. Open the sample first if you want to look around.
 
-Open or drop in a `.fdx`, Fountain, PDF, Word, plain text, or Cork Board file and Goldenrod makes an editable copy. Your original is left alone until you choose where to save.
+Open or drop in a `.fdx`, `.fdr`, Fountain, PDF, Word, plain text, or Cork Board file and Goldenrod makes an editable copy. Your original is left alone until you choose where to save.
 
 ## Write
 
@@ -62,6 +62,8 @@ A `.goldenrod` file holds the script and everything around it: beats, outline, n
 | Notes in a word processor | Word | Planning views |
 | Readers and crew | PDF | |
 
+Older `.fdr` scripts open with their elements, bold, italic, underline, and title page. Notes and revision marks in them are left behind. To send the script on, export it as `.fdx`.
+
 PDFs open as editable scripts if they contain real text. Scans do not, because Goldenrod does not read text from images.
 
 ## Keyboard shortcuts
@@ -74,7 +76,7 @@ PDFs open as editable scripts if they contain real text. Scans do not, because G
 | Close Script | ⌘ W | Ctrl+W |
 | Save | ⌘ S | Ctrl+S |
 | Save As | ⌘ ⇧ S | Ctrl+Shift+S |
-| Import (.fdx, Fountain, PDF, Word, text) | ⌘ ⇧ I | Ctrl+Shift+I |
+| Import (.fdx, .fdr, Fountain, PDF, Word, text) | ⌘ ⇧ I | Ctrl+Shift+I |
 | Export | ⌘ E | Ctrl+E |
 | Export PDF | ⌘ ⇧ E | Ctrl+Shift+E |
 | Print | ⌘ P | Ctrl+P |

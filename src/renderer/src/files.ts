@@ -14,7 +14,7 @@ import { withEditor } from './state/actions'
 
 const app = () => useApp.getState()
 const bridge = () => window.goldenrod
-export const IMPORT_KINDS: FileKind[] = ['fdx', 'fountain', 'pdf', 'docx', 'txt', 'json']
+export const IMPORT_KINDS: FileKind[] = ['fdx', 'fdr', 'fountain', 'pdf', 'docx', 'txt', 'json']
 setPdfWorker(pdfWorker)
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export const safeName = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled'

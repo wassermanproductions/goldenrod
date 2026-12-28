@@ -44,6 +44,12 @@ mac:
       role: Editor
       rank: Alternate
       icon: build/doc-icon
+    - ext: fdr
+      name: Older Screenplay
+      description: Older Screenplay
+      role: Viewer
+      rank: Alternate
+      icon: build/doc-icon
     - ext: fountain
       name: Fountain Screenplay
       description: Fountain Screenplay

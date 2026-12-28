@@ -1,5 +1,5 @@
 /** The only surface the renderer may use to reach the desktop. Implemented in src/preload. */
-export type FileKind = 'goldenrod' | 'fdx' | 'fountain' | 'txt' | 'pdf' | 'html' | 'rtf' | 'docx' | 'csv' | 'json' | 'image'
+export type FileKind = 'goldenrod' | 'fdx' | 'fdr' | 'fountain' | 'txt' | 'pdf' | 'html' | 'rtf' | 'docx' | 'csv' | 'json' | 'image'
 
 export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
 export interface RecentFile { path: string; name: string; at: string; exists: boolean }

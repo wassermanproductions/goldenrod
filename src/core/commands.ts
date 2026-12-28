@@ -23,7 +23,7 @@ export const COMMANDS: CommandDef[] = [
   c('File', 2, 'file.save', 'Save', 'CmdOrCtrl+S'),
   c('File', 2, 'file.saveAs', 'Save As…', 'CmdOrCtrl+Shift+S'),
   c('File', 2, 'file.history', 'Snapshots & Backups…'),
-  c('File', 3, 'file.import', 'Import (.fdx, Fountain, PDF, Word, text)…', 'CmdOrCtrl+Shift+I'),
+  c('File', 3, 'file.import', 'Import (.fdx, .fdr, Fountain, PDF, Word, text)…', 'CmdOrCtrl+Shift+I'),
   c('File', 3, 'file.export', 'Export…', 'CmdOrCtrl+E'),
   c('File', 3, 'file.exportPdf', 'Export PDF…', 'CmdOrCtrl+Shift+E'),
   c('File', 4, 'file.print', 'Print…', 'CmdOrCtrl+P'),

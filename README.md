@@ -103,6 +103,7 @@ xattr -cr "/Applications/Goldenrod.app"
 |---|:---:|:---:|
 | Goldenrod (`.goldenrod`) | ✓ | ✓ |
 | `.fdx` | ✓ | ✓ |
+| `.fdr` (older files) | ✓ | Export as `.fdx` |
 | Fountain | ✓ | ✓ |
 | PDF | ✓ (text PDFs, not scans) | ✓ |
 | Word (`.docx`) | ✓ | ✓ |
