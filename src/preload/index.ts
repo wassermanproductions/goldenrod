@@ -1,0 +1,70 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { GoldenrodBridge } from '../core/bridge'
+
+type Reply = { ok: true; value: unknown } | { ok: false; error: string }
+/** Failures come back as data so the renderer sees a clean message without Electron's prefix. */
+async function call<T>(name: string, ...args: unknown[]): Promise<T> {
+  const r = (await ipcRenderer.invoke(`gr:${name}`, ...args)) as Reply
+  if (!r.ok) throw new Error(r.error)
+  return r.value as T
+}
+const tell = (name: string, ...args: unknown[]) => ipcRenderer.send(`gr:${name}`, ...args)
+
+function listeners<A extends unknown[]>() {
+  const set = new Set<(...a: A) => void>()
+  return {
+    set,
+    on(fn: (...a: A) => void) { set.add(fn); return () => { set.delete(fn) } },
+    emit(...a: A) { for (const fn of [...set]) { try { fn(...a) } catch (e) { console.error(e) } } },
+  }
+}
+const command = listeners<[string]>()
+const openPath = listeners<[string]>()
+const closing = listeners<[]>()
+ipcRenderer.on('gr:command', (_e, id: string) => command.emit(id))
+ipcRenderer.on('gr:open-path', (_e, path: string) => openPath.emit(path))
+ipcRenderer.on('gr:close-request', () => {
+  // Tells main the page is alive, and whether anything will answer.
+  tell('closeAck', closing.set.size > 0)
+  closing.emit()
+})
+
+const info = ipcRenderer.sendSync('gr:info') as { version: string; platform: GoldenrodBridge['platform'] }
+
+const bridge: GoldenrodBridge = {
+  platform: info.platform,
+  version: info.version,
+  open: kinds => call('open', kinds),
+  readPath: path => call('readPath', path),
+  pathForFile: file => {
+    const path = webUtils.getPathForFile(file)
+    // Only a real dropped file has a path, so this is the person's own choice.
+    if (path) tell('dropped', path)
+    return path
+  },
+  saveDialog: (name, kind) => call('saveDialog', name, kind),
+  write: (path, data, opts) => call('write', path, data, opts),
+  recents: () => call('recents'),
+  clearRecents: () => call('clearRecents'),
+  recoverySave: item => call('recoverySave', item),
+  recoveryClear: id => call('recoveryClear', id),
+  recoveryList: () => call('recoveryList'),
+  backups: docId => call('backups', docId),
+  readBackup: (docId, file) => call('readBackup', docId, file),
+  toPdf: (html, opts) => call('toPdf', html, opts),
+  print: (html, opts) => call('print', html, opts),
+  getPrefs: () => call('getPrefs'),
+  setPrefs: prefs => call('setPrefs', prefs),
+  setWindow: state => tell('setWindow', state),
+  setMenuState: state => tell('setMenuState', state),
+  confirm: opts => call('confirm', opts),
+  openExternal: url => call('openExternal', url),
+  revealPath: path => call('revealPath', path),
+  checkForUpdates: () => call('checkForUpdates'),
+  onCommand: fn => command.on(fn),
+  onOpenPath: fn => openPath.on(fn),
+  onCloseRequest: fn => closing.on(fn),
+  allowClose: ok => tell('allowClose', ok),
+  ready: () => tell('ready'),
+}
+contextBridge.exposeInMainWorld('goldenrod', bridge)

@@ -1,0 +1,88 @@
+appId: com.wassermanproductions.goldenrod
+productName: Goldenrod
+copyright: Copyright © 2026 Sam Wasserman
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  # Everything the app needs at run time is bundled into out/.
+  - "!node_modules/**"
+  - "!**/*.map"
+asar: true
+npmRebuild: false
+publish: null
+afterPack: scripts/after-pack.cjs
+
+fileAssociations:
+  - ext: goldenrod
+    name: Goldenrod Script
+    description: Goldenrod Script
+    mimeType: application/x-goldenrod
+    role: Editor
+    rank: Owner
+    icon: build/doc-icon
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  # No Developer ID certificate: scripts/after-pack.cjs signs the app ad hoc instead.
+  identity: null
+  darkModeSupport: true
+  artifactName: Goldenrod-macOS-${arch}.${ext}
+  target:
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
+  fileAssociations: &otherFormats
+    - ext: fdx
+      name: Screenplay XML
+      description: Screenplay XML
+      mimeType: application/x-fdx
+      role: Editor
+      rank: Alternate
+      icon: build/doc-icon
+    - ext: fountain
+      name: Fountain Screenplay
+      description: Fountain Screenplay
+      mimeType: text/x-fountain
+      role: Editor
+      rank: Alternate
+      icon: build/doc-icon
+dmg:
+  title: Goldenrod
+  sign: false
+
+win:
+  icon: build/icon.ico
+  artifactName: Goldenrod-Windows-${arch}.${ext}
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: zip
+      arch: [x64, arm64]
+nsis:
+  artifactName: Goldenrod-Setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+  # Offers Goldenrod under "Open with" for other formats without taking them over.
+  include: scripts/installer.nsh
+
+linux:
+  icon: build/icon.png
+  category: Office
+  synopsis: The screenwriting studio for filmmakers
+  maintainer: Sam Wasserman <250948388+wassermanproductions@users.noreply.github.com>
+  artifactName: Goldenrod-Linux-${arch}.${ext}
+  target:
+    - target: AppImage
+      arch: [x64, arm64]
+    - target: tar.gz
+      arch: [x64, arm64]
+  fileAssociations: *otherFormats

@@ -11,7 +11,7 @@
 | `model.ts` | types, `newDocument`, `normalizeDocument`, `el`, `uid`, `textOf`, `liveTextOf`, `mergeRuns` |
 | `layout.ts` | `layoutScript(doc, opts?): Layout`, `wrapRuns(runs, cols, caps?)`, `columnsFor(style)`, `lockPages(doc): LockedPage[]`, `pageLabelAt(layout, elementId)` |
 | `numbering.ts` | `renumberScenes(doc): ScriptElement[]` (respects locked → 12A), `sceneList(doc, layout?): SceneInfo[]`, `omitScene`, `restoreScene` (elements in → elements out) |
-| `print.ts` | `renderPrintHtml(doc, opts: PrintOptions): string` self-contained paged HTML; `renderTableHtml(title, columns, rows)` for reports |
+| `print.ts` | `renderPrintHtml(doc, opts: PrintOptions): string` self-contained paged HTML; `renderTableHtml(title, subtitle, columns, rows, opts)` for reports, `renderCardsHtml(cards, perPage, opts)` |
 | `formats/index.ts` | `importFile(name, bytes): Promise<ScriptDocument>`, `exportFile(doc, format): string \| Uint8Array` |
 | `formats/fdx.ts`, `fountain.ts`, `text.ts`, `docx.ts`, `rtf.ts`, `html.ts`, `corkboard.ts`, `pdf.ts` | one parse and/or serialize pair each |
 | `smart.ts` | `suggest(doc, elementId \| null, type, textBeforeCursor): Suggestion[]`, `collectSmart(doc)`, `parseHeading(text)`, `characterName(text)` (strips extensions) |

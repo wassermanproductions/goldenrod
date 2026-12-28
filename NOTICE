@@ -7,3 +7,9 @@ redistribute this software or derivative works, you must retain this
 NOTICE file and credit "Sam Wasserman (wassermanproductions.com)" in
 your documentation and any about/credits surface, per Section 4(d) of
 the Apache License 2.0.
+
+Third-party material
+- Courier Prime typeface, copyright The Courier Prime Project Authors,
+  SIL Open Font License 1.1 (src/renderer/public/fonts/CourierPrime-OFL.txt).
+- Logo lettering is drawn from Hanken Grotesk, copyright The Hanken Grotesk
+  Project Authors, SIL Open Font License 1.1.

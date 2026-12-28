@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Goldenrod in your work, please cite it and credit Sam Wasserman (wassermanproductions.com), per the project's NOTICE and Section 4(d) of the Apache License 2.0."
+title: "Goldenrod"
+abstract: "The screenwriting studio for filmmakers: a local-first desktop app for writing, outlining, revising, and prepping industry-format screenplays, with a beat board, index cards, production revisions, reports, and .fdx, Fountain, Word, and PDF support."
+type: software
+authors:
+  - family-names: "Wasserman"
+    given-names: "Sam"
+    website: "https://wassermanproductions.com"
+version: "1.0.0"
+date-released: "2026-12-27"
+license: "Apache-2.0"
+url: "https://github.com/wassermanproductions/goldenrod"
+repository-code: "https://github.com/wassermanproductions/goldenrod"
+keywords:
+  - screenwriting
+  - screenplay
+  - filmmaking
+  - fountain
+  - beat-board
+  - outlining
