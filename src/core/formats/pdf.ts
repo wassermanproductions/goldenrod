@@ -62,13 +62,23 @@ export async function importPdf(bytes: Uint8Array): Promise<ScriptDocument> {
       pages.push({ rows: rowsOf(glyphs, n - 1), width: view.width / 72, height: view.height / 72 })
       page.cleanup()
     }
-    if (count < 3 || count < pdf.numPages * 4)
+    if (!count && !await hasPicture(pdf, pdfjs.OPS)) throw new Error('This PDF has no text in it.')
+    if ((count < 3 || count < pdf.numPages * 4) && await hasPicture(pdf, pdfjs.OPS))
       throw new Error('This PDF contains pictures of pages rather than text, so there is nothing to import. Run it through text recognition (OCR) first.')
     return assemble(pages)
   } catch (e: any) {
     if (/^This PDF /.test(e?.message ?? '')) throw e
     throw new Error('This PDF is damaged and could not be opened.')
   } finally { void task.destroy().catch(() => {}) }
+}
+
+/** Whether the first pages hold a picture, as scanned pages do. */
+async function hasPicture(pdf: any, { paintImageXObject, paintInlineImageXObject, paintImageMaskXObject }: any): Promise<boolean> {
+  for (let n = 1; n <= Math.min(3, pdf.numPages); n++) {
+    const { fnArray } = await (await pdf.getPage(n)).getOperatorList()
+    if (fnArray.some((f: number) => f === paintImageXObject || f === paintInlineImageXObject || f === paintImageMaskXObject)) return true
+  }
+  return false
 }
 
 /** Collect glyph runs sharing a baseline, then split at wide gaps. */

@@ -24126,10 +24126,10 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         element.addEventListener("change", (event) => {
           const {
             name,
-            checked
+            checked: checked2
           } = event.target;
           for (const checkbox of this._getElementsByName(name, id)) {
-            const curChecked = checked && checkbox.exportValue === data.exportValue;
+            const curChecked = checked2 && checkbox.exportValue === data.exportValue;
             if (checkbox.domElement) {
               checkbox.domElement.checked = curChecked;
             }
@@ -24138,7 +24138,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
             });
           }
           storage.setValue(id, {
-            value: checked
+            value: checked2
           });
         });
         element.addEventListener("resetform", (event) => {
@@ -24205,7 +24205,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
         element.addEventListener("change", (event) => {
           const {
             name,
-            checked
+            checked: checked2
           } = event.target;
           for (const radio of this._getElementsByName(name, id)) {
             storage.setValue(radio.id, {
@@ -24213,7 +24213,7 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
             });
           }
           storage.setValue(id, {
-            value: checked
+            value: checked2
           });
         });
         element.addEventListener("resetform", (event) => {
@@ -24225,9 +24225,9 @@ fn fs_main(in : VertexOutput) -> @location(0) vec4<f32> {
           element.addEventListener("updatefromsandbox", (jsEvent) => {
             const actions = {
               value: (event) => {
-                const checked = pdfButtonValue === event.detail.value;
+                const checked2 = pdfButtonValue === event.detail.value;
                 for (const radio of this._getElementsByName(event.target.name)) {
-                  const curChecked = checked && radio.id === id;
+                  const curChecked = checked2 && radio.id === id;
                   if (radio.domElement) {
                     radio.domElement.checked = curChecked;
                   }
@@ -82771,7 +82771,7 @@ var init_pdf_worker = __esm({
           off: (items[1] !== void 0 ? items[1] : "off").toString()
         };
         const value = field.value?.[$text]() || "off";
-        const checked = value === exportedValue.on || void 0;
+        const checked2 = value === exportedValue.on || void 0;
         const container = field[$getSubformParent]();
         const fieldId = field[$uid];
         let dataId;
@@ -82793,7 +82793,7 @@ var init_pdf_worker = __esm({
             fieldId,
             dataId,
             type,
-            checked,
+            checked: checked2,
             xfaOn: exportedValue.on,
             xfaOff: exportedValue.off,
             "aria-label": ariaLabel(field),
@@ -91760,14 +91760,14 @@ var init_pdf_worker = __esm({
               operatorList.argsArray[index].push(name);
             }
           };
-          const checked = await this.#getOperatorListForAppearance(evaluator, task, intent, annotationStorage, null, this.checkedAppearance);
-          setCanvasName(checked.opList, "checked");
+          const checked2 = await this.#getOperatorListForAppearance(evaluator, task, intent, annotationStorage, null, this.checkedAppearance);
+          setCanvasName(checked2.opList, "checked");
           const unchecked = await this.#getOperatorListForAppearance(evaluator, task, intent, annotationStorage, null, this.uncheckedAppearance);
           setCanvasName(unchecked.opList, "unchecked");
-          checked.opList.addOpList(unchecked.opList);
-          checked.separateForm ||= unchecked.separateForm;
-          checked.separateCanvas ||= unchecked.separateCanvas;
-          return checked;
+          checked2.opList.addOpList(unchecked.opList);
+          checked2.separateForm ||= unchecked.separateForm;
+          checked2.separateCanvas ||= unchecked.separateCanvas;
+          return checked2;
         }
         let value = null;
         let rotation = null;
@@ -91896,14 +91896,14 @@ var init_pdf_worker = __esm({
         const char = stringToPDFString(caption)[0];
         return char && this.#getZapfDingbatsWidth(char) ? char : null;
       }
-      #setAppearances(params, checked, unchecked, defaultMark) {
+      #setAppearances(params, checked2, unchecked, defaultMark) {
         if (this._needAppearances) {
           this.appearance = null;
-          checked = unchecked = null;
+          checked2 = unchecked = null;
         }
-        const hasChecked = checked instanceof BaseStream;
+        const hasChecked = checked2 instanceof BaseStream;
         const mark = this.#getCaptionMark(params.dict) ?? defaultMark;
-        this.checkedAppearance = hasChecked ? checked : this.#createAppearance(params.xref, mark, true);
+        this.checkedAppearance = hasChecked ? checked2 : this.#createAppearance(params.xref, mark, true);
         this.uncheckedAppearance = unchecked instanceof BaseStream ? unchecked : null;
         if (!hasChecked) {
           this.uncheckedAppearance ??= this.#createAppearance(params.xref, mark, false);
@@ -101175,6 +101175,19 @@ var LISTS = {
   macros: { id: "", trigger: "", text: "" },
   sessions: { date: "", words: 0, pages: 0, minutes: 0 }
 };
+var OPTIONAL = {
+  notes: { elementId: "string", general: "boolean" },
+  tags: { notes: "string" },
+  beats: { image: "string", page: "number", sceneId: "string" },
+  flowLines: { label: "string", color: "string" },
+  outline: { beatId: "string" },
+  characters: { color: "string", highlight: "boolean", voice: "string", age: "string", gender: "string", role: "string", want: "string", need: "string", notes: "string" },
+  macros: { element: "string" }
+};
+function optional(list, kinds) {
+  for (const row of list) for (const [k, kind] of Object.entries(kinds)) if (k in row && (typeof row[k] !== kind || kind === "number" && !isNum(row[k]))) delete row[k];
+  return list;
+}
 function normalizeRuns(v) {
   return mergeRuns((Array.isArray(v) ? v : []).filter((r) => isRaw(r) && typeof r.text === "string").map((r) => {
     const out = { ...r };
@@ -101275,7 +101288,7 @@ function normalizeDocument(input) {
   for (const t of ELEMENT_TYPES) base.styles[t] = readStyle(base.styles[t], isRaw(raw.styles) ? raw.styles[t] : null);
   doc.styles = base.styles;
   doc.customElements = (Array.isArray(raw.customElements) ? raw.customElements : []).filter(isRaw).filter((c) => typeof c.name === "string" && c.name && ELEMENT_TYPES.includes(c.type)).map((c) => ({ name: c.name, type: c.type, style: readStyle(base.styles[c.type], c.style) }));
-  for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? rows(raw[k], shape2) : base[k];
+  for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? optional(rows(raw[k], shape2), OPTIONAL[k] ?? {}) : base[k];
   if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter((x2) => typeof x2 === "string");
   else delete doc.unsuggested;
   doc.ignoredWords = strings(raw.ignoredWords);
@@ -104396,6 +104409,7 @@ function classifyLines(lines, opts) {
   let last = null;
   let speaking = false;
   let sawMore = "";
+  const edge = lines.reduce((m, l) => !l.dual && l.x < col2.margin + 0.3 ? Math.max(m, l.right ?? 0) : m, 0);
   lines.forEach((line, i2) => {
     const text = textOfLine(line);
     if (!text) return;
@@ -104443,7 +104457,8 @@ function classifyLines(lines, opts) {
       if (type === "dialogue") wraps = true;
       else if (type === "parenthetical") wraps = last.cont;
       else if (type === "action") {
-        if (line.pageTop) wraps = !endsSentence(before) && Math.abs(last.line.x - line.x) < 0.3;
+        const room = edge - (last.line.right ?? 0) - 0.1 * (text.split(/\s/, 1)[0].length + 1);
+        if (line.pageTop) wraps = (!endsSentence(before) || room < -0.05 && edge > col2.margin + 4) && Math.abs(last.line.x - line.x) < 0.3;
         else wraps = line.gap === 0 && Math.abs(last.line.x - line.x) < 0.3;
       } else if (type === "scene") wraps = line.gap === 0 && !SCENE_RE.test(text);
     }
@@ -110184,6 +110199,12 @@ function parseInline(line) {
     marks.push({ at: i2, len: n });
     i2 += n;
   }
+  const left = [], right = Array(tokens.length + 1).fill(tokens.length);
+  for (let i2 = 0, seen = -1; i2 < tokens.length; i2++) {
+    left.push(seen);
+    if (tokens[i2].literal) seen = i2;
+  }
+  for (let i2 = tokens.length - 1; i2 >= 0; i2--) right[i2] = tokens[i2].literal ? i2 : right[i2 + 1];
   const off = /* @__PURE__ */ new Set();
   if (marks.length > 400) marks.forEach((m) => off.add(m.at));
   const space = (i2) => i2 < 0 || i2 >= tokens.length || tokens[i2].literal && /\s/.test(tokens[i2].ch);
@@ -110206,9 +110227,7 @@ function parseInline(line) {
       next = m.at + m.len;
       const ch2 = tokens[m.at].ch;
       const flags = ch2 === "_" ? m.len === 1 ? ["u"] : [] : m.len === 1 ? ["i"] : m.len === 2 ? ["b"] : m.len === 3 ? ["b", "i"] : [];
-      let before = m.at - 1, after = next;
-      while (before >= 0 && !tokens[before].literal) before--;
-      while (after < tokens.length && !tokens[after].literal) after++;
+      const before = left[m.at], after = right[next];
       const ok = !off.has(m.at) && flags.length > 0 && flags.every((f) => state[f] ? !space(before) : !space(after));
       if (!ok) {
         push(ch2.repeat(m.len));
@@ -110940,7 +110959,8 @@ async function importPdf(bytes) {
       pages.push({ rows: rowsOf(glyphs, n - 1), width: view2.width / 72, height: view2.height / 72 });
       page.cleanup();
     }
-    if (count < 3 || count < pdf.numPages * 4)
+    if (!count && !await hasPicture(pdf, pdfjs.OPS)) throw new Error("This PDF has no text in it.");
+    if ((count < 3 || count < pdf.numPages * 4) && await hasPicture(pdf, pdfjs.OPS))
       throw new Error("This PDF contains pictures of pages rather than text, so there is nothing to import. Run it through text recognition (OCR) first.");
     return assemble(pages);
   } catch (e) {
@@ -110950,6 +110970,13 @@ async function importPdf(bytes) {
     void task.destroy().catch(() => {
     });
   }
+}
+async function hasPicture(pdf, { paintImageXObject, paintInlineImageXObject, paintImageMaskXObject }) {
+  for (let n = 1; n <= Math.min(3, pdf.numPages); n++) {
+    const { fnArray } = await (await pdf.getPage(n)).getOperatorList();
+    if (fnArray.some((f) => f === paintImageXObject || f === paintInlineImageXObject || f === paintImageMaskXObject)) return true;
+  }
+  return false;
 }
 function rowsOf(glyphs, page) {
   const rows2 = [];
@@ -111435,11 +111462,20 @@ async function importFile(name, bytes) {
   const ext = (file.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
   const doc = await read(ext, bytes);
   if (doc.native) return doc.doc;
-  const out = doc.doc;
+  const out = keepNumbers(doc.doc);
   const { characterCounts: _counts, ...smart } = collectSmart(out);
   const stem = file.replace(/\.[^.]+$/, "").replace(/[_\s]+/g, " ").trim();
   const named = out.titlePage.title.trim() || out.title && out.title !== "Untitled Screenplay";
   return { ...out, id: uid("d"), title: named ? out.title : stem || out.title, smart };
+}
+function keepNumbers(doc) {
+  const numbers = (list) => list.filter((e) => e.type === "scene").map((e) => e.scene?.number ?? "");
+  const had = numbers(doc.elements), first = had.find(Boolean);
+  if (doc.numbering.locked || !first) return doc;
+  const start = /^[1-9]\d{0,4}$/.test(first) ? Number(first) : 1;
+  const counted = { ...doc, numbering: { ...doc.numbering, start } };
+  if (numbers(renumberScenes(counted)).every((n, i2) => n === had[i2])) return counted;
+  return { ...doc, numbering: { ...doc.numbering, locked: true } };
 }
 async function read(ext, bytes) {
   if (!bytes.length) throw new Error("This file is empty.");
@@ -112982,7 +113018,7 @@ var TOOLS = [
     props: { ...SCRIPT, report: { type: "string", enum: Object.keys(REPORTS) } },
     required: ["report"],
     run: (a) => {
-      const r = REPORTS[a.report];
+      const r = Object.hasOwn(REPORTS, a.report) ? REPORTS[a.report] : null;
       if (!r) throw new Error(`No report ${a.report}.`);
       const d = load2(a);
       return r(d, layoutScript(d));
@@ -112990,7 +113026,26 @@ var TOOLS = [
   },
   { name: "check_format", description: "Formatting problems in the script.", props: SCRIPT, run: (a) => checkFormat(load2(a)).map(({ fix, ...i2 }) => i2) }
 ];
+function checked(name, v, s) {
+  const fail = (what) => {
+    throw new Error(`\`${name}\` must be ${what}.`);
+  };
+  if (s.enum && !s.enum.includes(v)) fail(`one of ${s.enum.join(", ")}`);
+  if (s.type === "string" && typeof v !== "string") fail("text");
+  if (s.type === "boolean" && typeof v !== "boolean") fail("true or false");
+  if (s.type === "integer" && (!Number.isInteger(v) || v < (s.minimum ?? 0) || v > (s.maximum ?? Infinity))) fail(s.maximum ? `a whole number from ${s.minimum} to ${s.maximum}` : "a whole number");
+  if (s.type === "array") {
+    if (!Array.isArray(v)) fail("a list");
+    v.forEach((x2, i2) => checked(`${name}[${i2}]`, x2, s.items));
+  }
+  if (s.type === "object") {
+    if (!v || typeof v !== "object" || Array.isArray(v)) fail("an object");
+    for (const k of s.required ?? []) if (v[k] === void 0) fail(`an object with ${s.required.join(" and ")}`);
+    for (const [k, x2] of Object.entries(s.properties ?? {})) if (v[k] !== void 0) checked(`${name}.${k}`, v[k], x2);
+  }
+}
 async function handle(m) {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
   const ok = (result) => ({ jsonrpc: "2.0", id: m.id, result });
   if (m.id === void 0) return null;
   switch (m.method) {
@@ -113004,8 +113059,11 @@ async function handle(m) {
       const tool = TOOLS.find((t) => t.name === m.params?.name);
       if (!tool) return { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: `Unknown tool ${m.params?.name}` } };
       try {
-        const a = m.params.arguments ?? {};
+        const given = m.params.arguments ?? {};
+        if (typeof given !== "object" || Array.isArray(given)) throw new Error("Arguments must be an object.");
+        const a = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== null));
         for (const k of tool.required ?? []) if (a[k] === void 0) throw new Error(`Missing argument: ${k}`);
+        for (const [k, s] of Object.entries(tool.props)) if (a[k] !== void 0) checked(k, a[k], s);
         return ok({ content: [{ type: "text", text: JSON.stringify(await tool.run(a), null, 1) }] });
       } catch (e) {
         return ok({ isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }] });

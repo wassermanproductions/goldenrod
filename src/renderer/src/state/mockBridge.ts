@@ -36,6 +36,7 @@ export function installMockBridge() {
       if (old && opts?.backup && opts.docId) backups.set(opts.docId, [{ item: { file: `${Date.now()}.goldenrod`, at: new Date().toISOString(), size: old.length }, text: new TextDecoder().decode(old) }, ...(backups.get(opts.docId) ?? [])])
       files.set(path, typeof data === 'string' ? enc.encode(data) : data)
       if (path.endsWith('.goldenrod')) { remember(path); keep('files', Object.fromEntries([...files].filter(([p]) => p.endsWith('.goldenrod')).map(([p, b]) => [p, new TextDecoder().decode(b)]))) }
+      return 'saved'
     },
     recents: async () => load<RecentFile[]>('recents', []).map(r => ({ ...r, exists: files.has(r.path) })),
     clearRecents: async () => keep('recents', []),

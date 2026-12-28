@@ -1,5 +1,6 @@
 /** One door in, one door out: every file format the app can open or save. */
 import { printing, normalizeDocument, liveTextOf, uid, type ScriptDocument } from '../model'
+import { renumberScenes } from '../numbering'
 import { characterName, collectSmart } from '../smart'
 import { exportCorkBoard, isCorkBoard, parseCorkBoard } from './corkboard'
 import { parseDocx, serializeDocx } from './docx'
@@ -84,11 +85,25 @@ export async function importFile(name: string, bytes: Uint8Array): Promise<Scrip
   const ext = (file.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase()
   const doc = await read(ext, bytes)
   if (doc.native) return doc.doc
-  const out = doc.doc
+  const out = keepNumbers(doc.doc)
   const { characterCounts: _counts, ...smart } = collectSmart(out)
   const stem = file.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').trim()
   const named = out.titlePage.title.trim() || (out.title && out.title !== 'Untitled Screenplay')
   return { ...out, id: uid('d'), title: named ? out.title : stem || out.title, smart }
+}
+
+/**
+ * Scene numbers that came with a script are what its paperwork refers to. When counting from the first
+ * one would not give the same numbers, they are locked, so nothing renumbers them.
+ */
+function keepNumbers(doc: ScriptDocument): ScriptDocument {
+  const numbers = (list: ScriptDocument['elements']) => list.filter(e => e.type === 'scene').map(e => e.scene?.number ?? '')
+  const had = numbers(doc.elements), first = had.find(Boolean)
+  if (doc.numbering.locked || !first) return doc
+  const start = /^[1-9]\d{0,4}$/.test(first) ? Number(first) : 1
+  const counted = { ...doc, numbering: { ...doc.numbering, start } }
+  if (numbers(renumberScenes(counted)).every((n, i) => n === had[i])) return counted
+  return { ...doc, numbering: { ...doc.numbering, locked: true } }
 }
 
 async function read(ext: string, bytes: Uint8Array): Promise<{ doc: ScriptDocument; native?: boolean }> {

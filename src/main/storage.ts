@@ -100,11 +100,17 @@ export async function sameFile(a: string, b: string): Promise<boolean> {
 /** A JSON file that survives being damaged: a broken file is set aside and the default used. */
 export class JsonFile<T extends object> {
   private value: T | null = null
+  /** The file is there but could not be read, perhaps only for a moment. */
+  private unread = false
   constructor(readonly path: string, private readonly init: () => T, private readonly check: (v: unknown) => T | null) {}
   async get(): Promise<T> {
     if (this.value) return this.value
     let text: string | null = null
-    try { text = await fs.readFile(this.path, 'utf8') } catch { /* first run, or unreadable */ }
+    this.unread = false
+    try { text = await fs.readFile(this.path, 'utf8') } catch (e) {
+      // Not remembered, so the next look may still find what is there.
+      if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) { this.unread = true; return this.init() }
+    }
     let parsed: T | null = null
     if (text !== null) {
       try { parsed = this.check(JSON.parse(text)) } catch { /* damaged */ }
@@ -113,8 +119,10 @@ export class JsonFile<T extends object> {
     return (this.value ??= parsed ?? this.init())
   }
   async set(value: T): Promise<void> {
-    this.value = value
     await fs.mkdir(dirname(this.path), { recursive: true })
+    // What could not be read is set aside, never replaced.
+    if (this.unread) { await fs.rename(this.path, `${this.path}.unread`); this.unread = false }
+    this.value = value
     await atomicWrite(this.path, JSON.stringify(value, null, 2))
   }
 }
@@ -149,8 +157,8 @@ export interface FileLink { path: string; /** Its contents when last read or wri
 const MAX_LINKS = 300
 export class Links {
   private readonly file: JsonFile<Record<string, FileLink>>
-  constructor(dir: string) {
-    this.file = new JsonFile<Record<string, FileLink>>(join(dir, 'links.json'), () => ({}), v => (isRecord(v)
+  constructor(dir: string, name = 'links') {
+    this.file = new JsonFile<Record<string, FileLink>>(join(dir, `${name}.json`), () => ({}), v => (isRecord(v)
       ? Object.fromEntries(Object.entries(v).filter((e): e is [string, FileLink] => isRecord(e[1]) && typeof e[1].path === 'string' && typeof e[1].hash === 'string' && typeof e[1].at === 'string')) : null))
   }
   async get(docId: string): Promise<FileLink | null> {
@@ -189,20 +197,25 @@ export class Recents {
 
 /** What a file looked like when the app last read or wrote it, to notice changes made by another program. */
 export class DiskVersions {
-  private readonly seen = new Map<string, string>()
+  private readonly seen = new Map<string, { look: string; hash?: string }>()
   private async look(path: string): Promise<string | null> {
     const st = await fs.stat(path).catch(() => null)
     return st && `${st.mtimeMs}:${st.size}`
   }
-  /** Call before reading or right after writing. */
-  async note(path: string): Promise<void> {
-    const v = await this.look(path)
-    if (v) this.seen.set(path, v); else this.seen.delete(path)
+  /** Call before reading or right after writing. `hash` is of its contents, when known. */
+  async note(path: string, hash?: string): Promise<void> {
+    const look = await this.look(path)
+    if (look) this.seen.set(path, { look, hash }); else this.seen.delete(path)
   }
+  /** The contents just read from a file noted a moment ago. */
+  holds(path: string, hash: string): void { const s = this.seen.get(path); if (s) s.hash = hash }
   /** True only when the file was seen before and is different now. */
   async changed(path: string): Promise<boolean> {
-    const was = this.seen.get(path), now = was && await this.look(path)
-    return !!now && now !== was
+    const was = this.seen.get(path), look = was && await this.look(path)
+    if (!was || !look || look === was.look) return false
+    // Sync programs also touch files without changing what is in them.
+    if (was.hash && await digestOf(path).catch(() => null) === was.hash) { was.look = look; return false }
+    return true
   }
   /** A script moving to another window takes along what is known about its file. */
   copy(path: string, from: DiskVersions): void { const v = from.seen.get(path); if (v) this.seen.set(path, v) }
@@ -212,7 +225,7 @@ export class DiskVersions {
 const BACKUP_FOLDER = 'Goldenrod Backups'
 /** A drive that is asleep or gone must not hold up a save, or the list of backups. */
 const PATIENCE = 4000
-const soon = <T>(p: Promise<T>, ms = PATIENCE): Promise<T> => {
+export const soon = <T>(p: Promise<T>, ms = PATIENCE): Promise<T> => {
   let t: NodeJS.Timeout
   return Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => no(Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' })), ms) })]).finally(() => clearTimeout(t))
 }

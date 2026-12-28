@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { undo } from 'prosemirror-history'
-import { TextSelection } from 'prosemirror-state'
+import { AllSelection, TextSelection } from 'prosemirror-state'
 import { newDocument, type ScriptDocument } from '@core/model'
 import { Bench, type Spec } from './helpers'
 import * as E from '../../../src/renderer/src/editor/edit'
@@ -25,6 +25,12 @@ describe('track changes', () => {
   })
   it('own insertions really go', () => { const b = track([['action', 'a|b']]); b.type('xy'); back(b); expect(b.tracked).toEqual(['a+x+b']); back(b); expect(b.tracked).toEqual(['ab']) })
   it('typing over a selection keeps the old words', () => { const b = track([['action', 'a |big| cat']]); b.type('w'); expect(b.tracked[0]).toBe('a -big-+w+ cat'); expect(b.state.selection.from).toBe(7) })
+  it('deleting dual dialogue never leaves a side empty', () => {
+    const b = track([['action', 'Rain.'], ['character', 'MARA', { dual: 'left' }], ['dialogue', 'Hi.', { dual: 'left' }], ['character', '|', { dual: 'right' }], ['dialogue', '', { dual: 'right' }]])
+    b.type('ben'); b.dispatch(b.state.tr.setSelection(new AllSelection(b.state.doc)).deleteSelection())
+    expect(() => b.state.doc.check()).not.toThrow()
+    expect(b.tracked.filter(Boolean)).toEqual(['-Rain.-', '-MARA-', '-Hi.-'])
+  })
   it('deletes across paragraphs without joining them', () => {
     const b = track([['action', 'one |two'], ['action', 'mid'], ['dialogue', 'three| four']]); b.run(E.backspace)
     expect(b.tracked).toEqual(['one -two-', '-mid-', '-three- four'])

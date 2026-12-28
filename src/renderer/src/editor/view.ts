@@ -245,6 +245,21 @@ export class ScriptView {
     const box = this.root.getBoundingClientRect()
     if (at.top < box.top + 60 || at.bottom > box.bottom - 60) this.root.scrollTop += at.top - box.top - box.height * 0.3
   }
+  /** Remember what is on screen; the result puts it back at the same height after the page is drawn anew. */
+  hold(): () => void {
+    const { root, view } = this, box = root.getBoundingClientRect(), { head } = view.state.selection
+    const inside = (y: number) => y > box.top && y < box.bottom
+    const top = (pos: number) => view.coordsAtPos(pos).top
+    let pos = head
+    if (!inside(top(head))) {
+      // The paragraph nearest the middle of the window.
+      const seen = view.posAtCoords({ left: box.left + box.width / 2, top: box.top + box.height / 2 })
+      if (!seen) return () => {}
+      pos = seen.pos
+    }
+    const was = top(pos)
+    return () => { if (view.isDestroyed || pos > view.state.doc.content.size) return; const d = top(pos) - was; if (Math.abs(d) > 1) root.scrollTop += d }
+  }
   /** The same for a whole word, which a narrow pane may also cut off at the side. */
   revealWord(from: number, to: number) {
     this.reveal(from)
@@ -399,8 +414,8 @@ export class ScriptView {
     if (!l) return
     const from = l.start + s.replaceFrom
     this.dispatch(ownStep(state.tr.replaceWith(from, l.start + l.offset, schema.text(s.insert, state.selection.$from.marks())).scrollIntoView()))
-    // A cue or transition is finished once chosen, so Return carries straight on to the next element.
-    if (how === 'enter' && (s.kind === 'character' || s.kind === 'transition' || s.kind === 'extension')) edit.enter(this.ctl.env)(this.ctl.state, tr => this.dispatch(tr))
+    // A cue, a transition or a heading with its time is finished once chosen, so Return carries straight on to the next element.
+    if (how === 'enter' && (s.kind === 'time' || s.kind === 'character' || s.kind === 'transition' || s.kind === 'extension')) edit.enter(this.ctl.env)(this.ctl.state, tr => this.dispatch(tr))
     if (how === 'click') this.view.focus()
   }
   private pick() {

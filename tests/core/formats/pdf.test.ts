@@ -51,7 +51,10 @@ describe('pdf import', () => {
   })
 
   it('explains pictures, damage and passwords', async () => {
-    await expect(importPdf(makePdf([[], []]))).rejects.toThrow(/pictures of pages/)
+    await expect(importPdf(makePdf([[], []]))).rejects.toThrow('has no text')
+    // One gray pixel drawn over the whole page, as a scan would be.
+    const scan = new TextDecoder('latin1').decode(makePdf([[{ x: 1, y: 1, text: 'a'.repeat(60) }]])).replace(/(stream\n)([^]*?)(\nendstream)/, (_, a, body, z) => a + 'q 612 0 0 792 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID x EI Q'.padEnd(body.length) + z)
+    await expect(importPdf(Uint8Array.from(scan, c => c.charCodeAt(0)))).rejects.toThrow(/pictures of pages/)
     await expect(importPdf(new TextEncoder().encode('%PDF-1.4\ngarbage'))).rejects.toThrow(/damaged/)
   })
 

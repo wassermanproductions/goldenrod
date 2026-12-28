@@ -3,7 +3,7 @@ import { runtimeLabel } from '@core/reports'
 import { useApp } from '../state/store'
 import { useDerived, wordsIn } from '../state/derived'
 import { todayOf } from '../state/session'
-import { runCommand } from '../commands'
+import { runCommand, zoomTo } from '../commands'
 import { Icon } from '../icons'
 import { plural } from './common'
 import { openMenu } from './menu'
@@ -55,7 +55,7 @@ export function StatusBar() {
   const page = useApp(s => s.selection.page)
   const type = useApp(s => s.selection.label)
   const sceneId = useApp(s => s.selection.sceneId)
-  const zoom = useApp(s => s.prefs.zoom)
+  const zoom = useApp(s => s.zoomed.shown)
   const d = useDerived()
   const scene = d.scenes.find(s => s.element.id === sceneId)
   const pages = d.layout?.pages.length ?? 1
@@ -70,8 +70,8 @@ export function StatusBar() {
     <Sprint />
     <button type="button" aria-label={goal ? `Today: ${goal.text}` : 'Set a daily goal'} data-tip={goal ? `Today: ${goal.text}` : 'Set a daily goal'} onClick={() => runCommand('tools.goals')}>{goal ? <Ring ratio={goal.ratio} /> : <Icon name="goal" size={14} />}</button>
     <span style={{ padding: '0 0 0 6px' }}>
-      <input type="range" aria-label="Zoom" min={50} max={200} step={5} value={Math.round(zoom * 100)} onChange={e => useApp.getState().setPrefs({ zoom: +e.target.value / 100 })} />
+      <input type="range" aria-label="Zoom" min={50} max={200} step={5} value={Math.round(zoom * 100)} onChange={e => zoomTo(+e.target.value / 100)} />
     </span>
-    <button type="button" style={{ minWidth: 48, justifyContent: 'flex-end' }} data-tip="Actual size" onClick={() => runCommand('view.zoomReset')}>{Math.round(zoom * 100)}%</button>
+    <button type="button" style={{ minWidth: 48, justifyContent: 'flex-end' }} data-tip="Actual size, or fit the page width" onClick={() => runCommand(Math.abs(zoom - 1) < 0.005 ? 'view.zoomFit' : 'view.zoomReset')}>{Math.round(zoom * 100)}%</button>
   </footer>
 }

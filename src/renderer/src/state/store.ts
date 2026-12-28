@@ -25,6 +25,8 @@ export interface Prefs {
   theme: Theme
   accent: string
   zoom: number
+  /** `auto` shrinks the page when the window has no room for it, `fit` always fills the width, `fixed` stays as chosen. */
+  zoomMode: 'auto' | 'fit' | 'fixed'
   mode: 'pages' | 'draft'
   typewriter: boolean
   /** Leave script note marks out of the page. The notes themselves stay in the navigator. */
@@ -62,14 +64,14 @@ export interface Prefs {
   activity: DaySession[]
 }
 export const DEFAULT_PREFS: Prefs = {
-  theme: 'dark', accent: '#e0a526', zoom: 1, mode: 'pages', typewriter: false, hideNotes: false, outlineText: true, navigator: true, inspector: false,
+  theme: 'dark', accent: '#e0a526', zoom: 1, zoomMode: 'auto', mode: 'pages', typewriter: false, hideNotes: false, outlineText: true, navigator: true, inspector: false,
   navTab: 'scenes', spellcheck: true, spellLanguages: [], autocomplete: true, suggestOff: [], guessSpeaker: true, tabAfterName: 'parenthetical', smartQuotes: false, autoCapitalize: true,
   autosaveSeconds: 20, author: '', checkUpdates: true, paperInDark: false, seenWelcome: false, defaultPaper: 'letter', defaultTemplate: '',
   navWidth: 280, inspectorWidth: 296, splitRatio: 0.55, highlightColor: '#ffe27a', activity: [],
 }
 
 /** How one window is laid out. A change stays in that window and is where the next new one starts; every other setting changes everywhere at once. */
-export const WINDOW_PREFS: ReadonlySet<keyof Prefs> = new Set(['zoom', 'mode', 'typewriter', 'navigator', 'inspector', 'navTab', 'navWidth', 'inspectorWidth', 'splitRatio'])
+export const WINDOW_PREFS: ReadonlySet<keyof Prefs> = new Set(['zoom', 'zoomMode', 'mode', 'typewriter', 'navigator', 'inspector', 'navTab', 'navWidth', 'inspectorWidth', 'splitRatio'])
 
 export interface Selection {
   elementId: string | null
@@ -137,6 +139,8 @@ export interface AppState {
   path: string | null
   dirty: boolean
   externalRev: number
+  /** Counts the scripts opened in this window. Unlike the script's id, it stays the same through Save As. */
+  session: number
   layout: Layout | null
   view: View
   split: View | null
@@ -150,6 +154,8 @@ export interface AppState {
   selection: Selection
   editor: EditorHandle | null
   prefs: Prefs
+  /** The zoom the script is drawn at, and the largest at which its lines fit. */
+  zoomed: { shown: number; limit: number }
   toasts: { id: number; text: string; kind: 'info' | 'error' | 'success'; action?: { label: string; run: () => void } }[]
   sprint: { endsAt: number; startedWords: number; minutes: number } | null
   undoStack: HistoryStep[]
@@ -221,9 +227,9 @@ const fresh = { undoStack: [], redoStack: [], layout: null, selection: EMPTY_SEL
   saving: false, saveError: null, importedFrom: null, linked: null }
 
 export const useApp = create<AppState>((set, get) => ({
-  doc: null, path: null, dirty: false, externalRev: 0, view: 'script', editor: null, prefs: DEFAULT_PREFS, toasts: [], ...fresh,
+  doc: null, path: null, dirty: false, externalRev: 0, session: 0, view: 'script', editor: null, prefs: DEFAULT_PREFS, zoomed: { shown: 1, limit: Infinity }, toasts: [], ...fresh,
 
-  load: (doc, path, opts) => { lastKey = ''; set(s => ({ ...fresh, doc, path, dirty: opts?.dirty ?? false, view: 'script', externalRev: s.externalRev + 1 })) },
+  load: (doc, path, opts) => { lastKey = ''; set(s => ({ ...fresh, doc, path, dirty: opts?.dirty ?? false, view: 'script', externalRev: s.externalRev + 1, session: s.session + 1 })) },
   closeDoc: () => set({ ...fresh, doc: null, path: null, dirty: false, view: 'script' }),
   markSaved: path => set({ path, dirty: false }),
   syncFromEditor: elements => set(s => (s.doc && s.doc.elements !== elements

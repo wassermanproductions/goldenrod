@@ -26,6 +26,10 @@ export function parseInline(line: string): Run[] {
     marks.push({ at: i, len: n })
     i += n
   }
+  // The nearest ordinary character on each side of every token, worked out once.
+  const left: number[] = [], right: number[] = Array(tokens.length + 1).fill(tokens.length)
+  for (let i = 0, seen = -1; i < tokens.length; i++) { left.push(seen); if (tokens[i].literal) seen = i }
+  for (let i = tokens.length - 1; i >= 0; i--) right[i] = tokens[i].literal ? i : right[i + 1]
   const off = new Set<number>()
   if (marks.length > 400) marks.forEach(m => off.add(m.at))
   const space = (i: number) => i < 0 || i >= tokens.length || (tokens[i].literal && /\s/.test(tokens[i].ch))
@@ -50,9 +54,7 @@ export function parseInline(line: string): Run[] {
       const ch = tokens[m.at].ch
       const flags: ('b' | 'i' | 'u')[] = ch === '_' ? (m.len === 1 ? ['u'] : []) : m.len === 1 ? ['i'] : m.len === 2 ? ['b'] : m.len === 3 ? ['b', 'i'] : []
       // Look past neighbouring markers for the word this one touches.
-      let before = m.at - 1, after = next
-      while (before >= 0 && !tokens[before].literal) before--
-      while (after < tokens.length && !tokens[after].literal) after++
+      const before = left[m.at], after = right[next]
       const ok = !off.has(m.at) && flags.length > 0 && flags.every(f => state[f] ? !space(before) : !space(after))
       if (!ok) { push(ch.repeat(m.len)); continue }
       for (const f of flags) { opened[f] = state[f] ? -1 : m.at; state[f] = !state[f] }

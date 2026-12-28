@@ -44,7 +44,7 @@ Any other client: run `node goldenrod-mcp.mjs` over stdio. Set `GOLDENROD_SCRIPT
 |---|---|
 | `list_templates` | List script and story-structure templates. |
 | `create_script` | Create a new .goldenrod script, optionally from a template. |
-| `import_script` | Convert an .fdx, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script. |
+| `import_script` | Convert an .fdx, .fdr, .fountain, .pdf, .docx, .txt or Cork Board .json file into a new .goldenrod script. |
 | `export_script` | Export to fdx, fountain, txt, docx, rtf, html or corkboard. |
 | `get_overview` | Title, page count, scenes, characters and statistics. |
 | `list_scenes` | Every scene with id, number, heading, page, length, characters and summary. |

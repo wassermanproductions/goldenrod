@@ -145,7 +145,7 @@ test('Return and Tab take the likely answer, and Escape or a setting leaves it a
 
 test('a heading takes its time from Return, drops an unused dash, and Escape hides one list only', async () => {
   await write('int. lamp room - night\nQuiet.\next. la'); await press('Enter', 'Tab'); await expect.poll(async () => (await offered())[0]).toBe('NIGHT')
-  await press('Enter', 'Enter'); expect(await lines()).toContain('scene:EXT. LAMP ROOM - NIGHT')
+  await press('Enter'); expect((await lines()).slice(-2)).toEqual(['scene:EXT. LAMP ROOM - NIGHT', 'action:'])
   await write('Wind.\nint. boat shed'); await press('Tab'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(3)
   await press('Escape', 'Enter'); expect((await lines()).slice(-2)).toEqual(['scene:INT. BOAT SHED', 'action:'])
   await write('Rope.\n'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('i'); await expect.poll(async () => (await offered()).length).toBeGreaterThan(0)
@@ -163,4 +163,35 @@ test('accents, brackets, extensions after a name, and entries the writer does no
   await script().locator('.gr-line').last().click(); await write('Bye.\n\tz'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
   await page.evaluate(() => (window as any).__app.getState().setPrefs({ suggestOff: ['location', 'sublocation'] }))
   await press('Backspace', 'Backspace', 'Enter'); await menu('el.scene'); await expect.poll(async () => (await last()).type).toBe('scene'); await write('int. l'); await page.waitForTimeout(200); expect(await offered()).toEqual([])
+})
+
+test('the way writers really type: capitals, headings without a period, and FADE IN at the left', async () => {
+  await page.evaluate(() => (window as any).__app.getState().update((d: any) => ({ ...d, macros: [{ id: 'm', trigger: 'teh', text: 'the' }] })))
+  await write('int. shed - day'); await press('Escape', 'Enter'); await write('Teh cat. And teh dog.\n')
+  expect((await lines()).at(-2)).toBe('action:The cat. And the dog.')
+  await write('fade in:'); await press('Enter')
+  expect((await lines()).at(-2)).toBe('action:FADE IN:')
+  await write('int bakery'); await press('Escape', 'Enter')
+  expect((await lines()).at(-2)).toBe('scene:INT BAKERY')
+  await write('Bread.\ncut to:'); await press('Enter')
+  expect((await lines()).at(-2)).toBe('transition:CUT TO:')
+})
+
+test('the page makes room for panels, fits the width on request, and keeps its place', async () => {
+  const drawn = () => page.evaluate(() => +getComputedStyle(document.querySelector('.gr-zoom')!).zoom)
+  /** How far text runs past the right edge of the pane. */
+  const over = () => page.evaluate(() => { const r = document.querySelector('.gr-root')!.getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.gr-line')].map(l => l.getBoundingClientRect().right)) - r.right })
+  const pref = (patch: object) => page.evaluate(p => (window as any).__app.getState().setPrefs(p), patch)
+  await write('int. lamp room - night\n'); for (let i = 0; i < 30; i++) await write(`Rain ${i} falls on the glass and nobody in the whole of the lamp room looks up to see it at all.\n`)
+  await pref({ navigator: true, inspector: true }); await page.setViewportSize({ width: 900, height: 600 })
+  await expect.poll(drawn).toBeLessThan(0.95); await expect.poll(over).toBeLessThanOrEqual(0)
+  // A zoom chosen by hand is kept, and Fit Page Width follows the window.
+  await menu('view.zoomReset'); await expect.poll(drawn).toBe(1)
+  await menu('view.zoomFit'); await expect.poll(drawn).toBeLessThan(0.8)
+  await pref({ navigator: false, inspector: false }); await page.setViewportSize({ width: 1280, height: 820 }); await expect.poll(drawn).toBeGreaterThan(1.2)
+  await menu('view.zoomFit'); await expect.poll(drawn).toBe(1)
+  // Going to Draft View and back leaves the same line on screen.
+  const at = () => page.evaluate(() => { const l = [...document.querySelectorAll('.gr-line')].find(x => x.textContent!.startsWith('Rain 12 '))!.getBoundingClientRect(); return l.top > 60 && l.bottom < innerHeight - 20 })
+  await script().locator('.gr-line', { hasText: 'Rain 12 ' }).click()
+  for (const id of ['view.draft', 'view.pages', 'view.zoomIn', 'view.zoomOut']) { await menu(id); await page.waitForTimeout(150); expect(await at(), id).toBe(true) }
 })

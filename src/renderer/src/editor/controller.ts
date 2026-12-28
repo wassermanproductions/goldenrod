@@ -61,7 +61,7 @@ export class Controller {
   /** Views that have not been drawn yet. */
   private arriving = new Set<ScriptView>()
 
-  constructor(readonly docId: string) {
+  constructor(readonly session: number) {
     const doc = app().doc!
     this.pushed = doc.elements
     this.rev = app().externalRev
@@ -148,7 +148,7 @@ export class Controller {
   private sync() {
     this.syncDue = false
     const s = app()
-    if (s.doc?.id !== this.docId) return
+    if (!s.doc || s.session !== this.session) return
     const t = performance.now()
     const elements = docToElements(this.state.doc)
     if (!same(elements, this.pushed)) {
@@ -167,7 +167,7 @@ export class Controller {
   /** Apply what other surfaces did to the script. */
   private pullStore() {
     const s = app()
-    if (s.doc?.id !== this.docId) return
+    if (!s.doc || s.session !== this.session) return
     this.rev = s.externalRev
     if (s.doc.elements === this.pushed) return
     const tr = externalTransaction(this.state, s.doc.elements)
@@ -181,14 +181,14 @@ export class Controller {
     else this.pushed = now
   }
   private onStore(s: ReturnType<typeof app>, p: ReturnType<typeof app>) {
-    if (s.doc?.id !== this.docId) return
+    if (!s.doc || s.session !== this.session) return
     if (s.externalRev !== this.rev) { this.pullStore(); this.scheduleLayout(true) }
     if (s.doc !== p.doc && p.doc && s.doc) {
       if (!same(cssInputs(s.doc), cssInputs(p.doc))) this.refreshCss()
       if (!same(paperInputs(s.doc), paperInputs(p.doc))) this.scheduleLayout(true)
     }
     if (s.prefs !== p.prefs) {
-      if (s.prefs.zoom !== p.prefs.zoom || s.prefs.mode !== p.prefs.mode) this.rescale()
+      if (s.prefs.zoom !== p.prefs.zoom || s.prefs.zoomMode !== p.prefs.zoomMode || s.prefs.mode !== p.prefs.mode) this.rescale()
       if (s.prefs.spellcheck !== p.prefs.spellcheck) this.paint()
       for (const v of this.views) v.refresh()
       if (s.prefs.outlineText !== p.prefs.outlineText) { this.syncOutline(); this.adjust = []; this.paint() }
@@ -202,23 +202,39 @@ export class Controller {
     app().setPrefs({ outlineText: true })
     app().toast('There is only outline text here so far, so it stays in view.')
   }
-  private rescale() { this.adjust = []; this.refreshCss(); this.paint() }
-  /** The zoom to draw at. Beside another pane the text column shrinks to fit, unless the writer has zoomed in on purpose. */
+  private rescale() {
+    const keep = [...this.views].map(v => v.hold())
+    this.adjust = []; this.refreshCss(); this.paint()
+    for (const back of keep) back()
+    // Page gaps settle a frame later.
+    requestAnimationFrame(() => { for (const back of keep) back() })
+  }
+  /** Width of the narrowest pane showing the script. */
+  private room() { return Math.min(...[...this.views ?? []].map(v => v.root.clientWidth).filter(w => w > 0)) }
+  /** The largest zoom at which every line of text fits beside the panels. */
+  private limit(): number {
+    const { doc } = app(), room = this.room()
+    if (!doc || !Number.isFinite(room)) return Infinity
+    const { left, right } = doc.styles.action, { enabled, left: l, right: r } = doc.numbering
+    return room / ((right - left + (enabled && l ? 0.85 : 0.3) + (enabled && r ? 0.85 : 0.3)) * PX)
+  }
+  /** The zoom to draw at. The page shrinks to stay readable beside a panel, unless the writer has zoomed in on purpose. */
   private zoom(): number {
-    const { prefs, split, doc } = app(), want = prefs.zoom
-    const room = Math.min(...[...this.views ?? []].map(v => v.root.clientWidth).filter(w => w > 0))
-    if (!split || !doc || want > 1 || !Number.isFinite(room)) return want
-    const { left, right } = doc.styles.action
-    const { enabled, left: l, right: r } = doc.numbering
-    const inches = right - left + (enabled && l ? 0.85 : 0.3) + (enabled && r ? 0.85 : 0.3)
-    return Math.min(want, Math.max(0.5, room / (inches * PX)))
+    const { prefs, doc } = app(), room = this.room()
+    if (prefs.zoomMode === 'fit' && doc && Number.isFinite(room)) return Math.min(2, Math.max(0.5, (room - 32) / (doc.page.width * PX)))
+    return prefs.zoomMode === 'fixed' ? prefs.zoom : Math.min(prefs.zoom, Math.max(0.5, this.limit()))
+  }
+  private tellZoom() {
+    const shown = this.metrics.zoom, limit = this.limit(), z = app().zoomed
+    if (z.shown !== shown || z.limit !== limit) useApp.setState({ zoomed: { shown, limit } })
   }
   /** A pane changed width. */
   private resized = new ResizeObserver(() => {
     const doc = app().doc
-    if (doc?.id !== this.docId || !this.views.size) return
+    if (!doc || app().session !== this.session || !this.views.size) return
     if (metricsFor(doc, this.zoom()).zoom !== this.metrics.zoom) this.rescale()
-    if (app().split) for (const v of this.views) v.centerText()
+    this.tellZoom()
+    if (app().prefs.zoomMode !== 'fixed') for (const v of this.views) v.centerText()
   })
   private refreshCss() {
     const s = app()
@@ -228,6 +244,7 @@ export class Controller {
     this.metrics = metricsFor(s.doc!, zoom)
     this.css.textContent = editorCss(s.doc!, this.metrics)
     for (const v of this.views) v.refresh()
+    this.tellZoom()
   }
 
   /* ── Pagination ────────────────────────────────────────────────────── */
@@ -243,7 +260,7 @@ export class Controller {
   runLayout() {
     this.layoutDue = false
     const doc = app().doc
-    if (!doc || doc.id !== this.docId || !this.views.size) return
+    if (!doc || app().session !== this.session || !this.views.size) return
     if (this.renumber(doc)) return
     const t = performance.now()
     let layout: Layout
@@ -326,7 +343,8 @@ export class Controller {
   private pageAt(id: string | undefined, offset: number): string {
     const layout = app().layout
     if (!layout || !id) return '1'
-    let page = layout.pageOf.get(id) ?? layout.pages[0]?.label ?? '1'
+    // A line typed a moment ago is not on a page yet.
+    let page = layout.pageOf.get(id) ?? (app().selection.page || layout.pages[0]?.label || '1')
     for (const b of layout.breaks) if (b.elementId === id && b.offset > 0 && b.offset <= offset) page = b.label
     return page
   }
@@ -563,8 +581,8 @@ function allMarked(state: EditorState, from: number, to: number, m: MarkType): b
 
 /** Kept while a script stays open, so the undo history survives a trip to another view. */
 let current: Controller | null = null
-export function controllerFor(docId: string): Controller {
-  if (current?.docId !== docId) current = new Controller(docId)
+export function controllerFor(session: number): Controller {
+  if (current?.session !== session) current = new Controller(session)
   return current
 }
-useApp.subscribe(s => { if (current && !current.views.size && s.doc?.id !== current.docId) current = null })
+useApp.subscribe(s => { if (current && !current.views.size && (!s.doc || s.session !== current.session)) current = null })

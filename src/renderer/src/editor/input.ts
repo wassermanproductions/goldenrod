@@ -26,7 +26,9 @@ export function expandMacro(env: EditorEnv, state: EditorState, before: string, 
     const tr = state.tr
     const from = end - t.length
     const marks = state.doc.resolve(from + 1).marks().filter(x => x.type !== M.change)
-    if (m.text) tr.replaceWith(from, end, schema.text(m.text, marks)); else tr.delete(from, end)
+    // "Teh" at the start of a sentence becomes "The".
+    const typed = before.slice(-t.length), out = typed[0] !== t[0] && typed[0] === t[0].toUpperCase() ? m.text.slice(0, 1).toUpperCase() + m.text.slice(1) : m.text
+    if (out) tr.replaceWith(from, end, schema.text(out, marks)); else tr.delete(from, end)
     if (m.element && !lead.trim()) retype(tr, state.doc.resolve(from).before(), m.element)
     return tr
   }
@@ -90,14 +92,19 @@ export function typeText(env: EditorEnv, getState: () => EditorState, dispatch: 
     if (x) { dispatch(closeHistory(x)); dispatch(closeHistory(getState().tr)); return true }
   }
   if (conversion) {
-    dispatch(closeHistory(retype(getState().tr, l.pos, conversion)))
+    const now = getState()
+    // Every other transition sits at the right; a script fades in at the left, in capitals.
+    if (conversion === 'transition' && /^\s*fade in/i.test(before)) {
+      const words = (before + out).toUpperCase()
+      if (words !== before + out) dispatch(closeHistory(now.tr.replaceWith(start, start + words.length, schema.text(words, $from.marks()))))
+    } else dispatch(closeHistory(retype(now.tr, l.pos, conversion)))
     dispatch(closeHistory(getState().tr))
   }
   return true
 }
 
 const HEADING = /^(?:int|ext|i\/e|int\.?\/ext|ext\.?\/int)\.$/i
-const HEADING_SPACE = /^(?:INT|EXT|I\/E|INT\/EXT|EXT\/INT)\s$/
+const HEADING_SPACE = /^(?:INT|EXT|I\/E|INT\/EXT|EXT\/INT)\s$/i
 const CUT = /^(?:(?:(?:smash|match|jump|hard|time|quick|slow|flash) )?cut to|dissolve to|fade to(?: black| white)?|fade (?:in|out)|wipe to|intercut with|(?:smash|match|jump|time) cut):$/i
 const FADE_DOT = /^(?:FADE (?:IN|OUT|TO BLACK|TO WHITE))\.$/
 

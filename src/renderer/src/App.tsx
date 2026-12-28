@@ -35,7 +35,7 @@ function Center() {
   const view = useApp(s => s.view)
   const split = useApp(s => s.split)
   const ratio = useApp(s => s.prefs.splitRatio)
-  const docId = useApp(s => s.doc!.id)
+  const session = useApp(s => s.session)
   const [box, setBox] = useState<HTMLElement | null>(null)
   const width = box?.clientWidth ?? 1000
   const set = (splitRatio: number, done: boolean) => done ? useApp.getState().setPrefs({ splitRatio }) : useApp.setState(s => ({ prefs: { ...s.prefs, splitRatio } }))
@@ -43,12 +43,12 @@ function Center() {
   const First = PANES[view], Second = split ? PANES[split] : null
   return <main className="g-center" ref={setBox}>
     <section className="g-pane" data-pane="1" aria-label={name(view)} style={{ flex: Second ? `${ratio} 1 0` : '1 1 0' }}>
-      <ErrorBoundary name={`${name(view)} view`} resetKey={docId + view}><First key={docId + view} /></ErrorBoundary>
+      <ErrorBoundary name={`${name(view)} view`} resetKey={session + view}><First key={session + view} /></ErrorBoundary>
     </section>
     {Second && <>
       <div className="g-split-bar"><Resizer label="Split position" value={ratio * width} min={Math.min(320, width * 0.4)} max={Math.max(width - 320, width * 0.6)} side={1} reset={width * 0.55} onChange={(px, done) => set(px / width, done)} /></div>
       <section className="g-pane" data-pane="2" aria-label={name(split!)} style={{ flex: `${1 - ratio} 1 0` }}>
-        <ErrorBoundary name={`${name(split!)} view`} resetKey={docId + split}><Second key={docId + split} secondary /></ErrorBoundary>
+        <ErrorBoundary name={`${name(split!)} view`} resetKey={`${session}${split}`}><Second key={`${session}${split}`} secondary /></ErrorBoundary>
       </section>
     </>}
   </main>

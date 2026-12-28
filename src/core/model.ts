@@ -519,6 +519,18 @@ const LISTS: Record<string, Raw> = {
   characters: { name: '' }, macros: { id: '', trigger: '', text: '' }, sessions: { date: '', words: 0, pages: 0, minutes: 0 },
 }
 
+/** Fields a row may leave out. One of the wrong kind is dropped, because a bad value would stop an export. */
+const OPTIONAL: Record<string, Record<string, 'string' | 'number' | 'boolean'>> = {
+  notes: { elementId: 'string', general: 'boolean' }, tags: { notes: 'string' },
+  beats: { image: 'string', page: 'number', sceneId: 'string' }, flowLines: { label: 'string', color: 'string' }, outline: { beatId: 'string' },
+  characters: { color: 'string', highlight: 'boolean', voice: 'string', age: 'string', gender: 'string', role: 'string', want: 'string', need: 'string', notes: 'string' },
+  macros: { element: 'string' },
+}
+function optional(list: Raw[], kinds: Record<string, string>): Raw[] {
+  for (const row of list) for (const [k, kind] of Object.entries(kinds)) if (k in row && (typeof row[k] !== kind || (kind === 'number' && !isNum(row[k])))) delete row[k]
+  return list
+}
+
 function normalizeRuns(v: unknown): Run[] {
   return mergeRuns((Array.isArray(v) ? v : []).filter(r => isRaw(r) && typeof r.text === 'string').map(r => {
     const out = { ...r }
@@ -603,7 +615,7 @@ export function normalizeDocument(input: unknown): ScriptDocument {
   doc.styles = base.styles
   doc.customElements = (Array.isArray(raw.customElements) ? raw.customElements as unknown[] : []).filter(isRaw).filter(c => typeof c.name === 'string' && c.name && ELEMENT_TYPES.includes(c.type))
     .map(c => ({ name: c.name, type: c.type, style: readStyle(base.styles[c.type as ElementType], c.style) }))
-  for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? rows((raw as Raw)[k], shape) : (base as any)[k]
+  for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? optional(rows((raw as Raw)[k], shape), OPTIONAL[k] ?? {}) : (base as any)[k]
   if (Array.isArray(raw.unsuggested)) doc.unsuggested = raw.unsuggested.filter(x => typeof x === 'string'); else delete doc.unsuggested
   doc.ignoredWords = strings(raw.ignoredWords)
   doc.snapshots = rows<Snapshot>(raw.snapshots, { id: '', name: '', at: '' }).map(s => ({ ...s, elements: normalizeElements(s.elements) }))

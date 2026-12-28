@@ -139,12 +139,28 @@ export const TOOLS: Tool[] = [
     run: a => edit(a, d => { const now = new Date().toISOString(); const note = { id: uid('n'), title: a.title ?? '', text: a.text, category: a.category ?? 'General', color: '#e0a526', author: d.author, createdAt: now, updatedAt: now, resolved: false, general: true }; return { doc: { ...d, notes: [...d.notes, note] }, result: { id: note.id } } }) },
   { name: 'list_notes', description: 'Every ScriptNote.', props: SCRIPT, run: a => load(a).notes },
   { name: 'get_report', description: 'Production report as rows.', props: { ...SCRIPT, report: { type: 'string', enum: Object.keys(REPORTS) } }, required: ['report'],
-    run: a => { const r = REPORTS[a.report]; if (!r) throw new Error(`No report ${a.report}.`); const d = load(a); return r(d, layoutScript(d)) } },
+    run: a => { const r = Object.hasOwn(REPORTS, a.report) ? REPORTS[a.report] : null; if (!r) throw new Error(`No report ${a.report}.`); const d = load(a); return r(d, layoutScript(d)) } },
   { name: 'check_format', description: 'Formatting problems in the script.', props: SCRIPT, run: a => checkFormat(load(a)).map(({ fix, ...i }) => i) },
 ]
 
+/** Say plainly what is wrong with an argument, before it reaches the script. */
+function checked(name: string, v: any, s: any): void {
+  const fail = (what: string) => { throw new Error(`\`${name}\` must be ${what}.`) }
+  if (s.enum && !s.enum.includes(v)) fail(`one of ${s.enum.join(', ')}`)
+  if (s.type === 'string' && typeof v !== 'string') fail('text')
+  if (s.type === 'boolean' && typeof v !== 'boolean') fail('true or false')
+  if (s.type === 'integer' && (!Number.isInteger(v) || v < (s.minimum ?? 0) || v > (s.maximum ?? Infinity))) fail(s.maximum ? `a whole number from ${s.minimum} to ${s.maximum}` : 'a whole number')
+  if (s.type === 'array') { if (!Array.isArray(v)) fail('a list'); v.forEach((x: unknown, i: number) => checked(`${name}[${i}]`, x, s.items)) }
+  if (s.type === 'object') {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) fail('an object')
+    for (const k of s.required ?? []) if (v[k] === undefined) fail(`an object with ${s.required.join(' and ')}`)
+    for (const [k, x] of Object.entries(s.properties ?? {})) if (v[k] !== undefined) checked(`${name}.${k}`, v[k], x)
+  }
+}
+
 type Msg = { id?: unknown; method?: string; params?: any }
 export async function handle(m: Msg): Promise<object | null> {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } }
   const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result })
   if (m.id === undefined) return null
   switch (m.method) {
@@ -155,8 +171,12 @@ export async function handle(m: Msg): Promise<object | null> {
       const tool = TOOLS.find(t => t.name === m.params?.name)
       if (!tool) return { jsonrpc: '2.0', id: m.id, error: { code: -32602, message: `Unknown tool ${m.params?.name}` } }
       try {
-        const a = m.params.arguments ?? {}
+        const given = m.params.arguments ?? {}
+        if (typeof given !== 'object' || Array.isArray(given)) throw new Error('Arguments must be an object.')
+        // A null means the same as leaving it out.
+        const a: Args = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== null))
         for (const k of tool.required ?? []) if (a[k] === undefined) throw new Error(`Missing argument: ${k}`)
+        for (const [k, s] of Object.entries(tool.props)) if (a[k] !== undefined) checked(k, a[k], s)
         return ok({ content: [{ type: 'text', text: JSON.stringify(await tool.run(a), null, 1) }] })
       } catch (e) { return ok({ isError: true, content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }] }) }
     }

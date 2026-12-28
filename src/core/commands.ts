@@ -62,6 +62,7 @@ export const COMMANDS: CommandDef[] = [
   c('View', 6, 'view.zoomIn', 'Zoom In', 'CmdOrCtrl+='),
   c('View', 6, 'view.zoomOut', 'Zoom Out', 'CmdOrCtrl+-'),
   c('View', 6, 'view.zoomReset', 'Actual Size', 'CmdOrCtrl+0'),
+  c('View', 6, 'view.zoomFit', 'Fit Page Width', undefined, { check: true }),
   c('Format', 1, 'el.scene', 'Scene Heading', 'CmdOrCtrl+1', { sub: 'Element' }),
   c('Format', 1, 'el.action', 'Action', 'CmdOrCtrl+2', { sub: 'Element' }),
   c('Format', 1, 'el.character', 'Character', 'CmdOrCtrl+3', { sub: 'Element' }),

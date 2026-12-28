@@ -307,7 +307,8 @@ function suggestAll(doc: ScriptDocument, elementId: string | null, type: Element
 }
 
 const TRANSITION = /^(?:(?:SMASH|MATCH|JUMP|HARD|TIME|QUICK|SLOW|FLASH)\s+)?(?:CUT|DISSOLVE|FADE|WIPE|IRIS)\s+(?:BACK\s+)?TO\s*:$/i
-const TRANSITION_EXACT = /^(?:FADE\s+(?:IN|OUT)\s*[.:]|FADE\s+TO\s+(?:BLACK|WHITE)\s*[.:]|(?:TIME|JUMP|SMASH|MATCH)\s+CUT\s*:|INTERCUT(?:\s+WITH)?\s*:)$/i
+// FADE IN: is not one of these: it opens a script at the left margin.
+const TRANSITION_EXACT = /^(?:FADE\s+OUT\s*[.:]|FADE\s+TO\s+(?:BLACK|WHITE)\s*[.:]|(?:TIME|JUMP|SMASH|MATCH)\s+CUT\s*:|INTERCUT(?:\s+WITH)?\s*:)$/i
 const ACT = /^(?:ACT\s+(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|[IVX]+|\d+)|TEASER|COLD OPEN|END OF (?:ACT\b.*|TEASER|COLD OPEN|EPISODE|SHOW))$/
 
 /** The element a freshly typed line obviously wants to be, or null to leave it alone. */

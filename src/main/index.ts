@@ -8,7 +8,7 @@ import { forgetWord, learnWord, retrySpelling, setSpelling, spellStub, spellingS
 import { NO_STATE, buildMenu, isCheckable, isChecked } from './menu'
 import { printPages, renderPdf } from './pdf'
 import { APP_URL, registerScheme, serveRenderer } from './protocol'
-import { Backups, JsonFile, Links, PrefsStore, Recents, Recovery, Templates, atomicWrite, digest, digestOf, isRecord, sameFile, settled, type FileLink, type StoredRecovery } from './storage'
+import { Backups, JsonFile, Links, PrefsStore, Recents, Recovery, Templates, atomicWrite, digest, digestOf, isRecord, sameFile, settled, soon, type FileLink, type StoredRecovery } from './storage'
 import { checkForUpdates } from './updates'
 import { KIND_FILTERS, MIN_SIZE, TITLEBAR_HEIGHT, cascade, extOf, externalUrl, fileError, filesFromArgv, fitBounds, isKind, isOpenable, isScriptPath, safeFileName, scriptId, shellTheme, windowLabels, withExtension, type Rect } from './util'
 import { ScriptWindow } from './window'
@@ -42,6 +42,8 @@ const prefs = new PrefsStore(userData)
 const recents = new Recents(userData)
 const backups = new Backups(join(userData, 'backups'))
 const links = new Links(userData)
+/** Where each script was last opened or saved, to tell a copy from a script that moved. */
+const homes = new Links(userData, 'homes')
 const recovery = new Recovery(join(userData, 'recovery'))
 const templates = new Templates(join(userData, 'templates'))
 interface WindowState { bounds?: Partial<Rect>; maximized?: boolean; fullscreen?: boolean }
@@ -280,6 +282,11 @@ async function createWindow(first: FirstScript | null = null, path: string | nul
     windows.splice(windows.indexOf(w), 1)
     const key = w.agreed && !w.dead && w.docId && w.recovery.get(w.docId)
     if (key) void recovery.clear(key).catch(e => console.error(e))
+    // The window crashed, hung or was closed by force: its copies wait on the Home screen, and nothing else may write over them.
+    else if (!w.agreed || w.dead) {
+      for (const k of w.recovery.values()) leftovers.add(k)
+      share({ recovery: true })
+    }
     if (current === w) inFront(byRecent()[0] ?? null); else refreshMenu()
   })
   win.on('page-title-updated', e => e.preventDefault())
@@ -406,20 +413,34 @@ async function notElsewhere(w: ScriptWindow, path: string): Promise<void> {
   if (owner && owner !== w) throw new Error(`“${basename(path)}” is open in another window. Close it there first, or choose another name.`)
 }
 
+/** The start of a file, or nothing when it cannot be read. */
+async function head(path: string): Promise<string> {
+  const f = await fs.open(path).catch(() => null)
+  if (!f) return ''
+  try { const { buffer, bytesRead } = await f.read(Buffer.alloc(2048), 0, 2048, 0); return buffer.toString('utf8', 0, bytesRead) } catch { return '' } finally { await f.close() }
+}
 async function readFile(w: ScriptWindow, path: string): Promise<OpenedFile> {
   try {
     const st = await fs.stat(path)
     if (st.isDirectory()) throw Object.assign(new Error('Is a directory'), { code: 'EISDIR' })
     if (st.size > MAX_FILE) throw new Error('The file is larger than 256 MB.')
     // Looking at the open script's own file, to compare it, must not hide that someone changed it.
-    if (path !== w.path) await w.versions.note(path)
+    const own = path === w.path
+    if (!own) await w.versions.note(path)
     const bytes = new Uint8Array(await fs.readFile(path))
+    if (!own) w.versions.holds(path, digest(bytes))
     const ext = extOf(path)
     if (ext === 'fdx') w.read.set(path, digest(bytes))
     const id = ext === 'goldenrod' ? scriptId(new TextDecoder().decode(bytes.subarray(0, 2048))) : null
     if (id) w.known.add(id)
     if (isScriptPath(path)) await noteRecent(path)
-    return { path, name: basename(path), ext, bytes }
+    // The same script found in a second place, with the first still there, is a copy. If the first is gone, it moved.
+    const home = id ? (await homes.get(id))?.path : null
+    // A drive that is asleep must not hold up opening; then nothing is concluded.
+    const other = home && home !== path ? await soon(sameFile(home, path).then(async same => (same ? '' : head(home))), 1500).catch(() => null) : ''
+    const twin = !!other && scriptId(other) === id
+    if (id && !twin && other !== null && home !== path) await homes.set(id, { path, hash: '', confirmed: false }).catch(e => console.error(e))
+    return { path, name: basename(path), ext, bytes, ...(twin ? { twin } : {}) }
   } catch (e) { throw fileError(e, 'open', path) }
 }
 
@@ -515,19 +536,26 @@ const handlers: Record<string, (w: ScriptWindow, ...a: unknown[]) => unknown> = 
     const body = typeof data === 'string' || data instanceof Uint8Array ? data : bad('file contents')
     const o = options === undefined || options === null ? {} : record(options, 'options')
     const docId = o.docId === undefined ? null : nonEmpty(o.docId, 'document id')
+    const changed = await w.versions.changed(path)
+    if (changed && o.careful === true) return 'changed'
     // Changes another program made to this file are always kept as a backup before they are replaced.
-    const keep = o.backup === true || await w.versions.changed(path)
+    const keep = o.backup === true || changed
       ? (target: string) => backups.keep(docId ? backupId(docId, target) : `path-${digest(path).slice(0, 24)}`, target)
-        // A failed backup must not stop the save itself.
-        .catch(e => console.error('Could not keep a backup', e))
+        .catch(e => {
+          console.error('Could not keep a backup', e)
+          // A failed backup must not stop an ordinary save, but someone else's version is never lost to one.
+          if (o.sure === true) throw new Error('The other version could not be kept as a backup, so nothing was replaced. Save yours under a new name instead.')
+        })
       : undefined
     try { await atomicWrite(path, body, keep) } catch (e) { throw fileError(e, 'save', path) }
-    await w.versions.note(path)
+    await w.versions.note(path, digest(body))
     // An ordinary export over the linked .fdx is ours too, not a change someone else made.
     const link = docId && w.known.has(docId) ? await links.get(docId) : null
     if (link && link.path === path) await links.set(docId!, { ...link, hash: digest(body) })
     // Exports are not documents to come back to; saved scripts are.
     if (extOf(path) === 'goldenrod' || (docId && isScriptPath(path))) await noteRecent(path)
+    if (extOf(path) === 'goldenrod' && docId) { w.known.add(docId); await homes.set(docId, { path, hash: '', confirmed: false }).catch(e => console.error(e)) }
+    return 'saved'
   },
   recents: () => recents.described(),
   clearRecents: () => clearRecents(),

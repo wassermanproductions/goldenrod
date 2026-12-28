@@ -58,6 +58,12 @@ function struck(slice: Slice, author: string, del: Mark): Slice | null {
       const first = i === 0 && openStart > 0, last = i === f.childCount - 1 && openEnd > 0
       const inner = walk(n.content, first ? openStart - 1 : 0, last ? openEnd - 1 : 0)
       if (n.type === N.line && !inner.size && n.content.size && !first && !last) return
+      if (n.type !== N.line && !inner.size && n.content.size) {
+        // A column cannot be empty, so it keeps one blank line beside the other column's struck text.
+        const blank = n.firstChild?.type === N.line ? n.firstChild.copy(Fragment.empty) : null
+        if (blank) out.push(n.copy(Fragment.from(blank)))
+        return
+      }
       out.push(n.copy(inner))
     })
     return Fragment.fromArray(out)

@@ -22,7 +22,7 @@ const DIALOGS: Record<string, [DialogId, unknown?]> = {
 }
 /** Usable with no script open. */
 const ANYWHERE = new Set(['file.new', 'file.newWindow', 'window.next', 'file.newTemplate', 'file.open', 'file.home', 'file.close', 'file.import', 'edit.palette', 'edit.undo', 'edit.redo', 'help.shortcuts', 'help.sample',
-  'help.website', 'help.support', 'help.updates', 'app.about', 'app.settings', 'view.theme.light', 'view.theme.dark', 'view.theme.midnight', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'])
+  'help.website', 'help.support', 'help.updates', 'app.about', 'app.settings', 'view.theme.light', 'view.theme.dark', 'view.theme.midnight', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset', 'view.zoomFit'])
 export const isEditorCommand = (id: string) => (id.startsWith('el.') || id.startsWith('fmt.') || id.startsWith('ins.') || id === 'edit.selectScene' || id === 'prod.markRevised' || id === 'prod.clearRevised') && !DIALOGS[id]
 export const canRun = (id: string) => ANYWHERE.has(id) || (!!app().doc && (id !== 'file.exportBack' || !!app().linked))
 /** What a command is called right now. */
@@ -51,7 +51,11 @@ function show(view: View) {
     withEditor(ed => { if (elementId) ed.scrollTo(elementId); ed.focus() })
   }
 }
-const zoom = (n: number) => app().setPrefs({ zoom: Math.round(Math.min(2.5, Math.max(0.5, n)) * 100) / 100 })
+/** A zoom chosen by hand holds even where lines run off the side. One that fits keeps making room for panels. */
+export function zoomTo(n: number) {
+  const zoom = Math.round(Math.min(2.5, Math.max(0.5, n)) * 100) / 100
+  app().setPrefs({ zoom, zoomMode: zoom <= app().zoomed.limit ? 'auto' : 'fixed' })
+}
 
 export function runCommand(id: string, arg?: unknown): void {
   const s = app()
@@ -107,9 +111,10 @@ export function runCommand(id: string, arg?: unknown): void {
     case 'view.theme.light': return s.setPrefs({ theme: 'light' })
     case 'view.theme.dark': return s.setPrefs({ theme: 'dark' })
     case 'view.theme.midnight': return s.setPrefs({ theme: 'midnight' })
-    case 'view.zoomIn': return zoom(s.prefs.zoom + 0.1)
-    case 'view.zoomOut': return zoom(s.prefs.zoom - 0.1)
-    case 'view.zoomReset': return zoom(1)
+    case 'view.zoomIn': return zoomTo(s.zoomed.shown + 0.1)
+    case 'view.zoomOut': return zoomTo(s.zoomed.shown - 0.1)
+    case 'view.zoomReset': return zoomTo(1)
+    case 'view.zoomFit': return s.prefs.zoomMode === 'fit' ? zoomTo(1) : s.setPrefs({ zoomMode: 'fit' })
     case 'tools.spelling': return openTool('spelling')
     case 'tools.thesaurus': return openTool('thesaurus', arg as WordSpot | undefined)
     case 'prod.omit': return s.selection.sceneId ? toggleOmit([s.selection.sceneId]) : s.toast('Put the cursor in a scene first.')
@@ -157,7 +162,7 @@ export function menuState(): MenuMarks {
   const s = app(), p = s.prefs, d = s.doc
   return { disabled: s.linked ? [] : ['file.exportBack'], labels: s.linked ? { 'file.exportBack': `Export Back to ${s.linked.name}` } : {}, element: d && s.selection.type ? s.selection.type + (typeof s.selection.outline === 'number' ? s.selection.outline : '') : null, checked: {
     'view.split': !!s.split, 'view.splitScript': s.view === 'script' && s.split === 'script', 'view.navigator': p.navigator && !s.focus, 'view.inspector': p.inspector && !s.focus, 'view.pages': p.mode === 'pages', 'view.draft': p.mode === 'draft',
-    'view.outlineText': p.outlineText, 'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.notes': !p.hideNotes, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
+    'view.outlineText': p.outlineText, 'view.zoomFit': p.zoomMode === 'fit', 'view.focus': s.focus, 'view.typewriter': p.typewriter, 'view.notes': !p.hideNotes, 'view.theme.light': p.theme === 'light', 'view.theme.dark': p.theme === 'dark', 'view.theme.midnight': p.theme === 'midnight',
     'prod.revisionMode': !!d?.revisions.mode, 'prod.lockPages': !!d?.lockedPages.length, 'prod.trackChanges': !!d?.trackChanges,
   } }
 }

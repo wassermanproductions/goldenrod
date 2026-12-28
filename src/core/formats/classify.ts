@@ -90,6 +90,8 @@ export function classifyLines(lines: SourceLine[], opts: ClassifyOptions): Scrip
   let speaking = false
   let sawMore = ''
 
+  // How far full lines of action reach.
+  const edge = lines.reduce((m, l) => (!l.dual && l.x < col.margin + 0.3 ? Math.max(m, l.right ?? 0) : m), 0)
   lines.forEach((line, i) => {
     const text = textOfLine(line)
     if (!text) return
@@ -135,7 +137,9 @@ export function classifyLines(lines: SourceLine[], opts: ClassifyOptions): Scrip
       if (type === 'dialogue') wraps = true
       else if (type === 'parenthetical') wraps = last!.cont
       else if (type === 'action') {
-        if (line.pageTop) wraps = !endsSentence(before) && Math.abs(last!.line.x - line.x) < 0.3
+        // Over a page break the space between paragraphs is gone. A line that stopped with room for the next word ended one.
+        const room = edge - (last!.line.right ?? 0) - 0.1 * (text.split(/\s/, 1)[0].length + 1)
+        if (line.pageTop) wraps = (!endsSentence(before) || (room < -0.05 && edge > col.margin + 4)) && Math.abs(last!.line.x - line.x) < 0.3
         else wraps = line.gap === 0 && Math.abs(last!.line.x - line.x) < 0.3
       } else if (type === 'scene') wraps = line.gap === 0 && !SCENE_RE.test(text)
     }

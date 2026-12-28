@@ -10,16 +10,16 @@ import './editor.css'
  */
 export function ScriptEditor({ secondary = false }: { secondary?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
-  const docId = useApp(s => s.doc?.id)
+  const session = useApp(s => (s.doc ? s.session : 0))
   const hideNotes = useApp(s => s.prefs.hideNotes)
   useEffect(() => {
-    if (!docId || !host.current) return
-    const ctl = controllerFor(docId)
+    if (!session || !host.current) return
+    const ctl = controllerFor(session)
     const view = new ScriptView(host.current, ctl, secondary)
     ctl.attach(view)
     if (import.meta.env.DEV) (window as any).__editor = { ctl, view }
     return () => { ctl.detach(view); view.destroy() }
-  }, [docId, secondary])
-  return docId ? <div className="gr-root" ref={host} data-secondary={secondary || undefined} data-hidenotes={hideNotes || undefined} /> : null
+  }, [session, secondary])
+  return session ? <div className="gr-root" ref={host} data-secondary={secondary || undefined} data-hidenotes={hideNotes || undefined} /> : null
 }
 export default ScriptEditor

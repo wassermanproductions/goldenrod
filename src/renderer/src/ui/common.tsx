@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { Icon } from '../icons'
 import { keysFor } from '../keys'
+import { draft } from '../state/drafts'
+import { useApp } from '../state/store'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 export const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`
@@ -47,22 +49,42 @@ export function NumberInput({ value, onChange, min = 0, max = 1e6, step = 1, ...
     onBlur={e => { if (text !== null) commit(e.target.value); setText(null) }} {...p} />
 }
 
-/** Text input that commits on blur or Return, so a rename is one undo step. Escape restores. */
+/**
+ * Text input that commits on blur or Return, so a rename is one undo step. Longer text also commits in pauses.
+ * Escape cancels a rename (a field that opened by itself) and otherwise keeps the words and returns to the script.
+ */
 export function CommitInput({ value, onCommit, multiline, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value'> & { value: string; onCommit: (v: string) => void; multiline?: boolean }) {
   const [text, setText] = useState(value)
-  const live = useRef(value)
   const commitRef = useRef(onCommit); commitRef.current = onCommit
-  const last = useRef(value)
-  useEffect(() => { setText(value); live.current = value; last.current = value }, [value])
-  const commit = () => { if (live.current !== last.current) { last.current = live.current; commitRef.current(live.current) } }
-  useEffect(() => () => commit(), [])
+  const held = useRef({ live: value, last: value, timer: 0 }).current
+  useEffect(() => {
+    held.last = value
+    // A commit in a pause may come back trimmed; the space just typed stays.
+    if (value.trim() === held.live.trim()) return
+    setText(value); held.live = value
+  }, [value])
+  const [commit] = useState(() => () => {
+    clearTimeout(held.timer); draft.drop(commit)
+    if (held.live !== held.last) { held.last = held.live; commitRef.current(held.live) }
+  })
+  useEffect(() => commit, [])
   const props = {
     ...p, value: text,
-    onChange: (e: { target: { value: string } }) => { setText(e.target.value); live.current = e.target.value },
-    onBlur: commit,
+    onChange: (e: { target: { value: string } }) => {
+      setText(e.target.value); held.live = e.target.value
+      draft.hold(commit)
+      if (multiline) { clearTimeout(held.timer); held.timer = window.setTimeout(commit, 1000) }
+    },
+    onBlur: () => { commit(); if (held.live !== value) setText(held.live) },
     onKeyDown: (e: React.KeyboardEvent<any>) => {
       if (e.key === 'Enter' && (!multiline || e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur() }
-      else if (e.key === 'Escape') { e.stopPropagation(); setText(value); live.current = value; const t = e.currentTarget; requestAnimationFrame(() => t.blur()) }
+      else if (e.key === 'Escape') {
+        e.stopPropagation()
+        const t = e.currentTarget as HTMLElement
+        if (p.autoFocus) { setText(value); held.live = value; requestAnimationFrame(() => t.blur()); return }
+        t.blur()
+        if (!t.closest('[role=dialog]')) useApp.getState().editor?.focus()
+      }
     },
   }
   return multiline ? <Textarea {...(props as any)} /> : <Input {...(props as any)} />

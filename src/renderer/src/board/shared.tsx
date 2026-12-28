@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { ScriptDocument } from '@core/model'
 import type { Layout } from '@core/layout'
 import { positionsOf } from '@core/planning'
+import { draft as held } from '../state/drafts'
 import { useApp } from '../state/store'
 import { freshLayout } from '../state/derived'
 import { Icon } from '../icons'
@@ -91,11 +92,11 @@ export function Field({ value, onCommit, delay = 250, single, onDone, ...rest }:
   const live = useRef({ draft: value, saved: value, onCommit })
   live.current.onCommit = onCommit
   const timer = useRef(0)
-  const flush = () => {
-    window.clearTimeout(timer.current)
+  const [flush] = useState(() => () => {
+    window.clearTimeout(timer.current); held.drop(flush)
     const l = live.current
     if (l.draft !== l.saved) { l.saved = l.draft; l.onCommit(l.draft) }
-  }
+  })
   useEffect(() => {
     if (value === live.current.saved) return
     live.current.saved = live.current.draft = value
@@ -107,7 +108,7 @@ export function Field({ value, onCommit, delay = 250, single, onDone, ...rest }:
       onChange={e => {
         const v = single ? e.target.value.replace(/\n/g, ' ') : e.target.value
         live.current.draft = v
-        setDraft(v)
+        setDraft(v); held.hold(flush)
         window.clearTimeout(timer.current)
         timer.current = window.setTimeout(flush, delay)
       }}
@@ -130,7 +131,10 @@ export function NumberField({ value, onCommit, label, min = 1, max = 999, step =
 }) {
   const shown = value === undefined ? '' : String(Math.round(value * 1000) / 1000)
   const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
+  const now = useRef<() => void>(() => {})
+  const [commit] = useState(() => () => now.current())
+  now.current = () => {
+    held.drop(commit)
     if (draft === null) return
     const n = parseFloat(draft)
     const next = draft.trim() === '' || Number.isNaN(n) ? undefined : Math.min(max, Math.max(min, n))
@@ -139,10 +143,10 @@ export function NumberField({ value, onCommit, label, min = 1, max = 999, step =
   }
   return (
     <input className="pl-num" type="number" inputMode="decimal" aria-label={label} min={min} max={max} step={step} placeholder={placeholder}
-      value={draft ?? shown} onChange={e => setDraft(e.target.value)} onBlur={commit}
+      value={draft ?? shown} onChange={e => { setDraft(e.target.value); held.hold(commit) }} onBlur={commit}
       onKeyDown={e => {
         if (e.key === 'Enter') { commit(); e.currentTarget.select() }
-        if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur() }
+        if (e.key === 'Escape') { held.drop(commit); setDraft(null); e.currentTarget.blur() }
         if (!modKey(e)) e.stopPropagation()
       }} />
   )

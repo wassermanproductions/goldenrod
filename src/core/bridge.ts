@@ -4,7 +4,7 @@ export type FileKind = 'goldenrod' | 'fdx' | 'fdr' | 'fountain' | 'txt' | 'pdf' 
 export type { DaySession } from './model'
 import type { DaySession } from './model'
 
-export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
+export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array; /** A copy, made outside the app, of a script that is still where it was. */ twin?: boolean }
 export interface RecentFile { path: string; name: string; at: string; exists: boolean }
 export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
 /** `ok` is false while a chosen folder cannot be used; backups then go to the app's own folder. */
@@ -71,8 +71,11 @@ export interface GoldenrodBridge {
   pathForFile(file: File): string
   /** Show a save dialog. Null when cancelled. */
   saveDialog(suggestedName: string, kind: FileKind): Promise<string | null>
-  /** Atomic write (temp file + rename). `backup` keeps a timestamped copy of what it replaces. Only paths granted by a dialog, recents or an OS open event are writable. */
-  write(path: string, data: string | Uint8Array, opts?: { backup?: boolean; docId?: string }): Promise<void>
+  /**
+   * Atomic write (temp file + rename). `backup` keeps a timestamped copy of what it replaces. Only paths granted by a dialog, recents or an OS open event are writable.
+   * With `careful`, a file another program has changed is left alone and the answer is `changed`. `sure` replaces it, but only once its backup exists.
+   */
+  write(path: string, data: string | Uint8Array, opts?: { backup?: boolean; docId?: string; careful?: boolean; sure?: boolean }): Promise<'saved' | 'changed'>
   recents(): Promise<RecentFile[]>
   clearRecents(): Promise<void>
   /** Crash recovery: the unsaved state of an open document. */
