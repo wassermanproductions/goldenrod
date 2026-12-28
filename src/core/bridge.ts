@@ -1,0 +1,56 @@
+/** The only surface the renderer may use to reach the desktop. Implemented in src/preload. */
+export type FileKind = 'goldenrod' | 'fdx' | 'fountain' | 'txt' | 'pdf' | 'html' | 'rtf' | 'docx' | 'csv' | 'json' | 'image'
+
+export interface OpenedFile { path: string; name: string; ext: string; bytes: Uint8Array }
+export interface RecentFile { path: string; name: string; at: string; exists: boolean }
+export interface RecoveryItem { id: string; title: string; path: string | null; at: string; json: string }
+export interface BackupItem { file: string; at: string; size: number }
+export interface PdfOptions { width: number; height: number; outline: boolean }
+export interface UpdateInfo { current: string; latest: string | null; url: string; available: boolean }
+
+export interface GoldenrodBridge {
+  platform: 'darwin' | 'win32' | 'linux'
+  version: string
+  /** Show an open dialog. Null when cancelled. */
+  open(kinds: FileKind[]): Promise<OpenedFile | null>
+  /** Read a path that came from recents, a drop, or an OS open event. */
+  readPath(path: string): Promise<OpenedFile>
+  /** Path of a dropped File. */
+  pathForFile(file: File): string
+  /** Show a save dialog. Null when cancelled. */
+  saveDialog(suggestedName: string, kind: FileKind): Promise<string | null>
+  /** Atomic write (temp file + rename). `backup` keeps a timestamped copy of what it replaces. Only paths granted by a dialog, recents or an OS open event are writable. */
+  write(path: string, data: string | Uint8Array, opts?: { backup?: boolean; docId?: string }): Promise<void>
+  recents(): Promise<RecentFile[]>
+  clearRecents(): Promise<void>
+  /** Crash recovery: the unsaved state of an open document. */
+  recoverySave(item: Omit<RecoveryItem, 'at'>): Promise<void>
+  recoveryClear(id: string): Promise<void>
+  recoveryList(): Promise<RecoveryItem[]>
+  backups(docId: string): Promise<BackupItem[]>
+  readBackup(docId: string, file: string): Promise<string>
+  /** Render self-contained print HTML to PDF bytes. */
+  toPdf(html: string, opts: PdfOptions): Promise<Uint8Array>
+  /** Native print dialog for print HTML. */
+  print(html: string, opts: PdfOptions): Promise<void>
+  getPrefs<T extends object>(): Promise<Partial<T>>
+  setPrefs(prefs: object): Promise<void>
+  /** Window title, unsaved dot, represented file. */
+  setWindow(state: { title: string; dirty: boolean; path: string | null }): void
+  /** Menu check marks and enabled state, keyed by command id. */
+  setMenuState(state: { checked: Record<string, boolean>; element: string | null }): void
+  /** Native three-way prompt; index of the pressed button. */
+  confirm(opts: { message: string; detail?: string; buttons: string[]; cancelId?: number }): Promise<number>
+  openExternal(url: string): Promise<void>
+  revealPath(path: string): Promise<void>
+  checkForUpdates(): Promise<UpdateInfo>
+  /** Commands from the native menu. Returns an unsubscribe function. */
+  onCommand(fn: (id: string) => void): () => void
+  onOpenPath(fn: (path: string) => void): () => void
+  /** The window wants to close; answer with allowClose. */
+  onCloseRequest(fn: () => void): () => void
+  allowClose(ok: boolean): void
+  /** Tell main the renderer is ready to receive open-path events. */
+  ready(): void
+}
+declare global { interface Window { goldenrod: GoldenrodBridge } }
