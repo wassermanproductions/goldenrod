@@ -33,4 +33,4 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get install -y -q fonts-noto-cjk >/dev/null
-          xvfb-run -a npx playwright test --shard=${{ matrix.part }}/2
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" npx playwright test --shard=${{ matrix.part }}/2
