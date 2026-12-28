@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { constants, promises as fs } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { BackupItem, RecentFile, RecoveryItem } from '@core/bridge'
-import { backupDate, backupName, backupsToDrop, extOf, fileError, isBackupName, safeId } from './util'
+import { backupDate, backupName, backupsToDrop, compareBackups, extOf, fileError, isBackupName, safeId } from './util'
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException)?.code
@@ -33,9 +33,10 @@ export async function renameRetry(from: string, to: string, retry = process.plat
 /** Follow links, so saving through a link updates the file it points at. */
 async function realTarget(path: string): Promise<string> {
   try { return await fs.realpath(path) } catch (e) {
-    if (codeOf(e) !== 'ENOENT') throw e
+    if (codeOf(e) === 'ELOOP') throw e
   }
-  // Missing file, or a link whose target is missing.
+  // Missing file, a link whose target is missing, or a Windows drive (RAM disk, some network
+  // shares) that cannot resolve real paths but reads and writes normally.
   let p = path
   for (let i = 0; i < 40; i++) {
     let link: string
@@ -146,6 +147,25 @@ export class Recents {
   }
 }
 
+/** What a file looked like when the app last read or wrote it, to notice changes made by another program. */
+export class DiskVersions {
+  private readonly seen = new Map<string, string>()
+  private async look(path: string): Promise<string | null> {
+    const st = await fs.stat(path).catch(() => null)
+    return st && `${st.mtimeMs}:${st.size}`
+  }
+  /** Call before reading or right after writing. */
+  async note(path: string): Promise<void> {
+    const v = await this.look(path)
+    if (v) this.seen.set(path, v); else this.seen.delete(path)
+  }
+  /** True only when the file was seen before and is different now. */
+  async changed(path: string): Promise<boolean> {
+    const was = this.seen.get(path), now = was && await this.look(path)
+    return !!now && now !== was
+  }
+}
+
 export class Backups {
   constructor(private readonly dir: string) {}
   private folder(docId: string) { return join(this.dir, safeId(docId)) }
@@ -153,7 +173,7 @@ export class Backups {
   async keep(docId: string, source: string, now = new Date()): Promise<void> {
     const dir = this.folder(docId)
     await fs.mkdir(dir, { recursive: true })
-    const names = (await fs.readdir(dir)).filter(isBackupName).sort()
+    const names = (await fs.readdir(dir)).filter(isBackupName).sort(compareBackups)
     const bytes = await fs.readFile(source)
     const last = names.at(-1)
     if (last) {
@@ -173,7 +193,7 @@ export class Backups {
       const st = await fs.stat(join(dir, file)).catch(() => null)
       return st?.isFile() ? { file, at: backupDate(file)!.toISOString(), size: st.size } : null
     }))
-    return items.filter(i => i !== null).sort((a, b) => (a.file < b.file ? 1 : -1))
+    return items.filter(i => i !== null).sort((a, b) => compareBackups(b.file, a.file))
   }
   async read(docId: string, file: string): Promise<string> {
     if (!isBackupName(file)) throw new Error('That is not a backup.')

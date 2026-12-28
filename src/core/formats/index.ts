@@ -46,10 +46,11 @@ function dialogueCsv(doc: ScriptDocument): string {
     return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const rows = [['#', 'Scene', 'Scene heading', 'Character', 'Extension', 'Direction', 'Dialogue']]
-  let heading = '', number = '', ordinal = 0, who = '', extension = '', direction = '', n = 0
+  let heading = '', number = '', ordinal = doc.numbering.start, who = '', extension = '', direction = '', n = 0
   for (const e of doc.elements) {
     const text = liveTextOf(e).trim()
-    if (e.type === 'scene') { heading = text.toUpperCase(); number = e.scene?.number || String(++ordinal); if (e.scene?.number) ordinal++; who = '' }
+    if (e.type === 'scene') { heading = text.toUpperCase(); number = e.scene?.number || String(ordinal); ordinal++; who = '' }
+    else if (e.type === 'act') { heading = number = who = '' }
     else if (e.type === 'character') { who = characterName(text); extension = (text.match(/\([^()]*\)/g) ?? []).join(' '); direction = '' }
     else if (e.type === 'parenthetical') direction = text
     else if ((e.type === 'dialogue' || e.type === 'lyrics') && text) { rows.push([String(++n), number, heading, who, extension, direction, text]); direction = '' }

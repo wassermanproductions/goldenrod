@@ -1,6 +1,7 @@
 /** Production and writing reports. Every report is a plain table the UI, print and CSV export share. */
 import { formatEighths as eighthsLabel, layoutScript, sceneLengths, type Layout } from './layout'
 import { liveTextOf, type ScriptDocument, type ScriptElement } from './model'
+import { sceneEnd } from './numbering'
 import { characterName, parseHeading, type ParsedHeading } from './smart'
 
 export interface ReportColumn { key: string; label: string; align?: 'left' | 'center' | 'right'; /** Relative width. */ width?: number }
@@ -92,7 +93,7 @@ export function analyzeScenes(doc: ScriptDocument, layout: Layout = layoutScript
   let lastTime: SceneData['timeOfDay'] = 'OTHER'
   return starts.map((start, index) => {
     const element = doc.elements[start]
-    const end = starts[index + 1] ?? doc.elements.length
+    const end = sceneEnd(doc.elements, start)
     while (s < speeches.length && speeches[s].index < start) s++
     const mine: Speech[] = []
     while (s < speeches.length && speeches[s].index < end) mine.push(speeches[s++])
@@ -117,7 +118,7 @@ export function analyzeScenes(doc: ScriptDocument, layout: Layout = layoutScript
       page: layout.pageOf.get(element.id) ?? '', pageIndex: layout.pageIndexOf.get(element.id) ?? 0,
       eighths: omitted ? 0 : lengths.get(element.id) ?? 1,
       omitted, speeches: mine, cast,
-      silent: [...new Set((element.scene?.silent ?? []).map(characterName))].filter(n => n && !cast.includes(n)),
+      silent: omitted ? [] : [...new Set((element.scene?.silent ?? []).map(characterName))].filter(n => n && !cast.includes(n)),
       dialogueWords, actionWords,
     }
   })
@@ -198,7 +199,7 @@ export interface CharacterStats {
   with: { name: string; scenes: number }[]
   firstCue: string
 }
-export function characterStats(doc: ScriptDocument, layout: Layout = layoutScript(doc), scenes = analyzeScenes(doc, layout)): CharacterStats[] {
+export function characterStats(doc: ScriptDocument, layout: Layout = layoutScript(doc), scenes = analyzeScenes(doc, layout).filter(s => !s.omitted)): CharacterStats[] {
   const map = new Map<string, CharacterStats & { peers: Map<string, number> }>()
   const get = (name: string) => {
     let c = map.get(name)
@@ -255,7 +256,7 @@ export function castReport(doc: ScriptDocument, layout: Layout = layoutScript(do
 const sceneFinder = (scenes: SceneData[]) => (index: number): SceneData | undefined => {
   let lo = 0, hi = scenes.length - 1, hit = -1
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (scenes[mid].start <= index) { hit = mid; lo = mid + 1 } else hi = mid - 1 }
-  return scenes[hit]
+  return scenes[hit] && index < scenes[hit].end ? scenes[hit] : undefined
 }
 
 export interface DialogueReportOptions { /** Include the line spoken just before, as a cue. */ context?: boolean }
@@ -407,7 +408,7 @@ export function statistics(doc: ScriptDocument, layout: Layout = layoutScript(do
     id: 'statistics', title: 'Script Statistics', subtitle: title(doc),
     columns: [col('group', 'Group', 1.2), col('metric', 'Measure', 2.5), num('value', 'Value', 1.2)],
     rows: [
-      row('Length', 'Pages', pages), row('Length', 'Estimated running time', runtimeLabel(pages && layout.eighths / 8)), row('Length', 'Words', n(words.all)), row('Length', 'Elements', n(elements)),
+      row('Length', 'Pages', pages), row('Length', 'Estimated running time', runtimeLabel(pages && Math.max(1, layout.eighths / 8))), row('Length', 'Words', n(words.all)), row('Length', 'Elements', n(elements)),
       row('Length', 'Words per page', pages ? Math.round(words.all / pages) : 0),
       row('Scenes', 'Scenes', scenes.length), row('Scenes', 'Average length', scenes.length ? eighthsLabel(Math.max(1, Math.round(sum(scenes.map(s => s.eighths)) / scenes.length))) : '0'),
       row('Scenes', 'Interior', count(s => s.setting === 'INT')), row('Scenes', 'Exterior', count(s => s.setting === 'EXT')), row('Scenes', 'Interior / exterior', count(s => s.setting === 'INT/EXT')),
@@ -418,7 +419,7 @@ export function statistics(doc: ScriptDocument, layout: Layout = layoutScript(do
       row('Dialogue', 'Words per speech', speeches ? Math.round(words.dialogue / speeches) : 0), row('Dialogue', 'Longest speech (words)', Math.max(0, ...stats.map(c => c.longest))),
       ...[...byType].map(([t, v]) => row('Elements', t[0].toUpperCase() + t.slice(1), v)),
     ],
-    summary: [{ label: 'Pages', value: String(pages) }, { label: 'Running time', value: runtimeLabel(pages && layout.eighths / 8) }, { label: 'Words', value: n(words.all) },
+    summary: [{ label: 'Pages', value: String(pages) }, { label: 'Running time', value: runtimeLabel(pages && Math.max(1, layout.eighths / 8)) }, { label: 'Words', value: n(words.all) },
       { label: 'Scenes', value: String(scenes.length) }, { label: 'Dialogue', value: pct(words.dialogue, told) }],
   }
 }

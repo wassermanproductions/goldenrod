@@ -2,8 +2,17 @@
  * Every user command. One table drives the native menu, the command palette and
  * the shortcuts sheet. `keys` uses Electron accelerator syntax.
  */
+/**
+ * Ctrl+Alt is how Windows reports AltGr, which types letters such as ś, ñ and @ on many
+ * keyboards, and Linux desktops claim it too. Everywhere but on a Mac those shortcuts use Alt+Shift.
+ */
+export const keysOn = (keys: string, mac: boolean): string => (mac ? keys : keys.replace('CmdOrCtrl+Alt+', 'Alt+Shift+'))
+const host = globalThis as { goldenrod?: { platform?: string }; process?: { platform?: string }; navigator?: { platform?: string } }
+const platform = host.goldenrod?.platform ?? host.process?.platform
+const MAC = platform ? platform === 'darwin' : /Mac/.test(host.navigator?.platform ?? '')
+
 export interface CommandDef { id: string; label: string; menu: string; keys?: string; group?: number; check?: boolean; sub?: string }
-const c = (menu: string, group: number, id: string, label: string, keys?: string, extra: Partial<CommandDef> = {}): CommandDef => ({ menu, group, id, label, keys, ...extra })
+const c = (menu: string, group: number, id: string, label: string, keys?: string, extra: Partial<CommandDef> = {}): CommandDef => ({ menu, group, id, label, keys: keys && keysOn(keys, MAC), ...extra })
 
 export const COMMANDS: CommandDef[] = [
   c('File', 1, 'file.new', 'New Script', 'CmdOrCtrl+N'),

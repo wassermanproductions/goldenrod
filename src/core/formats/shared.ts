@@ -31,7 +31,13 @@ export const isCue = (s: string): boolean => {
 
 /** Runs as they read once tracked changes are applied: deletions gone, insertions plain. */
 export function liveRuns(e: { runs: Run[] }): Run[] {
-  return mergeRuns(e.runs.filter(r => r.change?.kind !== 'del').map(({ change: _c, ...r }) => r))
+  const out = mergeRuns(e.runs.filter(r => r.change?.kind !== 'del').map(({ change: _c, ...r }) => r))
+  // Formatting may start in the middle of an emoji. Half a character cannot be written, so keep its halves together.
+  for (let i = 0; i + 1 < out.length; i++) if (/[\uD800-\uDBFF]$/.test(out[i].text) && /^[\uDC00-\uDFFF]/.test(out[i + 1].text)) {
+    out[i].text += out[i + 1].text[0]
+    out[i + 1].text = out[i + 1].text.slice(1)
+  }
+  return out.filter(r => r.text)
 }
 export const joinText = (runs: Run[]): string => runs.map(r => r.text).join('')
 

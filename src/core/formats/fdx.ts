@@ -122,7 +122,7 @@ const joinParas = (n: Node | undefined): string =>
 
 export function parseFdx(xml: string): ScriptDocument {
   if (!/<FinalDraft[\s>]/.test(xml)) throw new Error('This is not an .fdx screenplay.')
-  if (!/<\/FinalDraft\s*>\s*(?:<!--[\s\S]*?-->\s*)*$/.test(xml.slice(-4096)) && !/<\/FinalDraft\s*>/.test(xml)) throw new Error(FDX_ERROR)
+  if (!/<\/FinalDraft\s*>/.test(xml)) throw new Error(FDX_ERROR)
   const root = kid(readXml(xml, FDX_ERROR), 'FinalDraft')
   const content = kid(root, 'Content')
   if (!root || !content) throw new Error(FDX_ERROR)
@@ -385,7 +385,11 @@ export function parseFdx(xml: string): ScriptDocument {
 
   const lockedPages = kids(kid(root, 'LockedPages'), 'LockedPage').flatMap(p => {
     const at = locate(num(p.attrs.Position, -1))
-    return at && p.attrs.PageNumber ? [{ label: p.attrs.PageNumber, elementId: at.el.id, offset: at.offset }] : []
+    if (!at || !p.attrs.PageNumber) return []
+    // A page that opens inside a side-by-side block: which of its paragraphs, and where in it.
+    const inner = at.el.dual && p.attrs.Inner?.match(/^(\d{1,6}),(\d{1,9})$/)
+    const e = inner ? elements[elements.indexOf(at.el) + +inner[1]] : undefined
+    return [e?.dual ? { label: p.attrs.PageNumber, elementId: e.id, offset: +inner![2] } : { label: p.attrs.PageNumber, elementId: at.el.id, offset: at.offset }]
   })
   for (const d of kids(kid(root, 'DeletedText'), 'DeletedTextLocation')) {
     const at = locate(num(d.attrs.Offset, -1))
@@ -625,7 +629,7 @@ export function serializeFdx(doc: ScriptDocument): string {
   })}>\n${paras(n.text)}\n</ScriptNote>`
 
   let position = 0
-  const startOf = new Map<string, { pos: number; objects: number[] }>()
+  const startOf = new Map<string, { pos: number; objects: number[]; inner?: number }>()
   const deleted: string[] = []
 
   const paragraph = (e: ScriptElement, inside: boolean, paired = false): void => {
@@ -697,7 +701,7 @@ export function serializeFdx(doc: ScriptDocument): string {
     for (const b of blocksOf(elements)) {
       if (b.kind === 'single') { paragraph(b.left[0], inside); continue }
       out.push('<Paragraph>', '<DualDialogue>')
-      for (const e of [...b.left, ...b.right]) paragraph(e, inside, true)
+      ;[...b.left, ...b.right].forEach((e, i) => { paragraph(e, inside, true); if (!inside) startOf.get(e.id)!.inner = i })
       out.push('</DualDialogue>', '</Paragraph>')
       if (!inside) position += 1
     }
@@ -763,7 +767,8 @@ export function serializeFdx(doc: ScriptDocument): string {
   out.push('<LockedPages>')
   doc.lockedPages.forEach((l, i) => {
     const s = startOf.get(l.elementId)
-    if (s) out.push(`<LockedPage${attrs({ Deleted: 0, LevelIndex: i, LockLevel: 0, PageNumber: l.label, Position: s.pos + (paired.has(l.elementId) ? 0 : l.offset) + (l.offset && !paired.has(l.elementId) ? s.objects.filter(o => o < l.offset).length : 0) })}/>`)
+    if (s) out.push(`<LockedPage${attrs({ Deleted: 0, LevelIndex: i, LockLevel: 0, PageNumber: l.label, Position: s.pos + (paired.has(l.elementId) ? 0 : l.offset) + (l.offset && !paired.has(l.elementId) ? s.objects.filter(o => o < l.offset).length : 0),
+      Inner: s.inner || (paired.has(l.elementId) && l.offset) ? `${s.inner ?? 0},${l.offset}` : undefined })}/>`)
   })
   out.push('</LockedPages>')
 

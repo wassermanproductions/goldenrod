@@ -1,5 +1,7 @@
 /** Paragraph-aligned script comparison, with word-level changes and moved-scene detection. */
 import { REVISION_PRESETS, liveTextOf, mergeRuns, type Run, type ScriptDocument, type ScriptElement } from './model'
+import { sceneEnd } from './numbering'
+import { today } from './revisions'
 
 export interface WordChange { kind: 'same' | 'added' | 'removed'; text: string }
 export interface CompareEntry {
@@ -156,11 +158,8 @@ function pairGap(a: ScriptElement[], b: ScriptElement[]): [number, number][] {
   return pairs
 }
 
-const scenesOf = (els: ScriptElement[]): { start: number; end: number }[] => {
-  const s: { start: number; end: number }[] = []
-  els.forEach((e, i) => { if (e.type === 'scene') { if (s.length) s[s.length - 1].end = i; s.push({ start: i, end: els.length }) } })
-  return s
-}
+const scenesOf = (els: ScriptElement[]): { start: number; end: number }[] =>
+  els.flatMap((e, i) => e.type === 'scene' ? [{ start: i, end: sceneEnd(els, i) }] : [])
 
 export function compareScripts(a: Pick<ScriptDocument, 'elements'>, b: Pick<ScriptDocument, 'elements'>): CompareResult {
   const A = a.elements, B = b.elements
@@ -306,7 +305,7 @@ export function mergeAsRevision(a: ScriptDocument, b: ScriptDocument, setId: num
   }
   const sets = b.revisions.sets.some(s => s.id === setId) ? b.revisions.sets : [...b.revisions.sets, {
     ...(REVISION_PRESETS.find(p => p.id === setId) ?? { ...REVISION_PRESETS[(setId - 1 + REVISION_PRESETS.length) % REVISION_PRESETS.length], id: setId, name: `Revision ${setId}` }),
-    date: new Date().toISOString().slice(0, 10),
+    date: today(),
   }].sort((x, y) => x.id - y.id)
   return { ...b, elements, revisions: { ...b.revisions, sets, active: setId } }
 }

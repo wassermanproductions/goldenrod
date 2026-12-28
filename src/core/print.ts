@@ -1,7 +1,7 @@
 /** Paged HTML for PDF export and printing. Every page is laid out by `layout.ts`; the browser never reflows it. */
 import { liveTextOf, type HeaderFooter, type Run, type ScriptDocument, type ScriptNote } from './model'
 import { layoutScript, type LaidLine, type LaidPage, type Layout } from './layout'
-import { revisionLabel, shortDate } from './revisions'
+import { revisionLabel, shortDate, today } from './revisions'
 
 /** Base64 font files. */
 export interface PrintFonts { regular: string; bold: string; italic: string; boldItalic: string }
@@ -190,7 +190,7 @@ export function renderPrintHtml(doc: ScriptDocument, opts: PrintOptions = {}): s
     if (!h.visible || (p.index === 0 && !h.onFirstPage)) return ''
     const token: Record<string, string> = {
       page: p.label, title: doc.titlePage.title || doc.title, revision: revisionLabel(doc, p.rev),
-      date: doc.titlePage.date || shortDate(new Date().toISOString()), scene: sceneAtTop.get(p.index) ?? '', draft: doc.titlePage.draft,
+      date: doc.titlePage.date || shortDate(today()), scene: sceneAtTop.get(p.index) ?? '', draft: doc.titlePage.draft,
     }
     const fill = (s: string) => clean(s.replace(/\{(\w+)\}/g, (m, k: string) => token[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim())
     // The setting is a baseline; the text box starts about an eighth of an inch above it.

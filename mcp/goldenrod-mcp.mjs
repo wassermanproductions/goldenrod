@@ -35987,13 +35987,13 @@ function pruneCompositeGlyphCycles(glyfTable, locaEntries, numGlyphs) {
   }
   return droppedGlyphs;
 }
-function encodeStrings(strings, obj) {
+function encodeStrings(strings2, obj) {
   const {
     encoder
   } = InfoUtils2;
   const encodedStrings = /* @__PURE__ */ new Map();
   let stringsLength = 0;
-  for (const prop of strings) {
+  for (const prop of strings2) {
     const encoded = encoder.encode(obj[prop]), len = encoded.length;
     encodedStrings.set(encoded, len);
     stringsLength += 4 + len;
@@ -37548,12 +37548,12 @@ function createPostscriptName(name) {
 }
 function createNameTable(name, proto) {
   proto ||= [[], []];
-  const strings = [proto[0][0] || "Original licence", proto[0][1] || name, proto[0][2] || "Unknown", proto[0][3] || "uniqueID", proto[0][4] || name, proto[0][5] || "Version 0.11", proto[0][6] || createPostscriptName(name), proto[0][7] || "Unknown", proto[0][8] || "Unknown", proto[0][9] || "Unknown"];
-  const stringsBytes = strings.map(stringToBytes2);
-  const stringsUnicodeBytes = new Array(strings.length);
+  const strings2 = [proto[0][0] || "Original licence", proto[0][1] || name, proto[0][2] || "Unknown", proto[0][3] || "uniqueID", proto[0][4] || name, proto[0][5] || "Version 0.11", proto[0][6] || createPostscriptName(name), proto[0][7] || "Unknown", proto[0][8] || "Unknown", proto[0][9] || "Unknown"];
+  const stringsBytes = strings2.map(stringToBytes2);
+  const stringsUnicodeBytes = new Array(strings2.length);
   let i2, ii, j, jj, str3;
-  for (i2 = 0, ii = strings.length; i2 < ii; i2++) {
-    str3 = proto[1][i2] || strings[i2];
+  for (i2 = 0, ii = strings2.length; i2 < ii; i2++) {
+    str3 = proto[1][i2] || strings2[i2];
     const strUnicode = new DataBuilder({
       exactLength: str3.length * 2
     });
@@ -37668,9 +37668,9 @@ function buildMeshVertexData(coords, colors, figures) {
       }
     } else if (figure.type === MeshFigureType.LATTICE) {
       const vpr = figure.verticesPerRow;
-      const rows = Math.floor(ps.length / vpr) - 1;
+      const rows2 = Math.floor(ps.length / vpr) - 1;
       const cols = vpr - 1;
-      for (let i2 = 0; i2 < rows; i2++) {
+      for (let i2 = 0; i2 < rows2; i2++) {
         let q = i2 * vpr;
         for (let j = 0; j < cols; j++, q++) {
           addVertex(ps[q], cs[q]);
@@ -58748,15 +58748,15 @@ var init_pdf_worker = __esm({
         return names;
       }
       parseStringIndex(index) {
-        const strings = new CFFStrings();
+        const strings2 = new CFFStrings();
         for (let i2 = 0, ii = index.count; i2 < ii; ++i2) {
           const data = index.get(i2);
-          strings.add(bytesToString2(data));
+          strings2.add(bytesToString2(data));
         }
-        return strings;
+        return strings2;
       }
-      createDict(Type, dict, strings) {
-        const cffDict = new Type(strings);
+      createDict(Type, dict, strings2) {
+        const cffDict = new Type(strings2);
         for (const [key, value] of dict) {
           cffDict.setByKey(key, value);
         }
@@ -59087,7 +59087,7 @@ var init_pdf_worker = __esm({
           return obj;
         });
       }
-      parseCharsets(pos, length, strings, cid) {
+      parseCharsets(pos, length, strings2, cid) {
         if (pos === 0) {
           return new CFFCharset(true, CFFCharsetPredefinedTypes.ISO_ADOBE, ISOAdobeCharset);
         } else if (pos === 1) {
@@ -59106,7 +59106,7 @@ var init_pdf_worker = __esm({
           case 0:
             for (i2 = 0; i2 < length; i2++) {
               id = bytes[pos++] << 8 | bytes[pos++];
-              charset.push(cid ? id : strings.get(id));
+              charset.push(cid ? id : strings2.get(id));
             }
             break;
           case 1:
@@ -59118,7 +59118,7 @@ var init_pdf_worker = __esm({
               id = bytes[pos++] << 8 | bytes[pos++];
               count = bytes[pos++];
               for (i2 = 0; i2 <= count; i2++) {
-                charset.push(cid ? id++ : strings.get(id++));
+                charset.push(cid ? id++ : strings2.get(id++));
               }
             }
             break;
@@ -59127,7 +59127,7 @@ var init_pdf_worker = __esm({
               id = bytes[pos++] << 8 | bytes[pos++];
               count = bytes[pos++] << 8 | bytes[pos++];
               for (i2 = 0; i2 <= count; i2++) {
-                charset.push(cid ? id++ : strings.get(id++));
+                charset.push(cid ? id++ : strings2.get(id++));
               }
             }
             break;
@@ -59136,7 +59136,7 @@ var init_pdf_worker = __esm({
         }
         return new CFFCharset(false, format, charset);
       }
-      parseEncoding(pos, properties, strings, charset) {
+      parseEncoding(pos, properties, strings2, charset) {
         const encoding = /* @__PURE__ */ Object.create(null);
         const bytes = this.bytes;
         let predefined = false;
@@ -59147,7 +59147,7 @@ var init_pdf_worker = __esm({
           for (i2 = 0; i2 < supplementsCount; i2++) {
             const code = bytes[pos++];
             const sid = (bytes[pos++] << 8) + (bytes[pos++] & 255);
-            encoding[code] = charset.indexOf(strings.get(sid));
+            encoding[code] = charset.indexOf(strings2.get(sid));
           }
         }
         if (pos === 0 || pos === 1) {
@@ -59335,14 +59335,14 @@ var init_pdf_worker = __esm({
     };
     CFFDict = class {
       values = /* @__PURE__ */ new Map();
-      constructor(tables, strings) {
+      constructor(tables, strings2) {
         this.keyToNameMap = tables.keyToNameMap;
         this.nameToKeyMap = tables.nameToKeyMap;
         this.defaults = tables.defaults;
         this.types = tables.types;
         this.opcodes = tables.opcodes;
         this.order = tables.order;
-        this.strings = strings;
+        this.strings = strings2;
       }
       setByKey(key, value) {
         if (!this.keyToNameMap.has(key)) {
@@ -59413,8 +59413,8 @@ var init_pdf_worker = __esm({
         return util_shadow2(this, "tables", this.createTables(CFFTopDictLayout));
       }
       privateDict = null;
-      constructor(strings) {
-        super(_CFFTopDict.tables, strings);
+      constructor(strings2) {
+        super(_CFFTopDict.tables, strings2);
       }
     };
     CFFPrivateDictLayout = [[6, "BlueValues", "delta", null], [7, "OtherBlues", "delta", null], [8, "FamilyBlues", "delta", null], [9, "FamilyOtherBlues", "delta", null], [[12, 9], "BlueScale", "num", DEFAULT_BLUE_SCALE], [[12, 10], "BlueShift", "num", DEFAULT_BLUE_SHIFT], [[12, 11], "BlueFuzz", "num", DEFAULT_BLUE_FUZZ], [10, "StdHW", "num", null], [11, "StdVW", "num", null], [[12, 12], "StemSnapH", "delta", null], [[12, 13], "StemSnapV", "delta", null], [[12, 14], "ForceBold", "num", 0], [[12, 17], "LanguageGroup", "num", 0], [[12, 18], "ExpansionFactor", "num", DEFAULT_EXPANSION_FACTOR], [[12, 19], "initialRandomSeed", "num", 0], [20, "defaultWidthX", "num", 0], [21, "nominalWidthX", "num", 0], [19, "Subrs", "offset", null]];
@@ -59423,8 +59423,8 @@ var init_pdf_worker = __esm({
         return util_shadow2(this, "tables", this.createTables(CFFPrivateDictLayout));
       }
       subrsIndex = null;
-      constructor(strings) {
-        super(_CFFPrivateDict.tables, strings);
+      constructor(strings2) {
+        super(_CFFPrivateDict.tables, strings2);
       }
     };
     CFFCharsetPredefinedTypes = {
@@ -59745,9 +59745,9 @@ var init_pdf_worker = __esm({
         }
         return out;
       }
-      compileStringIndex(strings) {
+      compileStringIndex(strings2) {
         const stringIndex = new CFFIndex();
-        for (const string of strings) {
+        for (const string of strings2) {
           stringIndex.add(stringToBytes2(string));
         }
         return this.compileIndex(stringIndex);
@@ -59764,7 +59764,7 @@ var init_pdf_worker = __esm({
         }
         return this.compileIndex(charStringsIndex);
       }
-      compileCharset(charset, numGlyphs, strings, isCIDFont) {
+      compileCharset(charset, numGlyphs, strings2, isCIDFont) {
         let out;
         const numGlyphsLessNotDef = numGlyphs - 1;
         if (isCIDFont) {
@@ -59780,7 +59780,7 @@ var init_pdf_worker = __esm({
             let sid = 0;
             if (charsetIndex < numCharsets) {
               const name = charset.charset[charsetIndex++];
-              sid = strings.getSID(name);
+              sid = strings2.getSID(name);
               if (sid === -1) {
                 sid = 0;
                 if (!warned) {
@@ -65743,13 +65743,13 @@ var init_pdf_worker = __esm({
         topDict.setByName("CharStrings", null);
         topDict.setByName("Private", null);
         cff.topDict = topDict;
-        const strings = new CFFStrings();
-        strings.add("Version 0.11");
-        strings.add("See original notice");
-        strings.add(name);
-        strings.add(name);
-        strings.add("Medium");
-        cff.strings = strings;
+        const strings2 = new CFFStrings();
+        strings2.add("Version 0.11");
+        strings2.add("See original notice");
+        strings2.add(name);
+        strings2.add(name);
+        strings2.add("Medium");
+        cff.strings = strings2;
         cff.globalSubrIndex = new CFFIndex();
         const count = glyphs.length;
         const charsetArray = [".notdef"];
@@ -65759,7 +65759,7 @@ var init_pdf_worker = __esm({
           } = charstrings[i2];
           const index = CFFStandardStrings.indexOf(glyphName);
           if (index === -1) {
-            strings.add(glyphName);
+            strings2.add(glyphName);
           }
           charsetArray.push(glyphName);
         }
@@ -72738,7 +72738,7 @@ var init_pdf_worker = __esm({
         const resolvedDestWidth = destWidth ?? srcWidth;
         const resolvedDestHeight = destHeight ?? srcHeight;
         const needsResampling = resolvedDestWidth !== srcWidth || resolvedDestHeight !== srcHeight;
-        const rows = maxRows === void 0 ? resolvedDestHeight : Math.min(resolvedDestHeight, maxRows);
+        const rows2 = maxRows === void 0 ? resolvedDestHeight : Math.min(resolvedDestHeight, maxRows);
         let outputWidth = srcWidth;
         let yRatio = 0;
         let xScaled = null;
@@ -72757,7 +72757,7 @@ var init_pdf_worker = __esm({
             const xMap = xScaled;
             let destIndex = offset;
             if (this.needsDecode) {
-              for (let row = 0; row < rows; row++) {
+              for (let row = 0; row < rows2; row++) {
                 const py = Math.floor(row * yRatio) * srcWidth;
                 for (let col2 = 0; col2 < outputWidth; col2++) {
                   buffer[destIndex] = comps[py + xMap[col2]] - 1 & 255 ^ mask;
@@ -72765,7 +72765,7 @@ var init_pdf_worker = __esm({
                 }
               }
             } else {
-              for (let row = 0; row < rows; row++) {
+              for (let row = 0; row < rows2; row++) {
                 const py = Math.floor(row * yRatio) * srcWidth;
                 for (let col2 = 0; col2 < outputWidth; col2++) {
                   buffer[destIndex] = -comps[py + xMap[col2]] & 255 ^ mask;
@@ -72774,7 +72774,7 @@ var init_pdf_worker = __esm({
               }
             }
           } else {
-            const length = outputWidth * rows;
+            const length = outputWidth * rows2;
             if (this.needsDecode) {
               for (let i2 = 0; i2 < length; ++i2) {
                 buffer[i2 * stride + offset] = comps[i2] - 1 & 255 ^ mask;
@@ -72794,7 +72794,7 @@ var init_pdf_worker = __esm({
         if (xScaled) {
           const xMap = xScaled;
           let destIndex = offset;
-          for (let row = 0; row < rows; row++) {
+          for (let row = 0; row < rows2; row++) {
             const py = Math.floor(row * yRatio) * srcWidth;
             for (let col2 = 0; col2 < outputWidth; col2++) {
               buffer[destIndex] = scale * comps[py + xMap[col2]] ^ mask;
@@ -72802,13 +72802,13 @@ var init_pdf_worker = __esm({
             }
           }
         } else {
-          const length = outputWidth * rows;
+          const length = outputWidth * rows2;
           for (let i2 = 0; i2 < length; ++i2) {
             buffer[i2 * stride + offset] = scale * comps[i2] ^ mask;
           }
         }
       }
-      #fillDownscaledColorMapImage(dest, comps, width, height, rows) {
+      #fillDownscaledColorMapImage(dest, comps, width, height, rows2) {
         const {
           width: srcWidth,
           height: srcHeight,
@@ -72821,7 +72821,7 @@ var init_pdf_worker = __esm({
           xBounds[x2] = Math.floor(x2 * srcWidth / width);
         }
         let destIndex = 0;
-        for (let row = 0; row < rows; row++) {
+        for (let row = 0; row < rows2; row++) {
           const y0 = Math.floor(row * srcHeight / height);
           const y1 = Math.floor((row + 1) * srcHeight / height);
           for (let col2 = 0; col2 < width; col2++, destIndex += 4) {
@@ -72858,13 +72858,13 @@ var init_pdf_worker = __esm({
         const imgArray = await this.getImageBytes(srcHeight * rowBytes, {
           internal: true
         });
-        const rows = Math.min(height, imgArray.length / rowBytes * height / srcHeight | 0);
+        const rows2 = Math.min(height, imgArray.length / rowBytes * height / srcHeight | 0);
         const comps = this.getComponents(imgArray);
         if (this.needsDecode) {
           this.decodeBuffer(comps);
         }
         if (!this.smask && !this.mask && numComps === 1 && bpc <= 8) {
-          this.#fillDownscaledColorMapImage(dest, comps, width, height, rows);
+          this.#fillDownscaledColorMapImage(dest, comps, width, height, rows2);
           return;
         }
         const alphaImage = this.smask || this.mask;
@@ -72899,7 +72899,7 @@ var init_pdf_worker = __esm({
         let chunkStart = 0, chunkEnd = 0;
         const sums = new Float64Array(fullWidth * 4);
         let destIndex = 0;
-        for (let row = 0; row < rows; row++) {
+        for (let row = 0; row < rows2; row++) {
           const y0 = Math.floor(row * fullHeight / height);
           const y1 = Math.floor((row + 1) * fullHeight / height);
           sums.fill(0);
@@ -77446,7 +77446,7 @@ var init_pdf_worker = __esm({
         this.xref = xref;
         this._type = type;
       }
-      getAll(isRaw = false) {
+      getAll(isRaw2 = false) {
         const map = /* @__PURE__ */ new Map();
         if (!this.root) {
           return map;
@@ -77483,7 +77483,7 @@ var init_pdf_worker = __esm({
             continue;
           }
           for (let i2 = 0, ii = entries.length; i2 < ii; i2 += 2) {
-            map.set(isRaw ? entries[i2] : xref.fetchIfRef(entries[i2]), isRaw ? entries[i2 + 1] : xref.fetchIfRef(entries[i2 + 1]));
+            map.set(isRaw2 ? entries[i2] : xref.fetchIfRef(entries[i2]), isRaw2 ? entries[i2 + 1] : xref.fetchIfRef(entries[i2 + 1]));
           }
         }
         return map;
@@ -100915,7 +100915,7 @@ var init_pdf_worker = __esm({
 
 // mcp/server.ts
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -100966,6 +100966,7 @@ function uid(prefix = "") {
   counter = (counter + 1) % 46656;
   return prefix + Date.now().toString(36) + counter.toString(36).padStart(3, "0") + Math.floor(Math.random() * 46656).toString(36).padStart(3, "0");
 }
+var textOf = (el2) => el2.runs.map((r) => r.text).join("");
 var liveTextOf = (el2) => el2.runs.filter((r) => r.change?.kind !== "del").map((r) => r.text).join("");
 function el(type, text = "", extra = {}) {
   return { id: uid("e"), type, runs: text ? [{ text }] : [], ...extra };
@@ -101104,6 +101105,99 @@ function mergeRuns(runs) {
   }
   return out;
 }
+var isRaw = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var isNum = (v) => typeof v === "number" && Number.isFinite(v);
+var strings = (v) => Array.isArray(v) ? v.filter((x2) => typeof x2 === "string") : [];
+var within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function settings(base, raw) {
+  const out = { ...base, ...isRaw(raw) ? raw : {} };
+  for (const [k, d] of Object.entries(base)) {
+    const v = out[k];
+    if (Array.isArray(d)) {
+      if (!Array.isArray(v)) out[k] = d;
+      else if (d.every((x2) => typeof x2 === "string") && k !== "sets") out[k] = strings(v);
+    } else if (typeof d === "number" ? !isNum(v) : typeof v !== typeof d) out[k] = d;
+  }
+  return out;
+}
+var rows = (v, base) => (Array.isArray(v) ? v : []).filter(isRaw).map((r) => {
+  const out = settings(base, r);
+  if (out.id === "") out.id = uid("x");
+  return out;
+});
+var LISTS = {
+  lockedPages: { label: "", elementId: "", offset: 0 },
+  notes: { id: "", title: "", text: "", category: "", color: "", author: "", createdAt: "", updatedAt: "", resolved: false },
+  tagCategories: { id: "", name: "", color: "" },
+  tags: { id: "", categoryId: "", label: "" },
+  beats: { id: "", title: "", text: "", color: "", x: 0, y: 0, w: 232, h: 148 },
+  flowLines: { id: "", from: "", to: "" },
+  lanes: { id: "", name: "", color: "" },
+  outline: { id: "", laneId: "", title: "", text: "", color: "", start: 0, end: 1 },
+  characters: { name: "" },
+  macros: { id: "", trigger: "", text: "" },
+  sessions: { date: "", words: 0, pages: 0, minutes: 0 }
+};
+function normalizeRuns(v) {
+  return mergeRuns((Array.isArray(v) ? v : []).filter((r) => isRaw(r) && typeof r.text === "string").map((r) => {
+    const out = { ...r };
+    for (const k of ["color", "highlight", "note"]) if (k in out && typeof out[k] !== "string") delete out[k];
+    if ("rev" in out && !isNum(out.rev)) delete out.rev;
+    if ("tags" in out && !Array.isArray(out.tags)) delete out.tags;
+    else if (out.tags) out.tags = strings(out.tags);
+    if ("change" in out && !(isRaw(out.change) && (out.change.kind === "ins" || out.change.kind === "del"))) delete out.change;
+    return out;
+  }));
+}
+function normalizeScene(v) {
+  const out = isRaw(v) ? { ...v } : {};
+  if (isNum(out.number)) out.number = String(out.number);
+  for (const k of ["number", "color", "title", "summary"]) if (k in out && typeof out[k] !== "string") delete out[k];
+  if ("silent" in out) out.silent = strings(out.silent);
+  if ("arcBeats" in out) {
+    if (isRaw(out.arcBeats)) out.arcBeats = Object.fromEntries(Object.entries(out.arcBeats).filter(([, t]) => typeof t === "string"));
+    else delete out.arcBeats;
+  }
+  if ("omitted" in out) {
+    const list = normalizeElements(out.omitted);
+    if (list.length) out.omitted = list;
+    else delete out.omitted;
+  }
+  return out;
+}
+function normalizeElements(v) {
+  const seen = /* @__PURE__ */ new Set();
+  return (Array.isArray(v) ? v : []).filter(isRaw).map((e) => {
+    const type = ELEMENT_TYPES.includes(e.type) ? e.type : "action";
+    const id = typeof e.id === "string" && e.id && !seen.has(e.id) ? e.id : uid("e");
+    seen.add(id);
+    const out = { ...e, id, type, runs: normalizeRuns(e.runs) };
+    if ("align" in out && !["left", "center", "right"].includes(out.align)) delete out.align;
+    if ("dual" in out && out.dual !== "left" && out.dual !== "right") delete out.dual;
+    if ("bookmark" in out && typeof out.bookmark !== "string") delete out.bookmark;
+    if ("revDeleted" in out && !isNum(out.revDeleted)) delete out.revDeleted;
+    if ("alts" in out) {
+      const alts = (Array.isArray(e.alts) ? e.alts : []).filter(Array.isArray).map(normalizeRuns);
+      if (!alts.length) {
+        delete out.alts;
+        delete out.altIndex;
+      } else {
+        if (!Number.isInteger(e.altIndex) || !alts[e.altIndex]) {
+          const text = textOf(out);
+          out.altIndex = alts.findIndex((a) => textOf({ runs: a }) === text);
+          if (out.altIndex < 0) {
+            alts.unshift(out.runs);
+            out.altIndex = 0;
+          }
+        }
+        out.alts = alts;
+      }
+    }
+    if (type === "scene" || isRaw(e.scene)) out.scene = normalizeScene(e.scene);
+    else delete out.scene;
+    return out;
+  });
+}
 function normalizeDocument(input) {
   if (!input || typeof input !== "object") throw new Error("This file is not a Goldenrod script.");
   const raw = input;
@@ -101112,23 +101206,37 @@ function normalizeDocument(input) {
     throw new Error("This script was saved by a newer version of Goldenrod. Please update the app to open it.");
   const base = newDocument();
   const doc = { ...base, ...raw, schema: SCHEMA_VERSION };
+  for (const k of ["id", "title", "template", "createdAt", "updatedAt", "author", "trackChanges"])
+    if (typeof doc[k] !== typeof base[k]) doc[k] = base[k];
+  if (!doc.id) doc.id = base.id;
   for (const k of ["titlePage", "page", "header", "footer", "mores", "numbering", "revisions", "smart", "goals", "watermark"])
-    doc[k] = { ...base[k], ...raw[k] ?? {} };
-  const styles2 = base.styles;
-  for (const t of ELEMENT_TYPES) styles2[t] = { ...styles2[t], ...raw.styles?.[t] ?? {} };
-  doc.styles = styles2;
-  for (const k of ["lockedPages", "notes", "tagCategories", "tags", "beats", "flowLines", "lanes", "outline", "characters", "macros", "sessions", "snapshots"])
-    if (!Array.isArray(doc[k])) doc[k] = base[k];
-  const seen = /* @__PURE__ */ new Set();
-  doc.elements = raw.elements.filter((e) => e && typeof e === "object").map((e) => {
-    const type = ELEMENT_TYPES.includes(e.type) ? e.type : "action";
-    let id = typeof e.id === "string" && e.id && !seen.has(e.id) ? e.id : uid("e");
-    seen.add(id);
-    const runs = Array.isArray(e.runs) ? mergeRuns(e.runs.filter((r) => r && typeof r.text === "string")) : [];
-    const out = { ...e, id, type, runs };
-    if (type === "scene") out.scene = { ...e.scene ?? {} };
-    return out;
-  });
+    doc[k] = settings(base[k], raw[k]);
+  doc.revisions.sets = rows(doc.revisions.sets, { id: 0, name: "", color: "", page: "", mark: "*", date: "" });
+  const page = doc.page;
+  page.width = within(page.width, 1, 50);
+  page.height = within(page.height, 1, 50);
+  page.linesPerInch = within(page.linesPerInch, 1, 24);
+  if (page.top < 0 || page.bottom < 0 || page.top + page.bottom >= page.height) {
+    page.top = Math.min(1, page.height / 4);
+    page.bottom = page.top;
+  }
+  for (const t of ELEMENT_TYPES) {
+    const from = base.styles[t], s = settings(from, isRaw(raw.styles) ? raw.styles[t] : null);
+    if (s.right <= s.left || s.left < 0 || s.right > 50) {
+      s.left = from.left;
+      s.right = from.right;
+    }
+    s.spaceBefore = within(s.spaceBefore, 0, 60);
+    if ("lineSpacing" in s && !(isNum(s.lineSpacing) && s.lineSpacing >= 0.5 && s.lineSpacing <= 4)) delete s.lineSpacing;
+    if (!["left", "center", "right"].includes(s.align)) s.align = from.align;
+    if (!ELEMENT_TYPES.includes(s.next)) s.next = from.next;
+    if (!ELEMENT_TYPES.includes(s.tab)) s.tab = from.tab;
+    base.styles[t] = s;
+  }
+  doc.styles = base.styles;
+  for (const [k, shape2] of Object.entries(LISTS)) doc[k] = Array.isArray(raw[k]) ? rows(raw[k], shape2) : base[k];
+  doc.snapshots = rows(raw.snapshots, { id: "", name: "", at: "" }).map((s) => ({ ...s, elements: normalizeElements(s.elements) }));
+  doc.elements = normalizeElements(raw.elements);
   if (!doc.elements.length) doc.elements = [el("scene", "", { scene: {} })];
   return doc;
 }
@@ -101470,7 +101578,7 @@ function cut(p, offset) {
 var ABBREV = /(?:^|[\s("'\u201c\u2018])(?:mr|mrs|ms|dr|st|sr|jr|prof|gen|col|sgt|lt|capt|rev|hon|no|vs|etc|int|ext|e\.g|i\.e|a\.m|p\.m|[a-z])\.$/i;
 function sentenceStarts(text) {
   const out = [];
-  const re = /[.!?\u2026]+["'\u201d\u2019)\]]*[ \t\n]+/g;
+  const re = /(?<![.!?\u2026])[.!?\u2026]+["'\u201d\u2019)\]]*[ \t\n]+/g;
   for (let m; m = re.exec(text); ) {
     const at2 = m.index + m[0].length;
     if (at2 >= text.length || new RegExp("\\p{Ll}", "u").test(text[at2])) continue;
@@ -101956,8 +102064,8 @@ function layoutScript(doc, opts = {}) {
     if (c.rows <= room + EPS) return [c, none];
     let y = c.contd ? 1 : 0;
     let best = null;
-    const offer = (k, n, cost, rows, more2) => {
-      if (rows + (more2 ? moreRows : 0) <= room + EPS && (!best || cost <= best.cost)) best = { k, n, cost, rows, more: more2 };
+    const offer = (k, n, cost, rows2, more2) => {
+      if (rows2 + (more2 ? moreRows : 0) <= room + EPS && (!best || cost <= best.cost)) best = { k, n, cost, rows: rows2, more: more2 };
     };
     for (let k = 0; k < c.pieces.length && y <= room; k++) {
       const p = c.pieces[k], q = c.pieces[k - 1];
@@ -102028,25 +102136,25 @@ function maxRev(e) {
 }
 function sceneLengths(doc, layout) {
   const out = /* @__PURE__ */ new Map();
-  const rows = /* @__PURE__ */ new Map();
+  const rows2 = /* @__PURE__ */ new Map();
   const isScene = new Set(doc.elements.filter((e) => e.type === "scene").map((e) => e.id));
   let current = null;
   for (const page of layout.pages) {
     let start = 0;
     const close = (row) => {
-      if (current) rows.set(current, (rows.get(current) ?? 0) + row - start);
+      if (current) rows2.set(current, (rows2.get(current) ?? 0) + row - start);
     };
     for (const l of page.lines) {
       if (l.kind !== "text" || !l.elementId || l.elementId === current || !isScene.has(l.elementId)) continue;
       close(l.row);
       current = l.elementId;
       start = l.row;
-      if (!rows.has(current)) rows.set(current, 0);
+      if (!rows2.has(current)) rows2.set(current, 0);
     }
     const last = page.index === layout.pages.length - 1;
     close(!last && page.spare <= 6 ? layout.linesPerPage : layout.linesPerPage - page.spare);
   }
-  for (const id of isScene) out.set(id, Math.max(1, Math.round((rows.get(id) ?? 0) / layout.linesPerPage * 8)));
+  for (const id of isScene) out.set(id, Math.max(1, Math.round((rows2.get(id) ?? 0) / layout.linesPerPage * 8)));
   return out;
 }
 function formatEighths(n) {
@@ -102105,12 +102213,14 @@ function renumberScenes(doc) {
   return doc.elements.map((e) => e.type !== "scene" || e.scene?.number === numbers.get(e.id) ? e : patch(e, { number: numbers.get(e.id) }));
 }
 var nextLetters = (s) => s.endsWith("Z") ? (s.length > 1 ? nextLetters(s.slice(0, -1)) : "A") + "A" : s.slice(0, -1) + String.fromCharCode(s.charCodeAt(s.length - 1) + 1);
-function sceneRange(elements, sceneId) {
-  const from = elements.findIndex((e) => e.id === sceneId && e.type === "scene");
-  if (from < 0) return null;
+function sceneEnd(elements, from) {
   let to = from + 1;
   while (to < elements.length && elements[to].type !== "scene" && elements[to].type !== "act") to++;
-  return { from, to };
+  return to;
+}
+function sceneRange(elements, sceneId) {
+  const from = elements.findIndex((e) => e.id === sceneId && e.type === "scene");
+  return from < 0 ? null : { from, to: sceneEnd(elements, from) };
 }
 function omitScene(elements, sceneId) {
   const r = sceneRange(elements, sceneId);
@@ -102125,7 +102235,7 @@ function restoreScene(elements, sceneId) {
   if (!omitted) return elements;
   const { omitted: _gone, ...scene2 } = elements[at2].scene;
   const taken = new Set(elements.filter((_, i2) => i2 !== at2).map((e) => e.id));
-  const back = omitted.filter((e, i2) => i2 === 0 || !taken.has(e.id));
+  const back = omitted.map((e, i2) => i2 > 0 && taken.has(e.id) ? { ...e, id: uid("e") } : e);
   const heading = back[0]?.type === "scene" ? { ...back[0], id: sceneId, scene: { ...back[0].scene, ...scene2 } } : { ...elements[at2], runs: [], scene: scene2 };
   return [...elements.slice(0, at2), heading, ...back[0]?.type === "scene" ? back.slice(1) : back, ...elements.slice(at2 + 1)];
 }
@@ -102163,7 +102273,9 @@ function sceneList(doc, layout) {
   let open = null;
   const close = () => {
     if (!open) return;
-    for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase());
+    if (!open.omitted) {
+      for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase());
+    }
     open.characters = [...cast];
     open = null;
   };
@@ -102549,7 +102661,7 @@ function checkFormat(doc) {
     const trimmed = t.trim();
     const label = ELEMENT_LABELS[e.type];
     if (!trimmed) {
-      if (els.length > 1 && i2 < els.length - 1 && !e.runs.length && !e.scene?.omitted)
+      if (els.length > 1 && i2 < els.length - 1 && !e.runs.length && !e.scene?.omitted && !e.alts?.some((a) => liveTextOf({ runs: a }).trim()))
         add("empty", "warning", e.id, `Empty ${label} line.`, "Remove line", removeElement(e.id));
       return;
     }
@@ -102669,7 +102781,12 @@ var isCue = (s) => {
   return !!name && name.length <= 50 && isCaps(name) && !/[:!?]$/.test(name) && !(/\.$/.test(name) && name.split(/\s+/).length > 3);
 };
 function liveRuns(e) {
-  return mergeRuns(e.runs.filter((r) => r.change?.kind !== "del").map(({ change: _c, ...r }) => r));
+  const out = mergeRuns(e.runs.filter((r) => r.change?.kind !== "del").map(({ change: _c, ...r }) => r));
+  for (let i2 = 0; i2 + 1 < out.length; i2++) if (/[\uD800-\uDBFF]$/.test(out[i2].text) && /^[\uDC00-\uDFFF]/.test(out[i2 + 1].text)) {
+    out[i2].text += out[i2 + 1].text[0];
+    out[i2 + 1].text = out[i2 + 1].text.slice(1);
+  }
+  return out.filter((r) => r.text);
 }
 var joinText = (runs) => runs.map((r) => r.text).join("");
 function trimRuns(runs) {
@@ -102839,8 +102956,8 @@ function titleToLines(tp) {
   if (put("basedOn", "center")) gap(2);
   if (put("notes", "center")) gap(2);
   const foot = ["draft", "date", "copyright", "contact"].filter((k) => tp[k]);
-  const rows = foot.reduce((n, k) => n + tp[k].split("\n").length + 1, 0);
-  gap(Math.max(1, 52 - out.length - rows));
+  const rows2 = foot.reduce((n, k) => n + tp[k].split("\n").length + 1, 0);
+  gap(Math.max(1, 52 - out.length - rows2));
   for (const k of foot) {
     put(k, "left");
     gap(1);
@@ -104141,8 +104258,15 @@ function learnColumns(lines, paragraphs = false) {
   let margin = mode(headings.map((l) => l.x));
   if (margin === null) {
     const all = single.map((l) => l.x);
-    const common = all.filter((x2) => all.filter((y) => Math.abs(x2 - y) < 0.06).length >= Math.max(2, all.length * 0.08));
-    margin = common.length ? Math.min(...common) : all.length ? Math.min(...all) : 0;
+    const sorted = [...all].sort((a, b3) => a - b3);
+    const need = Math.max(2, all.length * 0.08);
+    let lo = 0, hi = 0;
+    const common = sorted.find((x2) => {
+      while (sorted[lo] <= x2 - 0.06) lo++;
+      while (hi < sorted.length && sorted[hi] < x2 + 0.06) hi++;
+      return hi - lo >= need;
+    });
+    margin = common ?? sorted[0] ?? 0;
   }
   const under = [], cueX = [], paren = [];
   for (let i2 = 0; i2 + 1 < single.length; i2++) {
@@ -104184,7 +104308,9 @@ function classifyLines(lines, opts) {
       sawMore = lastCue(out);
       return;
     }
-    const next = lines.slice(i2 + 1).find((l) => !l.dual || l.dual === line.dual);
+    let n = i2 + 1;
+    while (n < lines.length && lines[n].dual && lines[n].dual !== line.dual) n++;
+    const next = lines[n];
     const c = line.dual ? { ...col2, ...dualCols[line.dual] } : col2;
     let runs = trimRuns(line.runs);
     let type = line.type ?? null;
@@ -104320,16 +104446,16 @@ function dropStart(runs, count) {
   return out;
 }
 function classifyFlat(lines, paragraphs = false) {
-  const rows = lines.filter((l) => textOfLine(l));
+  const rows2 = lines.filter((l) => textOfLine(l));
   const out = [];
   const heading = (t) => SCENE_RE.test(t.replace(/^[A-Z]{0,2}\d+[A-Z]{0,2}[.)]?\s+/, ""));
   const plainCue = (t) => isCue(t) && !heading(t) && !TRANSITION_RE.test(t) && !ACT_RE.test(t) && !SHOT_RE.test(t) && !/^\(/.test(t);
-  const hugging = rows.filter((l, i2) => plainCue(textOfLine(l)) && rows[i2 + 1]?.gap === 0).length;
+  const hugging = rows2.filter((l, i2) => plainCue(textOfLine(l)) && rows2[i2 + 1]?.gap === 0).length;
   const loose = paragraphs || !hugging;
   let speaking = false;
   let lastType = null;
-  rows.forEach((l, i2) => {
-    const t = textOfLine(l), next = rows[i2 + 1];
+  rows2.forEach((l, i2) => {
+    const t = textOfLine(l), next = rows2[i2 + 1];
     const runs = trimRuns(l.runs);
     const fresh = l.gap > 0 || i2 === 0 || loose;
     let type;
@@ -108672,7 +108798,7 @@ var isEndOfAct = (text) => /^\s*end\b/i.test(text);
 var joinParas = (n) => kids(n, "Paragraph").map((p) => kids(p, "Text").map((t) => t.text).join("")).join("\n");
 function parseFdx(xml) {
   if (!/<FinalDraft[\s>]/.test(xml)) throw new Error("This is not an .fdx screenplay.");
-  if (!/<\/FinalDraft\s*>\s*(?:<!--[\s\S]*?-->\s*)*$/.test(xml.slice(-4096)) && !/<\/FinalDraft\s*>/.test(xml)) throw new Error(FDX_ERROR);
+  if (!/<\/FinalDraft\s*>/.test(xml)) throw new Error(FDX_ERROR);
   const root = kid(readXml(xml, FDX_ERROR), "FinalDraft");
   const content = kid(root, "Content");
   if (!root || !content) throw new Error(FDX_ERROR);
@@ -108688,15 +108814,15 @@ function parseFdx(xml) {
     if (/lyric|song/.test(key)) return "lyrics";
     return "action";
   };
-  const settings = kids(root, "ElementSettings");
-  for (const s of settings) {
+  const settings2 = kids(root, "ElementSettings");
+  for (const s of settings2) {
     const name = (s.attrs.Type ?? "").trim().toLowerCase();
     const as = kid(s, "Behavior")?.attrs.PaginateAs?.trim().toLowerCase();
     if (name && !types2[name] && as && Object.hasOwn(TYPE_IN, as)) types2[name] = TYPE_IN[as];
   }
   const pageSize = kid(kid(root, "PageLayout"), "PageSize");
   const width = num(pageSize?.attrs.Width, base.page.width);
-  for (const s of settings) {
+  for (const s of settings2) {
     const name = (s.attrs.Type ?? "").trim().toLowerCase();
     const type = Object.hasOwn(TYPE_IN, name) ? TYPE_IN[name] : void 0;
     if (!type || name === "end of act" || name === "singing") continue;
@@ -108968,7 +109094,10 @@ function parseFdx(xml) {
   }
   const lockedPages = kids(kid(root, "LockedPages"), "LockedPage").flatMap((p) => {
     const at2 = locate(num(p.attrs.Position, -1));
-    return at2 && p.attrs.PageNumber ? [{ label: p.attrs.PageNumber, elementId: at2.el.id, offset: at2.offset }] : [];
+    if (!at2 || !p.attrs.PageNumber) return [];
+    const inner = at2.el.dual && p.attrs.Inner?.match(/^(\d{1,6}),(\d{1,9})$/);
+    const e = inner ? elements[elements.indexOf(at2.el) + +inner[1]] : void 0;
+    return [e?.dual ? { label: p.attrs.PageNumber, elementId: e.id, offset: +inner[2] } : { label: p.attrs.PageNumber, elementId: at2.el.id, offset: at2.offset }];
   });
   for (const d of kids(kid(root, "DeletedText"), "DeletedTextLocation")) {
     const at2 = locate(num(d.attrs.Offset, -1));
@@ -109339,7 +109468,10 @@ ${paras("")}
         continue;
       }
       out.push("<Paragraph>", "<DualDialogue>");
-      for (const e of [...b3.left, ...b3.right]) paragraph(e, inside, true);
+      [...b3.left, ...b3.right].forEach((e, i2) => {
+        paragraph(e, inside, true);
+        if (!inside) startOf.get(e.id).inner = i2;
+      });
       out.push("</DualDialogue>", "</Paragraph>");
       if (!inside) position += 1;
     }
@@ -109370,8 +109502,8 @@ ${paras(doc.watermark.text)}
   })}>
 <PageSize${attrs({ Height: p.height.toFixed(2), Width: p.width.toFixed(2) })}/>
 </PageLayout>`);
-  const settings = Object.keys(TYPE_OUT).flatMap((t) => t === "act" ? [["New Act", t], ["End of Act", t]] : [[TYPE_OUT[t], t]]);
-  settings.forEach(([name, t], i2) => {
+  const settings2 = Object.keys(TYPE_OUT).flatMap((t) => t === "act" ? [["New Act", t], ["End of Act", t]] : [[TYPE_OUT[t], t]]);
+  settings2.forEach(([name, t], i2) => {
     const s = doc.styles[t];
     out.push(
       `<ElementSettings${attrs({ Type: name })}>`,
@@ -109398,7 +109530,7 @@ ${paras(doc.watermark.text)}
   }
   const loose = doc.notes.filter((n2) => !written.has(n2.id));
   if (loose.length) out.push("<UnanchoredScriptNotes>", ...loose.map((n2) => note(n2)), "</UnanchoredScriptNotes>");
-  const group = (tag, item2, rows, a = {}) => out.push(`<${tag}${attrs(a)}>`, ...rows.map((r2) => `<${item2}>${xmlText(r2)}</${item2}>`), `</${tag}>`);
+  const group = (tag, item2, rows2, a = {}) => out.push(`<${tag}${attrs(a)}>`, ...rows2.map((r2) => `<${item2}>${xmlText(r2)}</${item2}>`), `</${tag}>`);
   out.push("<SmartType>");
   group("Characters", "Character", doc.smart.characters);
   group("Extensions", "Extension", doc.smart.extensions);
@@ -109418,7 +109550,14 @@ ${paras(doc.watermark.text)}
   out.push("<LockedPages>");
   doc.lockedPages.forEach((l, i2) => {
     const s = startOf.get(l.elementId);
-    if (s) out.push(`<LockedPage${attrs({ Deleted: 0, LevelIndex: i2, LockLevel: 0, PageNumber: l.label, Position: s.pos + (paired.has(l.elementId) ? 0 : l.offset) + (l.offset && !paired.has(l.elementId) ? s.objects.filter((o) => o < l.offset).length : 0) })}/>`);
+    if (s) out.push(`<LockedPage${attrs({
+      Deleted: 0,
+      LevelIndex: i2,
+      LockLevel: 0,
+      PageNumber: l.label,
+      Position: s.pos + (paired.has(l.elementId) ? 0 : l.offset) + (l.offset && !paired.has(l.elementId) ? s.objects.filter((o) => o < l.offset).length : 0),
+      Inner: s.inner || paired.has(l.elementId) && l.offset ? `${s.inner ?? 0},${l.offset}` : void 0
+    })}/>`);
   });
   out.push("</LockedPages>");
   const r = doc.revisions;
@@ -109914,7 +110053,7 @@ var TITLE_KEYS = {
   "revision": "draft"
 };
 var KEY_LINE = /^([A-Za-z][A-Za-z ]{0,30}):[ \t]*(.*)$/;
-var SCENE_NUMBER = /[ \t]*(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/;
+var SCENE_NUMBER = /(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/;
 var NOTE_OPEN = "\uE000";
 var NOTE_CLOSE = "\uE001";
 var looksLikeFountain = (text) => {
@@ -110047,7 +110186,7 @@ function parseFountain(source) {
     elements.push(e);
     return e;
   };
-  const joinRuns = (rows) => rows.flatMap((r, i2) => i2 ? [{ text: "\n" }, ...r] : r);
+  const joinRuns = (rows2) => rows2.flatMap((r, i2) => i2 ? [{ text: "\n" }, ...r] : r);
   const isBlank = (i2) => i2 < 0 || i2 >= lines.length || !lines[i2].trim();
   let leftStart = -1, leftEnd = -1;
   for (let i2 = 0; i2 < lines.length; ) {
@@ -110104,10 +110243,10 @@ function parseFountain(source) {
     }
     const centered = trimmed.startsWith(">") && /(?<!\\)<$/.test(bare);
     if (centered) {
-      const rows2 = [];
+      const rows3 = [];
       while (!isBlank(i2) && lines[i2].trim().startsWith(">") && /(?<!\\)<$/.test(bareOf(lines[i2]).trim()))
-        rows2.push(trimRuns(inline(lines[i2++].trim().replace(/^>/, "").replace(/<(?=(?:\uE000\d+\uE001|\s)*$)/, ""))));
-      push(elRuns("action", joinRuns(rows2), { align: "center" }));
+        rows3.push(trimRuns(inline(lines[i2++].trim().replace(/^>/, "").replace(/<(?=(?:\uE000\d+\uE001|\s)*$)/, ""))));
+      push(elRuns("action", joinRuns(rows3), { align: "center" }));
       continue;
     }
     if (trimmed[0] === ">") {
@@ -110144,10 +110283,10 @@ function parseFountain(source) {
       const name = trimRuns(inline((forcedCue ? trimmed.slice(1) : trimmed).replace(/(?<!\\)\^(?=(?:\uE000\d+\uE001|\s)*$)/, "")));
       if (name.length) push(elRuns("character", name));
       i2++;
-      let rows2 = [];
+      let rows3 = [];
       const flush = () => {
-        if (rows2.length) push(elRuns("dialogue", joinRuns(rows2)));
-        rows2 = [];
+        if (rows3.length) push(elRuns("dialogue", joinRuns(rows3)));
+        rows3 = [];
       };
       while (i2 < lines.length && (lines[i2].trim() || /^ {2,}$/.test(lines[i2]) && i2 + 1 < lines.length && lines[i2 + 1].trim())) {
         const raw = lines[i2].trim(), plain = bareOf(raw).trim();
@@ -110157,10 +110296,10 @@ function parseFountain(source) {
           if (bodies.every((b3) => !b3)) flush();
           else for (const body of bodies) if (body) {
             const n = newNote(body, false);
-            const into = rows2.length ? rows2[rows2.length - 1] : elements[elements.length - 1]?.runs;
+            const into = rows3.length ? rows3[rows3.length - 1] : elements[elements.length - 1]?.runs;
             const done = into ? anchor(into, n.id) : null;
             if (!done) n.general = true;
-            else if (rows2.length) rows2[rows2.length - 1] = done;
+            else if (rows3.length) rows3[rows3.length - 1] = done;
             else elements[elements.length - 1].runs = done;
           }
           i2++;
@@ -110182,7 +110321,7 @@ function parseFountain(source) {
             continue;
           }
         }
-        rows2.push(raw ? inline(raw) : []);
+        rows3.push(raw ? inline(raw) : []);
         i2++;
       }
       flush();
@@ -110206,15 +110345,15 @@ function parseFountain(source) {
       i2++;
       continue;
     }
-    const rows = [];
+    const rows2 = [];
     for (let k = i2; !isBlank(i2); i2++) {
       let s = lines[i2];
       const t = s.trim(), b3 = bareOf(t).trim();
       if (i2 > k && (/^[~>]/.test(b3) || /^={3,}$/.test(b3) || /^#{1,6}\s/.test(b3) || /^=\s/.test(b3))) break;
       if (t[0] === "!") s = s.replace("!", "");
-      rows.push(inline(s.trimEnd()));
+      rows2.push(inline(s.trimEnd()));
     }
-    push(elRuns("action", joinRuns(rows)));
+    push(elRuns("action", joinRuns(rows2)));
   }
   if (synopsis.length) newNote(synopsis.join("\n"), true, "Synopsis");
   if (bookmark && elements.length) {
@@ -110240,9 +110379,9 @@ function serializeFountain(doc) {
     for (const [label, key] of TITLE_OUT) {
       const v = doc.titlePage[key].trim();
       if (!v) continue;
-      const rows = v.split("\n").filter((r) => r.trim()).map((r) => escapeText(r.trim()));
-      if (rows.length === 1) out.push(`${label}: ${rows[0]}`);
-      else out.push(`${label}:`, ...rows.map((r) => "    " + r));
+      const rows2 = v.split("\n").filter((r) => r.trim()).map((r) => escapeText(r.trim()));
+      if (rows2.length === 1) out.push(`${label}: ${rows2[0]}`);
+      else out.push(`${label}:`, ...rows2.map((r) => "    " + r));
     }
     out.push("");
   }
@@ -110336,15 +110475,15 @@ function serializeFountain(doc) {
           out.push("@");
           inBlock = true;
         } else if (e.type === "dialogue" && out.length && all[index - 1]?.type === "dialogue") out.push("[[]]");
-        const rows = splitLines(runs);
+        const rows2 = splitLines(runs);
         if (e.type === "parenthetical") {
           const s = one(runs);
           out.push(/^\([\s\S]*\)$/.test(text.trim()) ? s : `(${s})`);
           return;
         }
-        while (rows.length && !joinText(rows[0]).trim()) rows.shift();
-        while (rows.length && !joinText(rows[rows.length - 1]).trim()) rows.pop();
-        for (const r of rows) {
+        while (rows2.length && !joinText(rows2[0]).trim()) rows2.shift();
+        while (rows2.length && !joinText(rows2[rows2.length - 1]).trim()) rows2.pop();
+        for (const r of rows2) {
           const s = writeInline(r, noteOut);
           out.push(!s.trim() ? "  " : /^\s*(?:[*_]*\(|~|={3,}\s*$)/.test(s) ? s.replace(/[(~=]/, "\\$&") : s);
         }
@@ -110369,16 +110508,16 @@ function serializeFountain(doc) {
       default: {
         lead();
         inBlock = false;
-        const rows = splitLines(runs).filter((r) => joinText(r).trim());
+        const rows2 = splitLines(runs).filter((r) => joinText(r).trim());
         const centered = (e.align ?? doc.styles[e.type].align) === "center";
-        rows.forEach((r, i2) => {
+        rows2.forEach((r, i2) => {
           if (centered) {
             out.push(`> ${writeInline(trimRuns(r), noteOut)} <`);
             return;
           }
           const s = writeInline(r, noteOut);
           const t = s.trim(), plain = joinText(r).trim();
-          const special = /^[.!@~>=#]/.test(t) || i2 === 0 && (titleish(t) || SCENE_RE.test(plain) || e.type !== "shot" && SHOT_RE.test(plain) && rows.length === 1 || !hasLower(plain.replace(/\([^)]*\)?/g, "")) && new RegExp("\\p{L}", "u").test(plain) && (rows.length > 1 || /TO:$/.test(plain)));
+          const special = /^[.!@~>=#]/.test(t) || i2 === 0 && (titleish(t) || SCENE_RE.test(plain) || e.type !== "shot" && SHOT_RE.test(plain) && rows2.length === 1 || !hasLower(plain.replace(/\([^)]*\)?/g, "")) && new RegExp("\\p{L}", "u").test(plain) && (rows2.length > 1 || /TO:$/.test(plain)));
           out.push((special ? "!" : "") + s);
         });
         out.push("");
@@ -110534,14 +110673,14 @@ async function importPdf(bytes) {
   }
 }
 function rowsOf(glyphs, page) {
-  const rows = [];
+  const rows2 = [];
   for (const g of [...glyphs].sort((a, b3) => a.y - b3.y || a.x - b3.x)) {
     if (!g.text.trim()) continue;
-    const row = rows[rows.length - 1];
+    const row = rows2[rows2.length - 1];
     if (row && Math.abs(row.y - g.y) < g.size * 0.35) row.items.push(g);
-    else rows.push({ y: g.y, items: [g], segments: [], page });
+    else rows2.push({ y: g.y, items: [g], segments: [], page });
   }
-  for (const r of rows) {
+  for (const r of rows2) {
     r.items.sort((a, b3) => a.x - b3.x);
     r.items = r.items.filter((g, i2) => {
       const p = r.items[i2 - 1];
@@ -110551,7 +110690,7 @@ function rowsOf(glyphs, page) {
     });
     r.segments = segmentsOf(r.items);
   }
-  return rows;
+  return rows2;
 }
 function segmentsOf(items) {
   const out = [];
@@ -110606,19 +110745,19 @@ function assemble(pages) {
   };
   const kept = body.map((p) => p.rows.filter((r) => !running(r, p)));
   const pitches = [];
-  for (const rows of kept) for (let i2 = 1; i2 < rows.length; i2++) {
-    const d = rows[i2].y - rows[i2 - 1].y;
+  for (const rows2 of kept) for (let i2 = 1; i2 < rows2.length; i2++) {
+    const d = rows2[i2].y - rows2[i2 - 1].y;
     if (d > 0.08 && d < 0.3) pitches.push(Math.round(d * 100) / 10);
   }
   const pitch = (mode(pitches) ?? 1.67) / 10;
   const margin = marginOf(kept);
   const lines = [];
   const tops = mode(kept.filter((r) => r.length).map((r) => r[0].y)) ?? 1;
-  kept.forEach((rows, pi) => {
+  kept.forEach((rows2, pi) => {
     let previous = null;
     let first = true;
-    for (let ri = 0; ri < rows.length; ri++) {
-      const row = rows[ri];
+    for (let ri = 0; ri < rows2.length; ri++) {
+      const row = rows2[ri];
       let segments = row.segments;
       const all = wordsOf(row);
       const gap = previous === null ? Math.max(0, Math.round((row.y - tops) / pitch)) : Math.max(0, Math.round((row.y - previous) / pitch) - 1);
@@ -110641,11 +110780,11 @@ function assemble(pages) {
       if (!segments.length) continue;
       const pageTop = first && pi > 0;
       first = false;
-      const nextRow = rows[ri + 1];
+      const nextRow = rows2[ri + 1];
       if (segments.length === 2 && isCue(segments[0].text) && isCue(segments[1].text) && !SCENE_RE.test(all) && nextRow && nextRow.y - row.y < pitch * 1.5) {
         let end = ri + 1;
-        while (end < rows.length && rows[end].y - rows[end - 1].y < pitch * 1.6) end++;
-        const block = rows.slice(ri, end);
+        while (end < rows2.length && rows2[end].y - rows2[end - 1].y < pitch * 1.6) end++;
+        const block = rows2.slice(ri, end);
         const cue = segments[1].x;
         const starts = block.slice(1).flatMap((r) => r.segments.slice(1).map((s) => s.x).concat(r.segments.length === 1 && r.segments[0].x > segments[0].x + 1 ? [r.segments[0].x] : []));
         const gutter = Math.min(cue, ...starts.filter((x2) => x2 > segments[0].x + 0.4)) - 0.05;
@@ -110677,7 +110816,7 @@ function merge(segments) {
 }
 function marginOf(pages) {
   const heads = [], all = [];
-  for (const rows of pages) for (const r of rows) for (const s of r.segments) {
+  for (const rows2 of pages) for (const r of rows2) for (const s of r.segments) {
     if (SCENE_RE.test(s.text)) {
       heads.push(s.x);
       break;
@@ -110912,15 +111051,15 @@ function serializeText(doc) {
   for (const b3 of blocksOf(doc.elements)) {
     if (b3.kind === "single" || !b3.left.length || !b3.right.length) {
       for (const e of [...b3.left, ...b3.right]) {
-        const rows = layoutElement(e, doc.styles[e.type], from);
+        const rows2 = layoutElement(e, doc.styles[e.type], from);
         space(e);
         const n = e.type === "scene" && numbered ? e.scene?.number : "";
-        if (n && rows.length) {
+        if (n && rows2.length) {
           const base = Math.round(doc.styles.scene.left * 10) - from;
-          if (doc.numbering.left) rows[0] = n.padEnd(Math.max(n.length + 1, base)) + rows[0].slice(base);
-          if (doc.numbering.right) rows[0] = rows[0].padEnd(base + 62) + n;
+          if (doc.numbering.left) rows2[0] = n.padEnd(Math.max(n.length + 1, base)) + rows2[0].slice(base);
+          if (doc.numbering.right) rows2[0] = rows2[0].padEnd(base + 62) + n;
         }
-        out.push(...rows);
+        out.push(...rows2);
       }
       continue;
     }
@@ -110964,26 +111103,28 @@ function dialogueCsv(doc) {
     const s = /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
     return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [["#", "Scene", "Scene heading", "Character", "Extension", "Direction", "Dialogue"]];
-  let heading = "", number = "", ordinal = 0, who = "", extension = "", direction = "", n = 0;
+  const rows2 = [["#", "Scene", "Scene heading", "Character", "Extension", "Direction", "Dialogue"]];
+  let heading = "", number = "", ordinal = doc.numbering.start, who = "", extension = "", direction = "", n = 0;
   for (const e of doc.elements) {
     const text = liveTextOf(e).trim();
     if (e.type === "scene") {
       heading = text.toUpperCase();
-      number = e.scene?.number || String(++ordinal);
-      if (e.scene?.number) ordinal++;
+      number = e.scene?.number || String(ordinal);
+      ordinal++;
       who = "";
+    } else if (e.type === "act") {
+      heading = number = who = "";
     } else if (e.type === "character") {
       who = characterName(text);
       extension = (text.match(/\([^()]*\)/g) ?? []).join(" ");
       direction = "";
     } else if (e.type === "parenthetical") direction = text;
     else if ((e.type === "dialogue" || e.type === "lyrics") && text) {
-      rows.push([String(++n), number, heading, who, extension, direction, text]);
+      rows2.push([String(++n), number, heading, who, extension, direction, text]);
       direction = "";
     }
   }
-  return "\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + rows2.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 function decodeText2(bytes) {
   const starts = (...sig) => sig.every((b3, i2) => bytes[i2] === b3);
@@ -111118,7 +111259,7 @@ function analyzeScenes(doc, layout = layoutScript(doc)) {
   let lastTime = "OTHER";
   return starts.map((start, index) => {
     const element = doc.elements[start];
-    const end = starts[index + 1] ?? doc.elements.length;
+    const end = sceneEnd(doc.elements, start);
     while (s < speeches.length && speeches[s].index < start) s++;
     const mine = [];
     while (s < speeches.length && speeches[s].index < end) mine.push(speeches[s++]);
@@ -111152,7 +111293,7 @@ function analyzeScenes(doc, layout = layoutScript(doc)) {
       omitted,
       speeches: mine,
       cast,
-      silent: [...new Set((element.scene?.silent ?? []).map(characterName))].filter((n) => n && !cast.includes(n)),
+      silent: omitted ? [] : [...new Set((element.scene?.silent ?? []).map(characterName))].filter((n) => n && !cast.includes(n)),
       dialogueWords,
       actionWords
     };
@@ -111212,7 +111353,7 @@ function locationReport(doc, layout = layoutScript(doc)) {
     groups.set(k, [...groups.get(k) ?? [], s]);
   }
   const uniq = (a) => [...new Set(a.filter(Boolean))].join(", ");
-  const rows = [...groups].map(([location, g]) => ({
+  const rows2 = [...groups].map(([location, g]) => ({
     location,
     setting: uniq(g.map((s) => s.setting === "OTHER" ? "" : s.setting)),
     sublocations: uniq(g.map((s) => s.parsed.sublocation)),
@@ -111243,16 +111384,16 @@ function locationReport(doc, layout = layoutScript(doc)) {
       col("scenes", "Scene nos.", 1.3),
       col("cast", "Cast", 2)
     ],
-    rows,
+    rows: rows2,
     summary: [
-      { label: "Locations", value: String(rows.length) },
+      { label: "Locations", value: String(rows2.length) },
       { label: "Interior scenes", value: String(scenes2.filter((s) => s.setting === "INT").length) },
       { label: "Exterior scenes", value: String(scenes2.filter((s) => s.setting === "EXT").length) },
       { label: "Day / night", value: `${scenes2.filter((s) => s.timeOfDay === "DAY").length} / ${scenes2.filter((s) => s.timeOfDay === "NIGHT").length}` }
     ]
   };
 }
-function characterStats(doc, layout = layoutScript(doc), scenes2 = analyzeScenes(doc, layout)) {
+function characterStats(doc, layout = layoutScript(doc), scenes2 = analyzeScenes(doc, layout).filter((s) => !s.omitted)) {
   const map = /* @__PURE__ */ new Map();
   const get = (name) => {
     let c = map.get(name);
@@ -111347,7 +111488,7 @@ var sceneFinder = (scenes2) => (index) => {
       lo = mid + 1;
     } else hi = mid - 1;
   }
-  return scenes2[hit];
+  return scenes2[hit] && index < scenes2[hit].end ? scenes2[hit] : void 0;
 };
 function notesReport(doc, layout = layoutScript(doc)) {
   const sceneAt = sceneFinder(analyzeScenes(doc, layout));
@@ -111359,7 +111500,7 @@ function notesReport(doc, layout = layoutScript(doc)) {
     else a.text += (a.index === index ? "" : " ") + r.text;
   }));
   const at2 = (id) => anchors.get(id)?.index ?? Infinity;
-  const rows = [...doc.notes].sort((a, b3) => at2(a.id) === at2(b3.id) ? 0 : at2(a.id) - at2(b3.id)).map((n) => {
+  const rows2 = [...doc.notes].sort((a, b3) => at2(a.id) === at2(b3.id) ? 0 : at2(a.id) - at2(b3.id)).map((n) => {
     const a = anchors.get(n.id);
     const scene2 = a && sceneAt(a.index);
     return {
@@ -111390,9 +111531,9 @@ function notesReport(doc, layout = layoutScript(doc)) {
       col("date", "Date", 0.8),
       col("status", "Status", 0.8)
     ],
-    rows,
+    rows: rows2,
     summary: [
-      { label: "Notes", value: String(rows.length) },
+      { label: "Notes", value: String(rows2.length) },
       { label: "Open", value: String(doc.notes.filter((n) => !n.resolved).length) },
       { label: "Resolved", value: String(doc.notes.filter((n) => n.resolved).length) }
     ]
@@ -111526,7 +111667,7 @@ function statistics(doc, layout = layoutScript(doc)) {
     columns: [col("group", "Group", 1.2), col("metric", "Measure", 2.5), num2("value", "Value", 1.2)],
     rows: [
       row("Length", "Pages", pages),
-      row("Length", "Estimated running time", runtimeLabel(pages && layout.eighths / 8)),
+      row("Length", "Estimated running time", runtimeLabel(pages && Math.max(1, layout.eighths / 8))),
       row("Length", "Words", n(words.all)),
       row("Length", "Elements", n(elements)),
       row("Length", "Words per page", pages ? Math.round(words.all / pages) : 0),
@@ -111550,7 +111691,7 @@ function statistics(doc, layout = layoutScript(doc)) {
     ],
     summary: [
       { label: "Pages", value: String(pages) },
-      { label: "Running time", value: runtimeLabel(pages && layout.eighths / 8) },
+      { label: "Running time", value: runtimeLabel(pages && Math.max(1, layout.eighths / 8)) },
       { label: "Words", value: n(words.all) },
       { label: "Scenes", value: String(scenes2.length) },
       { label: "Dialogue", value: pct(words.dialogue, told) }
@@ -111567,7 +111708,7 @@ var styles = (patch2) => {
 var goals = (targetPages, dailyPages = 3) => ({ dailyPages, dailyWords: 0, dailyMinutes: 0, targetPages });
 var scene = (text = "", number = "") => el("scene", text, { scene: number ? { number } : {} });
 var HEADING = "INT. LOCATION - DAY";
-var fadeIn = () => el("transition", "FADE IN:", { align: "left" });
+var fadeIn = () => el("action", "FADE IN:");
 function acts(list) {
   return list.flatMap(([label, prompt, end], i2) => [
     el("act", label, i2 ? { pageBreak: true } : {}),
@@ -112288,10 +112429,17 @@ function scriptPath(a) {
   return p;
 }
 var load2 = (a) => normalizeDocument(JSON.parse(readFileSync(scriptPath(a), "utf8")));
-function writeAtomic(path, data) {
+function writeAtomic(name, data) {
+  const old = existsSync(name);
+  const path = old ? realpathSync(name) : name;
   const tmp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`);
-  writeFileSync(tmp, data);
-  renameSync(tmp, path);
+  try {
+    writeFileSync(tmp, data, old ? { mode: statSync(path).mode & 511 } : {});
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 function save(a, doc) {
   const p = scriptPath(a);
@@ -112464,7 +112612,7 @@ var TOOLS = [
       const i2 = at(d, a.id);
       const old = d.elements[i2];
       const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old) });
-      const e = { ...old, type: m.type, runs: a.text === void 0 ? old.runs : m.runs, ...m.type === "scene" ? { scene: old.scene ?? {} } : {} };
+      const e = { ...old, type: m.type, runs: a.text === void 0 ? old.runs : m.runs, ...a.text !== void 0 && old.alts ? { alts: old.alts.map((x2, j) => j === (old.altIndex ?? 0) ? m.runs : x2) } : {}, ...m.type === "scene" ? { scene: old.scene ?? {} } : {} };
       return { doc: { ...d, elements: d.elements.map((x2, j) => j === i2 ? e : x2) }, result: { id: e.id } };
     })
   },

@@ -38,8 +38,16 @@ export function learnColumns(lines: SourceLine[], paragraphs = false): Columns {
   let margin = mode(headings.map(l => l.x))
   if (margin === null) {
     const all = single.map(l => l.x)
-    const common = all.filter(x => all.filter(y => Math.abs(x - y) < 0.06).length >= Math.max(2, all.length * 0.08))
-    margin = common.length ? Math.min(...common) : all.length ? Math.min(...all) : 0
+    const sorted = [...all].sort((a, b) => a - b)
+    const need = Math.max(2, all.length * 0.08)
+    // The leftmost edge shared by enough lines, counted with two moving ends.
+    let lo = 0, hi = 0
+    const common = sorted.find(x => {
+      while (sorted[lo] <= x - 0.06) lo++
+      while (hi < sorted.length && sorted[hi] < x + 0.06) hi++
+      return hi - lo >= need
+    })
+    margin = common ?? sorted[0] ?? 0
   }
   const under: number[] = [], cueX: number[] = [], paren: number[] = []
   for (let i = 0; i + 1 < single.length; i++) {
@@ -86,7 +94,9 @@ export function classifyLines(lines: SourceLine[], opts: ClassifyOptions): Scrip
     const text = textOfLine(line)
     if (!text) return
     if (/^\((?:MORE|CONTINUED)\)$/i.test(text)) { sawMore = lastCue(out); return }
-    const next = lines.slice(i + 1).find(l => !l.dual || l.dual === line.dual)
+    let n = i + 1
+    while (n < lines.length && lines[n].dual && lines[n].dual !== line.dual) n++
+    const next: SourceLine | undefined = lines[n]
     const c: Columns = line.dual ? { ...col, ...dualCols[line.dual] } : col
     let runs = trimRuns(line.runs)
     let type: ElementType | null = line.type ?? null

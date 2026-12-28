@@ -432,6 +432,86 @@ export function mergeRuns(runs: Run[]): Run[] {
   return out
 }
 
+type Raw = Record<string, any>
+const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/** `raw` over `base`, except where a known field has the wrong kind of value. Unknown fields are kept. */
+function settings<T extends object>(base: T, raw: unknown): T {
+  const out: Raw = { ...base, ...(isRaw(raw) ? raw : {}) }
+  for (const [k, d] of Object.entries(base)) {
+    const v = out[k]
+    if (Array.isArray(d)) { if (!Array.isArray(v)) out[k] = d; else if (d.every(x => typeof x === 'string') && k !== 'sets') out[k] = strings(v) }
+    else if (typeof d === 'number' ? !isNum(v) : typeof v !== typeof d) out[k] = d
+  }
+  return out as T
+}
+/** Rows of a list, each with its required fields. A row without a usable id gets a new one. */
+const rows = <T>(v: unknown, base: Raw): T[] => (Array.isArray(v) ? v : []).filter(isRaw).map(r => {
+  const out = settings(base, r)
+  if (out.id === '') out.id = uid('x')
+  return out as T
+})
+const LISTS: Record<string, Raw> = {
+  lockedPages: { label: '', elementId: '', offset: 0 },
+  notes: { id: '', title: '', text: '', category: '', color: '', author: '', createdAt: '', updatedAt: '', resolved: false },
+  tagCategories: { id: '', name: '', color: '' }, tags: { id: '', categoryId: '', label: '' },
+  beats: { id: '', title: '', text: '', color: '', x: 0, y: 0, w: 232, h: 148 }, flowLines: { id: '', from: '', to: '' },
+  lanes: { id: '', name: '', color: '' }, outline: { id: '', laneId: '', title: '', text: '', color: '', start: 0, end: 1 },
+  characters: { name: '' }, macros: { id: '', trigger: '', text: '' }, sessions: { date: '', words: 0, pages: 0, minutes: 0 },
+}
+
+function normalizeRuns(v: unknown): Run[] {
+  return mergeRuns((Array.isArray(v) ? v : []).filter(r => isRaw(r) && typeof r.text === 'string').map(r => {
+    const out = { ...r }
+    for (const k of ['color', 'highlight', 'note']) if (k in out && typeof out[k] !== 'string') delete out[k]
+    if ('rev' in out && !isNum(out.rev)) delete out.rev
+    if ('tags' in out && !Array.isArray(out.tags)) delete out.tags
+    else if (out.tags) out.tags = strings(out.tags)
+    if ('change' in out && !(isRaw(out.change) && (out.change.kind === 'ins' || out.change.kind === 'del'))) delete out.change
+    return out as Run
+  }))
+}
+function normalizeScene(v: unknown): SceneProps {
+  const out: Raw = isRaw(v) ? { ...v } : {}
+  if (isNum(out.number)) out.number = String(out.number)
+  for (const k of ['number', 'color', 'title', 'summary']) if (k in out && typeof out[k] !== 'string') delete out[k]
+  if ('silent' in out) out.silent = strings(out.silent)
+  if ('arcBeats' in out) { if (isRaw(out.arcBeats)) out.arcBeats = Object.fromEntries(Object.entries(out.arcBeats).filter(([, t]) => typeof t === 'string')); else delete out.arcBeats }
+  if ('omitted' in out) { const list = normalizeElements(out.omitted); if (list.length) out.omitted = list; else delete out.omitted }
+  return out
+}
+function normalizeElements(v: unknown): ScriptElement[] {
+  const seen = new Set<string>()
+  return (Array.isArray(v) ? v : []).filter(isRaw).map(e => {
+    const type: ElementType = ELEMENT_TYPES.includes(e.type) ? e.type : 'action'
+    const id = typeof e.id === 'string' && e.id && !seen.has(e.id) ? e.id : uid('e')
+    seen.add(id)
+    const out: Raw = { ...e, id, type, runs: normalizeRuns(e.runs) }
+    if ('align' in out && !['left', 'center', 'right'].includes(out.align)) delete out.align
+    if ('dual' in out && out.dual !== 'left' && out.dual !== 'right') delete out.dual
+    if ('bookmark' in out && typeof out.bookmark !== 'string') delete out.bookmark
+    if ('revDeleted' in out && !isNum(out.revDeleted)) delete out.revDeleted
+    if ('alts' in out) {
+      const alts = (Array.isArray(e.alts) ? e.alts : []).filter(Array.isArray).map(normalizeRuns)
+      if (!alts.length) { delete out.alts; delete out.altIndex } else {
+        // The active version mirrors `runs`. When the index is unusable, find it by its text rather than overwrite another version.
+        if (!Number.isInteger(e.altIndex) || !alts[e.altIndex]) {
+          const text = textOf(out as ScriptElement)
+          out.altIndex = alts.findIndex(a => textOf({ runs: a }) === text)
+          if (out.altIndex < 0) { alts.unshift(out.runs); out.altIndex = 0 }
+        }
+        out.alts = alts
+      }
+    }
+    if (type === 'scene' || isRaw(e.scene)) out.scene = normalizeScene(e.scene)
+    else delete out.scene
+    return out as ScriptElement
+  })
+}
+
 /** Fill anything missing or malformed so a file from an older build or another tool opens cleanly. */
 export function normalizeDocument(input: unknown): ScriptDocument {
   if (!input || typeof input !== 'object') throw new Error('This file is not a Goldenrod script.')
@@ -441,23 +521,30 @@ export function normalizeDocument(input: unknown): ScriptDocument {
     throw new Error('This script was saved by a newer version of Goldenrod. Please update the app to open it.')
   const base = newDocument()
   const doc: ScriptDocument = { ...base, ...raw, schema: SCHEMA_VERSION }
+  for (const k of ['id', 'title', 'template', 'createdAt', 'updatedAt', 'author', 'trackChanges'] as const)
+    if (typeof doc[k] !== typeof base[k]) (doc as any)[k] = base[k]
+  if (!doc.id) doc.id = base.id
   for (const k of ['titlePage', 'page', 'header', 'footer', 'mores', 'numbering', 'revisions', 'smart', 'goals', 'watermark'] as const)
-    (doc as any)[k] = { ...(base as any)[k], ...((raw as any)[k] ?? {}) }
-  const styles = base.styles
-  for (const t of ELEMENT_TYPES) styles[t] = { ...styles[t], ...(raw.styles?.[t] ?? {}) }
-  doc.styles = styles
-  for (const k of ['lockedPages', 'notes', 'tagCategories', 'tags', 'beats', 'flowLines', 'lanes', 'outline', 'characters', 'macros', 'sessions', 'snapshots'] as const)
-    if (!Array.isArray(doc[k])) (doc as any)[k] = (base as any)[k]
-  const seen = new Set<string>()
-  doc.elements = raw.elements.filter(e => e && typeof e === 'object').map(e => {
-    const type = ELEMENT_TYPES.includes(e.type) ? e.type : 'action'
-    let id = typeof e.id === 'string' && e.id && !seen.has(e.id) ? e.id : uid('e')
-    seen.add(id)
-    const runs = Array.isArray(e.runs) ? mergeRuns(e.runs.filter(r => r && typeof r.text === 'string')) : []
-    const out: ScriptElement = { ...e, id, type, runs }
-    if (type === 'scene') out.scene = { ...(e.scene ?? {}) }
-    return out
-  })
+    (doc as any)[k] = settings(base[k], raw[k])
+  doc.revisions.sets = rows(doc.revisions.sets, { id: 0, name: '', color: '', page: '', mark: '*', date: '' })
+  // Sizes nothing could be printed at would stall pagination.
+  const page = doc.page
+  page.width = within(page.width, 1, 50); page.height = within(page.height, 1, 50); page.linesPerInch = within(page.linesPerInch, 1, 24)
+  if (page.top < 0 || page.bottom < 0 || page.top + page.bottom >= page.height) { page.top = Math.min(1, page.height / 4); page.bottom = page.top }
+  for (const t of ELEMENT_TYPES) {
+    const from = base.styles[t], s = settings(from, isRaw(raw.styles) ? raw.styles[t] : null)
+    if (s.right <= s.left || s.left < 0 || s.right > 50) { s.left = from.left; s.right = from.right }
+    s.spaceBefore = within(s.spaceBefore, 0, 60)
+    if ('lineSpacing' in s && !(isNum(s.lineSpacing) && s.lineSpacing >= 0.5 && s.lineSpacing <= 4)) delete s.lineSpacing
+    if (!['left', 'center', 'right'].includes(s.align)) s.align = from.align
+    if (!ELEMENT_TYPES.includes(s.next)) s.next = from.next
+    if (!ELEMENT_TYPES.includes(s.tab)) s.tab = from.tab
+    base.styles[t] = s
+  }
+  doc.styles = base.styles
+  for (const [k, shape] of Object.entries(LISTS)) (doc as any)[k] = Array.isArray((raw as Raw)[k]) ? rows((raw as Raw)[k], shape) : (base as any)[k]
+  doc.snapshots = rows<Snapshot>(raw.snapshots, { id: '', name: '', at: '' }).map(s => ({ ...s, elements: normalizeElements(s.elements) }))
+  doc.elements = normalizeElements(raw.elements)
   if (!doc.elements.length) doc.elements = [el('scene', '', { scene: {} })]
   return doc
 }

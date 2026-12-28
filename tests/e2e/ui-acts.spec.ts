@@ -46,6 +46,8 @@ test.beforeEach(async () => {
   await page.waitForSelector('.g-home')
   await menu('file.open')
   await expect(page.locator('.g-scene')).toHaveCount(3)
+  // Scenes are numbered just after opening; a save before that would not match a later one.
+  await expect.poll(async () => (await saved()).filter(e => e.type === 'scene').map(e => e.scene?.number)).toEqual(['1', '2', '3'])
 })
 test.afterEach(async () => {
   const p = app!.process()

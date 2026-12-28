@@ -3,7 +3,7 @@
  * Bundled by `npm run build:mcp` into the single dependency-free file mcp/goldenrod-mcp.mjs.
  */
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { checkFormat } from '../src/core/check'
@@ -30,10 +30,15 @@ function scriptPath(a: Args): string {
   return p
 }
 const load = (a: Args) => normalizeDocument(JSON.parse(readFileSync(scriptPath(a), 'utf8')))
-function writeAtomic(path: string, data: string | Uint8Array) {
+function writeAtomic(name: string, data: string | Uint8Array) {
+  // Write through links, and keep the permissions of the file being replaced.
+  const old = existsSync(name)
+  const path = old ? realpathSync(name) : name
   const tmp = join(dirname(path), `.${randomBytes(6).toString('hex')}.tmp`)
-  writeFileSync(tmp, data)
-  renameSync(tmp, path)
+  try {
+    writeFileSync(tmp, data, old ? { mode: statSync(path).mode & 0o777 } : {})
+    renameSync(tmp, path)
+  } catch (e) { rmSync(tmp, { force: true }); throw e }
 }
 function save(a: Args, doc: ScriptDocument) {
   const p = scriptPath(a)
@@ -114,7 +119,7 @@ export const TOOLS: Tool[] = [
   { name: 'insert_elements', description: 'Insert elements after a given element, or at the end.', props: { ...SCRIPT, after: str('Element id; omit to append'), elements: ELEMENTS }, required: ['elements'],
     run: a => edit(a, d => { const fresh = (a.elements as any[]).map(make); const i = a.after ? at(d, a.after) + 1 : d.elements.length; return { doc: { ...d, elements: [...d.elements.slice(0, i), ...fresh, ...d.elements.slice(i)] }, result: { ids: fresh.map(e => e.id) } } }) },
   { name: 'update_element', description: 'Replace the text and/or type of one element. Inline formatting on it is reset when the text changes.', props: { ...SCRIPT, id: str('Element id'), text: str('New text'), type: { type: 'string', enum: ELEMENT_TYPES } }, required: ['id'],
-    run: a => edit(a, d => { const i = at(d, a.id); const old = d.elements[i]; const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old) }); const e = { ...old, type: m.type, runs: a.text === undefined ? old.runs : m.runs, ...(m.type === 'scene' ? { scene: old.scene ?? {} } : {}) }; return { doc: { ...d, elements: d.elements.map((x, j) => (j === i ? e : x)) }, result: { id: e.id } } }) },
+    run: a => edit(a, d => { const i = at(d, a.id); const old = d.elements[i]; const m = make({ type: a.type ?? old.type, text: a.text ?? liveTextOf(old) }); const e = { ...old, type: m.type, runs: a.text === undefined ? old.runs : m.runs, ...(a.text !== undefined && old.alts ? { alts: old.alts.map((x, j) => (j === (old.altIndex ?? 0) ? m.runs : x)) } : {}), ...(m.type === 'scene' ? { scene: old.scene ?? {} } : {}) }; return { doc: { ...d, elements: d.elements.map((x, j) => (j === i ? e : x)) }, result: { id: e.id } } }) },
   { name: 'delete_elements', description: 'Delete elements by id.', props: { ...SCRIPT, ids: { type: 'array', items: { type: 'string' } } }, required: ['ids'],
     run: a => edit(a, d => { const ids = new Set<string>(a.ids); for (const id of ids) at(d, id); const elements = d.elements.filter(e => !ids.has(e.id)); return { doc: { ...d, elements: elements.length ? elements : [el('scene', '', { scene: {} })] }, result: { deleted: ids.size } } }) },
   { name: 'set_scene_card', description: "Set a scene's title, summary or colour.", props: { ...SCRIPT, scene: str('Scene id or number'), title: str('Card title'), summary: str('Summary'), color: str('CSS hex colour') }, required: ['scene'],

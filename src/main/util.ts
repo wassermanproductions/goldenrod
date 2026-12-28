@@ -46,7 +46,7 @@ export function safeId(id: string): string {
 export function safeFileName(name: string, fallback = 'Untitled'): string {
   let n = name.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').replace(/[. ]+$/, '')
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) n = `_${n}`
-  if (n.length > 180) { const e = extname(n); n = n.slice(0, 180 - e.length).trim() + e }
+  if (n.length > 180) { const e = extname(n); n = e.length > 16 ? n.slice(0, 180).trim() : n.slice(0, 180 - e.length).trim() + e }
   return n || fallback
 }
 
@@ -65,10 +65,16 @@ export function backupDate(name: string): Date | null {
   return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) : null
 }
 
+/** Oldest first. Copies made in the same millisecond carry a counter that plain sorting would misplace. */
+export function compareBackups(a: string, b: string): number {
+  const count = (n: string) => +(/Z-(\d+)\./.exec(n)?.[1] ?? 0)
+  return a.slice(0, 24) < b.slice(0, 24) ? -1 : a.slice(0, 24) > b.slice(0, 24) ? 1 : count(a) - count(b)
+}
+
 /** Names to delete: everything beyond the 30 newest, except the last one of each of the past 30 days. */
 export function backupsToDrop(names: string[], now: Date, keepNewest = 30, keepDays = 30): string[] {
   const items = names.flatMap(name => { const d = backupDate(name); return d ? [{ name, d }] : [] })
-    .sort((a, b) => b.d.getTime() - a.d.getTime() || (a.name < b.name ? 1 : -1))
+    .sort((a, b) => compareBackups(b.name, a.name))
   const oldest = now.getTime() - keepDays * 86_400_000
   const days = new Set<string>()
   return items.filter(({ d }, i) => {

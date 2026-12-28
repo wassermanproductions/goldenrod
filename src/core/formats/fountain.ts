@@ -112,7 +112,7 @@ const TITLE_KEYS: Record<string, Exclude<keyof TitlePageField, 'visible'>> = {
   'draft': 'draft', 'draft date': 'date', 'date': 'date', 'contact': 'contact', 'copyright': 'copyright', 'notes': 'notes', 'revision': 'draft',
 }
 const KEY_LINE = /^([A-Za-z][A-Za-z ]{0,30}):[ \t]*(.*)$/
-const SCENE_NUMBER = /[ \t]*(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/
+const SCENE_NUMBER = /(?<!\\)#([^\s#\\][^#\n\\]{0,15})#[ \t]*$/
 const NOTE_OPEN = '\uE000', NOTE_CLOSE = '\uE001'
 
 export const looksLikeFountain = (text: string): boolean => {

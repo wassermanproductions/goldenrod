@@ -9,7 +9,7 @@ import { Grants } from './grants'
 import { buildMenu, isCheckable, isChecked, type MenuState } from './menu'
 import { printPages, renderPdf } from './pdf'
 import { APP_URL, registerScheme, serveRenderer } from './protocol'
-import { Backups, JsonFile, PrefsStore, Recents, Recovery, atomicWrite, isRecord, settled } from './storage'
+import { Backups, DiskVersions, JsonFile, PrefsStore, Recents, Recovery, atomicWrite, isRecord, settled } from './storage'
 import { checkForUpdates } from './updates'
 import { KIND_FILTERS, MIN_SIZE, TITLEBAR_HEIGHT, extOf, externalUrl, fileError, filesFromArgv, fitBounds, isKind, isOpenable, isScriptPath, safeFileName, shellTheme, spellLanguages, withExtension, type Rect } from './util'
 
@@ -42,6 +42,7 @@ const grants = new Grants()
 const prefs = new PrefsStore(userData)
 const recents = new Recents(userData)
 const backups = new Backups(join(userData, 'backups'))
+const versions = new DiskVersions()
 const recovery = new Recovery(join(userData, 'recovery'))
 interface WindowState { bounds?: Partial<Rect>; maximized?: boolean; fullscreen?: boolean }
 const windowState = new JsonFile<WindowState>(join(userData, 'window.json'), () => ({}), v => (isRecord(v) ? (v as WindowState) : null))
@@ -326,6 +327,7 @@ async function readFile(path: string): Promise<OpenedFile> {
     const st = await fs.stat(path)
     if (st.isDirectory()) throw Object.assign(new Error('Is a directory'), { code: 'EISDIR' })
     if (st.size > MAX_FILE) throw new Error('The file is larger than 256 MB.')
+    await versions.note(path)
     const bytes = new Uint8Array(await fs.readFile(path))
     if (isScriptPath(path)) await noteRecent(path)
     return { path, name: basename(path), ext: extOf(path), bytes }
@@ -384,12 +386,14 @@ const handlers: Record<string, (...a: unknown[]) => unknown> = {
     const body = typeof data === 'string' || data instanceof Uint8Array ? data : bad('file contents')
     const o = options === undefined || options === null ? {} : record(options, 'options')
     const docId = o.docId === undefined ? null : nonEmpty(o.docId, 'document id')
-    const keep = o.backup === true
+    // Changes another program made to this file are always kept as a backup before they are replaced.
+    const keep = o.backup === true || await versions.changed(path)
       ? (target: string) => backups.keep(docId ?? `path-${createHash('sha256').update(path).digest('hex').slice(0, 24)}`, target)
         // A failed backup must not stop the save itself.
         .catch(e => console.error('Could not keep a backup', e))
       : undefined
     try { await atomicWrite(path, body, keep) } catch (e) { throw fileError(e, 'save', path) }
+    await versions.note(path)
     // Exports are not documents to come back to; saved scripts are.
     if (extOf(path) === 'goldenrod' || (docId && isScriptPath(path))) await noteRecent(path)
   },

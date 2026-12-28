@@ -119,7 +119,7 @@ export function checkFormat(doc: ScriptDocument): Issue[] {
     const label = ELEMENT_LABELS[e.type]
     if (!trimmed) {
       // The line being typed at the end, and paragraphs whose text is only a tracked deletion, are fine.
-      if (els.length > 1 && i < els.length - 1 && !e.runs.length && !e.scene?.omitted)
+      if (els.length > 1 && i < els.length - 1 && !e.runs.length && !e.scene?.omitted && !e.alts?.some(a => liveTextOf({ runs: a }).trim()))
         add('empty', 'warning', e.id, `Empty ${label} line.`, 'Remove line', removeElement(e.id))
       return
     }

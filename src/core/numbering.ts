@@ -1,5 +1,5 @@
 /** Scenes: numbering, omitting, moving and the scene list. Pure: elements in, new elements out. */
-import { liveTextOf, type ScriptDocument, type ScriptElement } from './model'
+import { liveTextOf, uid, type ScriptDocument, type ScriptElement } from './model'
 import { insertLabel, sceneLengths, type Layout } from './layout'
 
 export interface SceneInfo {
@@ -85,16 +85,19 @@ export function clearSceneNumbers(elements: ScriptElement[]): ScriptElement[] {
   })
 }
 
+/** Where the scene whose heading is at `from` ends (exclusive). An act heading closes the scene before it. */
+export function sceneEnd(elements: ScriptElement[], from: number): number {
+  let to = from + 1
+  while (to < elements.length && elements[to].type !== 'scene' && elements[to].type !== 'act') to++
+  return to
+}
 /**
  * Elements of one scene, heading first: [from, to). Null when the id is not a scene heading.
- * An act heading closes the scene before it, so act breaks stay put when scenes move.
+ * Act breaks are never part of it, so they stay put when scenes move.
  */
 export function sceneRange(elements: ScriptElement[], sceneId: string): { from: number; to: number } | null {
   const from = elements.findIndex(e => e.id === sceneId && e.type === 'scene')
-  if (from < 0) return null
-  let to = from + 1
-  while (to < elements.length && elements[to].type !== 'scene' && elements[to].type !== 'act') to++
-  return { from, to }
+  return from < 0 ? null : { from, to: sceneEnd(elements, from) }
 }
 
 /** Replace a scene by an OMITTED heading that keeps its id, number and original elements. */
@@ -112,7 +115,8 @@ export function restoreScene(elements: ScriptElement[], sceneId: string): Script
   if (!omitted) return elements
   const { omitted: _gone, ...scene } = elements[at].scene!
   const taken = new Set(elements.filter((_, i) => i !== at).map(e => e.id))
-  const back = omitted.filter((e, i) => i === 0 || !taken.has(e.id))
+  // A copied scene carries the same hidden ids as its original. Its text comes back under new ones.
+  const back = omitted.map((e, i) => i > 0 && taken.has(e.id) ? { ...e, id: uid('e') } : e)
   // Number, colour or title may have changed while the scene was out; keep the newer values.
   const heading: ScriptElement = back[0]?.type === 'scene'
     ? { ...back[0], id: sceneId, scene: { ...back[0].scene, ...scene } }
@@ -154,7 +158,7 @@ export function sceneList(doc: ScriptDocument, layout?: Layout): SceneInfo[] {
   let open: SceneInfo | null = null
   const close = () => {
     if (!open) return
-    for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase())
+    if (!open.omitted) for (const s of doc.elements[open.firstElementIndex].scene?.silent ?? []) if (s.trim()) cast.add(s.trim().toUpperCase())
     open.characters = [...cast]
     open = null
   }

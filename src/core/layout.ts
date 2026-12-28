@@ -425,7 +425,7 @@ const ABBREV = /(?:^|[\s("'\u201c\u2018])(?:mr|mrs|ms|dr|st|sr|jr|prof|gen|col|s
 /** Offsets where a new sentence begins. */
 function sentenceStarts(text: string): number[] {
   const out: number[] = []
-  const re = /[.!?\u2026]+["'\u201d\u2019)\]]*[ \t\n]+/g
+  const re = /(?<![.!?\u2026])[.!?\u2026]+["'\u201d\u2019)\]]*[ \t\n]+/g
   for (let m; (m = re.exec(text));) {
     const at = m.index + m[0].length
     if (at >= text.length || /\p{Ll}/u.test(text[at])) continue

@@ -300,3 +300,23 @@ test('the real interface loads under the content policy', async () => {
   expect(errors).toEqual([])
   expect(await page.evaluate(() => document.body.innerText.trim().length)).toBeGreaterThan(0)
 })
+
+test('keeps a copy of changes another program made before an autosave replaces them', async () => {
+  const file = join(dir, 'Shared.goldenrod')
+  const page = await launch({ GOLDENROD_DIALOG_PATH: file })
+  const write = (text: string) => page.evaluate(([p, t]) => (window as any).goldenrod.write(p, t, { backup: false, docId: 'shared' }), [file, text])
+  const backups = () => page.evaluate(async () => {
+    const g = (window as any).goldenrod
+    return Promise.all((await g.backups('shared')).map((b: { file: string }) => g.readBackup('shared', b.file)))
+  })
+  await page.evaluate(() => (window as any).goldenrod.saveDialog('Shared', 'goldenrod'))
+  await write('one')
+  await write('two')
+  expect(await backups()).toEqual([])
+  writeFileSync(file, 'changed elsewhere')
+  await write('three')
+  expect(readFileSync(file, 'utf8')).toBe('three')
+  expect(await backups()).toEqual(['changed elsewhere'])
+  await write('four')
+  expect(await backups()).toHaveLength(1)
+})
